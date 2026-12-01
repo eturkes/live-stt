@@ -43,9 +43,10 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    retention CER 0.0532 re-derived on the NPU.
 
 4. **Export recipe at the latest transformers and Python** — `models/README.md`'s whisper-ja-760M
-   export pins `transformers==4.57.6` in a Python 3.13 venv. optimum-intel 2.2.0 caps
-   `transformers<5.6`, and the newest it admits, 5.5.4, exports a model whose retention hypothesis
-   differs from the shipped weights' by one inserted `。` (CER 0.0532 either way). Under Python 3.14
+   export pins `transformers==4.57.6` in a Python 3.13 venv. optimum-intel 2.3.0 (the latest)
+   caps `transformers<5.16` against transformers 5.24.1; under optimum-intel 2.2.0's cap
+   (`<5.6`) the newest admitted, 5.5.4, exported a model whose retention hypothesis differs from
+   the shipped weights' by one inserted `。` (CER 0.0532 either way). Under Python 3.14
    optimum 2.3.0's exporter raises `TypeError: NormalizedConfig.__init__() got multiple values for
    argument 'allow_new'` (a `functools.partial` class attribute binds as a method from 3.14 on).
    The pinned recipe decodes byte-identically to the shipped weights on 150 + 150 FLEURS clips and

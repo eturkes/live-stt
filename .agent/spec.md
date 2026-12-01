@@ -112,9 +112,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
   caps both packages. The host's 2026.5.0 install stays for other projects; the project's wheels
   never load it (`.envrc`, `_session_env`). Lifting the cap = a queue row (`openvino-accel.md`).
 - **The compiled NPU models are read-only** (user ruling 12-01): no live-stt or OpenVINO run can
-  change `models/openvino/cache/NPU`; it changes only after the user's explicit `chmod`. The host's NPU compiler (the 2026.5.0 host build's,
-  hand-placed, kept) compiles whisper decoders that fail their first decode, so the host runs on
-  container-compiled blobs; `cache/GPU` stays writable, since graphics-driver updates stale its
+  change `models/openvino/cache/NPU`; it changes only after the user's explicit `chmod`. The
+  host's NPU compiler (the 2026.5.0 host build's, hand-placed, kept) compiles whisper decoders that
+  fail their first decode, so the host runs on container-compiled blobs; `cache/GPU` stays writable, since graphics-driver updates stale its
   blobs (`openvino-accel.md`).
 - **JA-tuned checkpoint** (user rulings): decided AFTER the
   boundary-artifact fix, re-measured under the fixed policy; `whisper-ja-760M` won every JA leg and
@@ -299,8 +299,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - Blocked: onnxruntime has no cp315 wheel, openvino + openvino-genai have one only above the
     wheel cap; accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
 - [ ] **4** Export recipe at the latest transformers and Python
-  - Blocked upstream: optimum-intel caps transformers below 5.6, and the optimum export stack fails
-    under Python 3.14; accept → `.agent/deferred.md` → *Export recipe at the latest transformers
+  - Blocked upstream: optimum-intel caps transformers below the latest (2.3.0: below 5.16), and the
+    optimum export stack fails under Python 3.14; accept → `.agent/deferred.md` → *Export recipe at the latest transformers
     and Python*.
 - [ ] **5** Ruling-tag lock reports every dead anchor
   - The lock stops at its first dead anchor, hiding the rest until the next run; accept →

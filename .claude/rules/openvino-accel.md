@@ -63,9 +63,10 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
   no farm.
 - **An `.envrc` edit costs a host `direnv allow`**: the allow-hash covers its bytes, and a blocked
   `.envrc` exports no `UV_PROJECT_ENVIRONMENT`, so a host `uv run` falls back to `.venv` and
-  rebuilds it with host paths (`toolchain.md`). Its comments still say both trees lack cp314 and
-  both tarballs share the wheel's `.2641` (the host tree gained cp314 and moved to `.2650`) ⇒ fix
-  them only beside a functional change, and tell the user to re-allow.
+  rebuilds it with host paths (`toolchain.md`) ⇒ every `.envrc` edit ships with the host's
+  `direnv allow`: `flatpak-spawn --host` reaches it (direnv = linuxbrew's), proof =
+  `direnv exec <host repo> printenv UV_PROJECT_ENVIRONMENT` → `.venv-host`. The container hooks
+  no direnv.
 
 `tests/test_session_environment.py` sources the tracked prelude in clean Bash over fixture paths:
 both layer spellings, versioned/unversioned core + TBB, retained farm + unrelated dirs, empty paths,
