@@ -644,7 +644,7 @@ Char | kana CER, GPU unless named:
   openvino-genai release after 2026.4.1 (PyPI `2026.4.1.0`) ⇒ beam search stays refused; Granite
   Speech 5.0 2B (10-20) lists Japanese yet documents no timestamps and no OpenVINO architecture
   (4.1 port FLEURS-ja 6.30 %) ⇒ no route; Qwen-Audio-3.1-ASR ships no public weights.
-  **12-01: openvino-genai 2026.5.0 decodes `num_beams=2` on the GPU, timestamps on and off**
+  **openvino-genai 2026.5.0 decodes `num_beams=2` on the GPU, timestamps on and off**
   (invocation alone; quality + latency unmeasured; the NPU still raises) — the beam lever's re-open
   condition fired, held behind the wheel cap (`openvino-accel.md` `## Wheel version`).
   **Haas-ja-v1.0** (third-intelligence, weights 10-22, 615.8M NeMo transducer, Apache-2.0) claims

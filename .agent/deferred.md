@@ -186,8 +186,12 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     both models decode on NPU + GPU on both layers (the `long` golden matches, turbo decodes
     English); `tests/eval_asr_screen.py` (`--arms fleurs,retention` for 760M, `fleurs,envac` for
     turbo, NPU + GPU) against the capped wheels' run gives NPU retention byte-identical and no NPU
-    char-CER cell (FLEURS ja + en, retention, `envac`) worse by more than 0.001; a paired per-call
-    NPU decode A/B (6 rotations in ABBA order × 12 calls on 5 / 12 / 25 s retention prefixes, per
-    model, bootstrap 95 % CI of the median candidate − capped) has its CI upper bound ≤ +0.02 s in
-    every model × window cell, any cell past it keeping the cap → the cap moves, `cache/NPU` is refreshed on the
-    user's command (container compile), and the GPU beam lever becomes its own row.
+    char-CER cell (FLEURS ja + en, retention, `envac`) worse by more than 0.001; speed, anchored to
+    the regression the cap answers (6 rotations cannot resolve 0.02 s: the 2026.4.1 bump read
+    CI upper bounds +0.03-0.08 s on 10 rotations): a paired per-call 760M NPU A/B (6 rotations in
+    ABBA order × 12 calls on 5 / 12 / 25 s retention prefixes, bootstrap 95 % CI of the median
+    candidate − capped) gives at 12 s and 25 s a median ≤ +0.02 s with the CI upper bound below the
+    median of 2026.5.0 there (+0.061 / +0.127 s), and turbo's `envac` update p50 stays within
+    +0.02 s of the capped wheels' (2026.5.0: +0.147 s); any cell failing keeps the cap → the cap
+    moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
+    lever becomes its own row.

@@ -101,8 +101,8 @@ library, accelerator prelude or model loads inside this check.
   dlopens `libopenvino_intel_npu_compiler_loader.so` from its own dir, and that loader loads the
   compiler beside it. The pin = driver 1.38's `intel-driver-compiler-npu` .deb pair (rev
   `d8047fb`, glibc 2.38, loads on both layers): cold whisper decodes pass with UMD 1.38.0 under
-  2026.4.0 + 2026.4.1 wheels (container, 10-07) and with UMD 1.39.1 under 2026.4.1 + 2026.5.0
-  wheels, both models (12-01: container farm; host through `ZE_ENABLE_ALT_DRIVERS` at a dir
+  2026.4.0 + 2026.4.1 wheels (container) and with UMD 1.39.1 under 2026.4.1 + 2026.5.0
+  wheels, both models (container farm; host through `ZE_ENABLE_ALT_DRIVERS` at a dir
   linking both `/usr/lib64` UMDs + the pin, NPU + GPU cold green, `available_devices`
   CPU/GPU/NPU). **Failing pairs** — each compiles (~100 s) a whisper
   decoder whose first decode fails, `zeFenceHostSynchronize` (760M) /
@@ -177,13 +177,13 @@ an `<|en|>` turbo decode there, moves those blobs into `cache/NPU` over the stal
   remove: Permission denied [<blob>]` — measured on the host's GPU blobs after its graphics-driver
   update; NPU = the same core path, unmeasured.
 - **`cache/GPU` stays writable**: host graphics-driver updates stale its blobs (the host rebuilt 3
-  on 12-01) and both layers' GPU compilers work. Some blob names collide across layers with
+  after one) and both layers' GPU compilers work. Some blob names collide across layers with
   different bytes (farm IGC vs host IGC: `56065207…`, `68779320…`) ⇒ alternating layers may
   rebuild each other's GPU blobs, seconds each (unmeasured).
 - **A cache hit hides the compiler.** A warm run imports blobs and never compiles, so a compiler,
   driver or wheel change qualifies on an EMPTY cache — a private dir through
   `live_stt.OPENVINO_CACHE_DIR`, never the shared one. Cold compile ~100-110 s per model on the
-  NPU, warm load + decode ~6 s (12-01).
+  NPU, warm load + decode ~6 s.
 - **A wheel move either keeps a blob's name or renames it**: 2026.4.0 → 2026.4.1 kept the names and
   rejected + deleted the old decoder blobs on load (under the read-only `cache/NPU` that path
   raises `cannot remove`); 2026.5.0 named every NPU blob anew, a plain miss that compiles in memory
