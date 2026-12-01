@@ -63,9 +63,9 @@ def test_constructor_builds_only_the_requested_resident_pipelines(
     assert [pipeline.model_dir for pipeline in openvino] == [str(d) for d in expected_dirs]
     assert [pipeline.device for pipeline in openvino] == [device] * len(expected_dirs)
     assert [pipeline.kwargs for pipeline in openvino] == [
-        {"CACHE_DIR": str(live_stt.OPENVINO_CACHE_DIR)}
+        {"CACHE_DIR": str(live_stt.OPENVINO_CACHE_DIR / device)}
     ] * len(expected_dirs)
-    assert live_stt.OPENVINO_CACHE_DIR.is_dir()
+    assert (live_stt.OPENVINO_CACHE_DIR / device).is_dir()
 
 
 def test_constructor_defaults_to_the_shipped_device(openvino, tmp_path):

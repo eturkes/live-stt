@@ -187,8 +187,10 @@ layer test, since a venv path-bakes the tree path it was built at.
 cold-compiling the SAME `OPENVINO_CACHE_DIR` key concurrently write a blob that SIGSEGVs on every
 later load, with no Python traceback, so the damage outlives the run that caused it. Concurrency also
 inflates decode itself — two pipelines on this one NPU measured 0.564 → 1.218 s per update before
-segfaulting. The cache is fully regenerable ⇒ repair is `rm -rf models/openvino/cache` and the next
-run recompiles (~95-126 s). This matters here because **an agent Bash call can invoke one command
+segfaulting. The cache is regenerable ⇒ repair = delete the bad blob and recompile (~100-126 s per
+model) in the CONTAINER, since a host compile writes a failing decoder; `cache/NPU` is read-only,
+so that repair waits on the user's command (`openvino-accel.md`), and no unprivileged process can
+write a blob there meanwhile. This matters here because **an agent Bash call can invoke one command
 TWICE CONCURRENTLY**: shell `flock -n` does not catch it and in-process `fcntl.flock` does, so a
 harness that must hold the NPU takes its lock inside the worker process and re-checks for completed
 work after acquiring it. One measured source of that second run: Python 3.14's `forkserver` default

@@ -353,9 +353,11 @@ paths:
   whisper+VAC on NPU: long_form CER 0.2538→0.2321, retention 0.1587→0.0583, lag median
   14.239→2.483 s, for ~10× decode (RTF 0.041→0.48-0.61) and 1.6-2.1× real-time headroom.
 - **Device.** The NPU costs nothing in accuracy (VAC CER 0.2321/0.0686 vs GPU 0.2292/0.0695) and
-  forfeits exactly one feature: `StaticWhisperPipeline` raises `'initial_prompt' parameter is not
-  supported on NPU device`, and the same for `hotwords`. Probed prompt lengths 1/2/4/8/16/32/64/128/
-  200 all raise and 0 passes ⇒ a capability gap, not a length budget. The GPU takes the list, and it
+  forfeits exactly one feature: the NPU pipeline raises on `initial_prompt` and on `hotwords`
+  (2026.4.1: `Check '*roi_end <= *max_dim' failed`; 2026.5.0: `KV slice [0, 8) is out of range
+  for extent 4`; an older build: `'initial_prompt' parameter is not supported on NPU device`).
+  Probed prompt lengths 1/2/4/8/16/32/64/128/200 all raise and 0 passes ⇒ a capability gap, not a
+  length budget. The GPU takes the list, and it
   HURTS there (next bullet) ⇒ the recogniser takes no term list on any device and the channel is
   deleted; re-adding it also re-adds the learner's exclusion of the terms it supplied
   (`translation-leg.md`). The NPU default is the user's efficiency choice; `--asr-device GPU` is
@@ -379,7 +381,7 @@ paths:
   `cp` restore → green. This checks the outgoing channel, never re-measures device capability or CER.
 - **`repetition_penalty` is the ONLY repetition knob that reaches this build.**
   `no_repeat_ngram_size` is accepted and silently ignored (sizes 2/3/4/5/8 return byte-identical text
-  on a clip repeating a 5-char unit ~140×); `num_beams=2` raises (`zero_remote_tensor.cpp:259`). The
+  on a clip repeating a 5-char unit ~140×); `num_beams=2` raises on the NPU (2026.4.1 + 2026.5.0: `Cannot set a new bigger shape to this tensor.`). The
   knee is sharp — 1.15 leaves a 510-char loop intact, 1.2 takes it to 0, 1.25 buys nothing more.
   `return_timestamps=True` markedly reduces (never eliminates) looping. Shipped
   `ASR_REPETITION_PENALTY`=1.2 costs 3 substitutions in 1,166 characters ⇒ retention CER **0.0609**
@@ -470,8 +472,9 @@ paths:
   - Baseline note: base measures 0.5453 s here against the committed trace's 0.645 s. That is machine
     state (the ~20 % band), not a regression — never re-baseline a committed trace from a scratch run.
 - **Two processes cold-compiling the SAME cache key concurrently write a blob that SIGSEGVs on load.**
-  Cost 3 wasted arms and two crashes before it was identified. `OPENVINO_CACHE_DIR` is fully
-  regenerable, so the repair is `rm -rf models/openvino/cache`; the guard is to never run a second
+  Cost 3 wasted arms and two crashes before it was identified. The cache is regenerable, so the
+  repair is deleting the bad blob — in the read-only `cache/NPU` on the user's command, the
+  recompile in the container (`openvino-accel.md`); the guard is to never run a second
   whisper process against the cache while one is compiling. Concurrency also inflates decode itself —
   two pipelines on this one NPU measured 0.564 → 1.218 s per update before segfaulting.
 - A resident whisper large-v3-turbo int8 pipeline costs **~2.0 GB RSS** (2253 MB held, 225 MB after
@@ -633,7 +636,7 @@ Char | kana CER, GPU unless named:
   Qwen3-ASR-1.7B: worse everywhere measured, no timestamps, 1.24 s per 11 s buffer. Both refusals
   stand on these numbers as records; porting their harnesses stays unqueued (user ruling).
 - **Refused levers, measured:** beam search on the GPU raises `iremote_tensor.hpp:32 Not
-  Implemented` (timestamps on or off; 2026.4.1 = latest PyPI; `repetition_penalty` is also
+  Implemented` (timestamps on or off; 2026.4.1 = the capped wheel; `repetition_penalty` is also
   forbidden with beams); `VAC_CHUNK_S`=0.5 (`--vac-chunk 0.5`) costs reading-level CER on long-form 0.0500 → 0.0608 and
   CV 0.0468 → 0.0525 (retention gains one event); term biasing (`hotwords`) costs accuracy (Device
   bullet above). Re-open only on a new model release or a genai release that changes one of these.
@@ -641,6 +644,9 @@ Char | kana CER, GPU unless named:
   openvino-genai release after 2026.4.1 (PyPI `2026.4.1.0`) ⇒ beam search stays refused; Granite
   Speech 5.0 2B (10-20) lists Japanese yet documents no timestamps and no OpenVINO architecture
   (4.1 port FLEURS-ja 6.30 %) ⇒ no route; Qwen-Audio-3.1-ASR ships no public weights.
+  **12-01: openvino-genai 2026.5.0 decodes `num_beams=2` on the GPU, timestamps on and off**
+  (invocation alone; quality + latency unmeasured; the NPU still raises) — the beam lever's re-open
+  condition fired, held behind the wheel cap (`openvino-accel.md` `## Wheel version`).
   **Haas-ja-v1.0** (third-intelligence, weights 10-22, 615.8M NeMo transducer, Apache-2.0) claims
   the best open-model CER on asr-ja-bench, SpeechBSD business dialogue included, ahead of Whisper
   large-v3, with no whisper-ja-760M row, and its runtime "needs Triton and CUDA" ⇒ queued, user

@@ -13,20 +13,26 @@ On the measured NPU clip, the first dim preview trails your voice by a median of
   (currently CPython 3.14.9).
 - A working microphone. To caption the audio that the computer plays instead, live-stt needs PipeWire with its ALSA plugin. See [Audio playback](#audio-playback).
 - An OpenVINO device for the default Whisper engine. `uv sync` installs
-  OpenVINO as a hard dependency. The default device is the Intel NPU. To use
+  OpenVINO as a hard dependency, kept below version 2026.5 because 2026.5.0
+  decodes more slowly on the NPU. The default device is the Intel NPU. To use
   the Intel GPU, pass `--asr-device GPU` (see [GPU mode](#gpu-mode)). OpenVINO ships
   wheels only for CPython 3.11 to 3.14 on macOS arm64, Linux x86_64 and
   aarch64, and Windows amd64. If `PYTHONPATH` names a different OpenVINO
-  build, that entry hides the installed package. The OpenVINO import then fails
-  with a message that does not name `PYTHONPATH`. If `LD_LIBRARY_PATH` holds an
+  build, that entry hides the installed package. Depending on that build, the
+  OpenVINO import then fails with a message that does not name `PYTHONPATH`, or
+  it loads the other build without a warning. If `LD_LIBRARY_PATH` holds an
   OpenVINO build at the installed version, that build's GenAI and tokenizers
   libraries load in place of the installed ones. On Linux, `live-stt` removes
   both kinds of entry from its own session. Other commands, such as `replay.py`,
   need those entries removed first. The committed `.envrc` does this when direnv
   is active.
-- On Linux, the NPU needs the Intel NPU driver and the NPU compiler from the
-  same driver release. A compiler from another OpenVINO release can compile the
-  Whisper model and then fail every decode.
+- On Linux, the NPU needs the Intel NPU driver and an NPU compiler that works
+  with the Whisper models. A compiler can compile them and then fail every
+  decode. On the development machine, the compilers of NPU driver 1.39.1 and of
+  OpenVINO 2026.5.0 fail this way. The compiler of NPU driver 1.38 works, also
+  with driver 1.39.1. Test a new compiler on an empty model cache, because a
+  cached model hides the compiler. The notes in `models/README.md` explain why
+  the compiled NPU models are read-only.
 - PortAudio system library for `sounddevice`:
   - Debian/Ubuntu: `sudo apt install libportaudio2`
   - Fedora/openSUSE: `sudo dnf install portaudio` / `sudo zypper install portaudio`

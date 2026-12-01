@@ -58,7 +58,7 @@ class _FakePipeline:
     """Stands in for `openvino_genai.WhisperPipeline`.
 
     Mirrors the one production-relevant refusal of the real binding: the NPU's
-    StaticWhisperPipeline raises on `hotwords`, so passing it there must fail
+    pipeline raises on `hotwords`, so passing it there must fail
     here too rather than pass silently (D-016 (b)).
     """
 
@@ -227,7 +227,7 @@ def test_a_virtual_device_fails_the_preflight(monkeypatch, device):
 
 
 def test_engine_creates_its_compilation_cache_and_passes_it_to_the_pipeline(openvino, tmp_path):
-    cache = tmp_path / "ov-cache"
+    cache = tmp_path / "ov-cache" / "CPU"
     assert not cache.exists()
 
     live_stt.WhisperEngine(tmp_path / "model", "CPU")

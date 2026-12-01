@@ -91,8 +91,8 @@ ENGINE_DIRS = {
 WHISPER_ENGINES = frozenset({"whisper"})  # OpenVINO-backed; the rest are sherpa-onnx
 # NPU is the default accelerator: unconditioned CER ties the GPU (long_form
 # 0.2321 vs 0.2292, retention 0.0686 vs 0.0695) at 1.7-2.1x real-time headroom.
-# The recogniser is never text-conditioned. openvino.genai's StaticWhisperPipeline
-# rejects BOTH conditioning parameters on the NPU -- prompts of 1..200 chars all
+# The recogniser is never text-conditioned. openvino.genai's NPU pipeline
+# rejects BOTH conditioning parameters -- prompts of 1..200 chars all
 # raise, 0 passes. The GPU takes them, but term biasing COSTS whisper-ja-760M
 # accuracy there: long-form sections 01-06 as one session, reading-level (kana)
 # CER 0.0596 unbiased -> 0.0679 with learned terms -> 0.0791 with a user
@@ -101,6 +101,11 @@ WHISPER_ENGINES = frozenset({"whisper"})  # OpenVINO-backed; the rest are sherpa
 ASR_DEVICE = "NPU"
 # GPU = the dedicated-machine mode: the same models, decoded 2.3x faster at equal accuracy.
 ASR_DEVICES = ("NPU", "GPU")
+# One subdir per device. cache/NPU stays read-only (user ruling 12-01): the host's NPU
+# compiler builds whisper decoders that fail their first decode, and the cache key ignores
+# the compiler, so one host compile would replace a good blob under its own name. GPU blobs
+# go stale at every graphics-driver update, and in a read-only dir OpenVINO then raises
+# `cannot remove: Permission denied` instead of rebuilding (openvino-accel.md).
 OPENVINO_CACHE_DIR = MODELS_DIR / "openvino/cache"
 OPENCL_VENDOR_DIRS = (Path("/etc/OpenCL/vendors"), Path("/usr/share/OpenCL/vendors"))
 # One English clip under the JA pin repeats a unit to the 448-token cap:
@@ -560,9 +565,10 @@ class WhisperEngine:
         import openvino_genai  # noqa: PLC0415  -- sherpa skips binding initialization
 
         self.device = device
-        OPENVINO_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cache = OPENVINO_CACHE_DIR / device
+        cache.mkdir(parents=True, exist_ok=True)
         self._pipeline = openvino_genai.WhisperPipeline(
-            str(model_dir), device, CACHE_DIR=str(OPENVINO_CACHE_DIR)
+            str(model_dir), device, CACHE_DIR=str(cache)
         )
         # A second resident pipeline, for <|en|> decodes alone: +2.0 GB RSS and +0.050 s
         # per alternating update, measured for two turbo copies (asr-pipeline.md); the
@@ -570,9 +576,7 @@ class WhisperEngine:
         self._english = (
             None
             if english_dir is None
-            else openvino_genai.WhisperPipeline(
-                str(english_dir), device, CACHE_DIR=str(OPENVINO_CACHE_DIR)
-            )
+            else openvino_genai.WhisperPipeline(str(english_dir), device, CACHE_DIR=str(cache))
         )
 
     def generate(
@@ -2617,7 +2621,8 @@ def _session_env(environ: Mapping[str, str]) -> dict[str, str]:
 
     The host profile sources the GenAI tarball's setupvars.sh and env.sh prepends the
     container tarball; neither shell hooks direnv, so .envrc never clears them. Their
-    PYTHONPATH hides the wheel's openvino_genai (the tarballs ship no cp314 binding),
+    PYTHONPATH hides the wheels (the container tarball's openvino_genai fails to import
+    under cp314; the host tarball ships cp314 and loads its whole OpenVINO silently),
     and their LD_LIBRARY_PATH outranks py_openvino_genai's RUNPATH, swapping in the
     tarball's own genai build once its soname matches the wheel's. Only entries that
     ship OpenVINO go: the container NPU farm and any other entry stay.

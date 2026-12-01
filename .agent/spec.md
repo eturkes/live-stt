@@ -102,11 +102,20 @@ Detail → `.claude/rules/`, which each `D-###` names.
   unchanged. The screen behind it found no larger model better on the live path — Japanese:
   whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B, Cohere Transcribe (wins short read clips, loses
   continuous speech; no timestamps), fp16 weights; English: large-v3 (whole-clip gain gone through
-  the VAC path, 0.0900 vs turbo 0.0882) — and refused beam search (not implemented on GPU), a 0.5 s
+  the VAC path, 0.0900 vs turbo 0.0882) — and refused beam search (not implemented on GPU at the capped wheels), a 0.5 s
   cadence and term biasing on measured losses (`asr-pipeline.md` `## GPU mode`). What the GPU buys is
   speed at equal accuracy: decode 0.667 → 0.293 s p50, first glimpse 1.237 → 0.822 s, settled
   2.353 → 1.969 s (`tests/vac_decode_trace_gpu.json`). `check_device` names the host's OpenCL vendor
   dir before the GPU probe.
+- **OpenVINO wheels stay below 2026.5** (user ruling 12-01): 2026.5.0 decodes slower on the NPU at
+  equal accuracy (live-path update p50 Japanese +0.06 s, English +0.15 s), so `pyproject.toml`
+  caps both packages. The host's 2026.5.0 install stays for other projects; the project's wheels
+  never load it (`.envrc`, `_session_env`). Lifting the cap = a queue row (`openvino-accel.md`).
+- **The compiled NPU models are read-only** (user ruling 12-01): no live-stt or OpenVINO run can
+  change `models/openvino/cache/NPU`; it changes only after the user's explicit `chmod`. The host's NPU compiler (the 2026.5.0 host build's,
+  hand-placed, kept) compiles whisper decoders that fail their first decode, so the host runs on
+  container-compiled blobs; `cache/GPU` stays writable, since graphics-driver updates stale its
+  blobs (`openvino-accel.md`).
 - **JA-tuned checkpoint** (user rulings): decided AFTER the
   boundary-artifact fix, re-measured under the fixed policy; `whisper-ja-760M` won every JA leg and
   is ADOPTED: it decodes Japanese and turbo stays resident for English (`--two-way`, `--source-lang
@@ -287,8 +296,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
     exact-zero runs between talkers, then the user's ruling on the shape; accept →
     `.agent/deferred.md` → *Playback leveling across digital silence*.
 - [ ] **3** Python 3.15 interpreter
-  - Blocked upstream: no cp315 wheel for openvino, openvino-genai, onnxruntime, sherpa-onnx;
-    accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
+  - Blocked: onnxruntime has no cp315 wheel, openvino + openvino-genai have one only above the
+    wheel cap; accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
 - [ ] **4** Export recipe at the latest transformers and Python
   - Blocked upstream: optimum-intel caps transformers below 5.6, and the optimum export stack fails
     under Python 3.14; accept → `.agent/deferred.md` → *Export recipe at the latest transformers
@@ -320,6 +329,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **13** Haas-ja-v1.0 screened on the GPU
   - A post-screen Japanese transducer, CUDA-only today, unproven against 760M; queued (user ruling
     11-05); accept → `.agent/deferred.md` → *Haas-ja-v1.0 screened on the GPU*.
+- [ ] **14** OpenVINO past 2026.4 re-qualified
+  - 2026.5.0 decoded slower on the NPU at equal accuracy, so the wheels stay capped below it (user
+    ruling 12-01); accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

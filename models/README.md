@@ -152,13 +152,37 @@ the SHA-256 sums above instead. They cover all three files.
 
 ## Notes
 
-`models/openvino/cache/` holds compiled OpenVINO blobs. live-stt creates it and
-fills it on the first run of each engine and device. It is safe to delete. An
-empty cache costs about 130 seconds of compile time on the next Whisper run on
-the NPU. A warm run takes about 7 seconds. With `--asr-device GPU`, the models
-compile in seconds. The cache grows to about 2 GB for the default
-model.
-After an OpenVINO upgrade, the first run can recompile part of the cache.
+`models/openvino/cache/` holds compiled OpenVINO models, in one folder per
+device: `NPU/` and `GPU/`. live-stt creates them and fills them on the first
+run of each model and device. An empty NPU folder costs about 100 seconds of
+compile time per model on the next Whisper run on the NPU. A warm run takes
+about 7 seconds. With `--asr-device GPU`, the models compile in seconds. The
+cache grows to about 2 GB for the default model.
+
+The `NPU/` folder is read-only on purpose. On the development machine, the
+host's NPU compiler builds Whisper models that fail every decode, and OpenVINO
+gives a good compiled model and a bad one the same file name. While the folder
+is read-only, no run of live-stt or OpenVINO can replace or delete the good
+compiled models. Only root or your own `chmod` can change it. A fresh checkout
+starts without this protection, because live-stt creates the folder writable. If
+the
+folder holds no model for the installed OpenVINO, live-stt compiles one in
+memory at every start and saves nothing. If a saved model no longer fits the
+installed OpenVINO or NPU driver, the start can fail with
+`cannot remove: Permission denied`.
+
+To update the compiled NPU models:
+
+1. Run `chmod u+w models/openvino/cache/NPU`.
+2. In the dev container, where the NPU compiler works, compile both models into
+   an empty folder, check that both decode, and move the new files into
+   `models/openvino/cache/NPU`. An agent session does this step. Do not compile
+   them on the host, and do not reuse the old files: a cached model loads
+   without being compiled again.
+3. Run `chmod -R a-w models/openvino/cache/NPU`.
+
+The `GPU/` folder stays writable. A graphics driver update makes its compiled
+models stale, and live-stt then rebuilds them in seconds. It is safe to delete.
 
 Both Whisper models are INT8 weight-compressed to the OpenVINO IR format. The
 Japanese model comes from `efwkjn/whisper-ja-760M`, which declares no license.

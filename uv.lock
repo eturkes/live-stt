@@ -346,8 +346,8 @@ dev = [
 requires-dist = [
     { name = "numpy", specifier = ">=1.24" },
     { name = "onnxruntime", specifier = ">=1.30" },
-    { name = "openvino", specifier = ">=2026.3" },
-    { name = "openvino-genai", specifier = ">=2026.3" },
+    { name = "openvino", specifier = ">=2026.3,<2026.5" },
+    { name = "openvino-genai", specifier = ">=2026.3,<2026.5" },
     { name = "sherpa-onnx", specifier = ">=1.13.4" },
     { name = "sherpa-onnx-core", specifier = ">=1.13.4" },
     { name = "sounddevice", specifier = ">=0.4.6" },

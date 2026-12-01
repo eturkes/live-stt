@@ -25,21 +25,25 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
 
 - **Without `env.sh` the NPU aborts**: `Cannot load library ".../libopenvino_intel_npu_compiler_loader.so"`.
   The PyPI wheel does not carry the NPU compiler loader; the farm does.
-- **The `PYTHONPATH` half has two sources, either alone fatal**: the host login profile sources the
-  GenAI tarball's `setupvars.sh`, and `env.sh` itself prepends `openvino_genai_container/python`. Both
-  trees ship `py_openvino_genai` for CPython 3.10-3.13 and none for this project's 3.14 ⇒
-  `ModuleNotFoundError: No module named 'openvino_genai.py_openvino_genai'`.
-- **`import openvino` still succeeds and is the trap.** OpenVINO extends `__path__`, so its `__init__`
-  comes from the shadowing tree while `_pyopenvino` resolves to the venv's cp314 build;
-  `openvino_genai` extends nothing and dies on its relative import. A stray entry can also surface as
+- **The `PYTHONPATH` half has two sources, either alone a pin bypass**: the host login profile
+  sources the host GenAI tarball's `setupvars.sh`, and `env.sh` itself prepends
+  `openvino_genai_container/python`. The container tree ships `py_openvino_genai` for CPython
+  3.10-3.13 and none for 3.14 ⇒ `ModuleNotFoundError: No module named
+  'openvino_genai.py_openvino_genai'`. **The host tree (2026.5.0) ships cp311-cp315 ⇒ silent**:
+  `.venv-host`'s python under the login env imports `openvino` + `openvino_genai` 2026.5.0 whole
+  from the tarball (`_pyopenvino.cpython-314`, `libopenvino.so.2026.5.0`), no error; with
+  `PYTHONPATH` + `LD_LIBRARY_PATH` unset, the venv's 2026.4.1.
+- **Container tree: `import openvino` still succeeds and is the trap.** OpenVINO extends
+  `__path__`, so its `__init__` comes from the shadowing tree while `_pyopenvino` resolves to the
+  venv's cp314 build; `openvino_genai` extends nothing and dies on its relative import. A stray entry can also surface as
   a confusing `AxisSet` ImportError rather than a missing module.
 - **The `LD_LIBRARY_PATH` half: a tarball at the wheel's own version swaps in its genai build.**
   `py_openvino_genai` finds `libopenvino_genai.so.<ver>` through `RUNPATH`, which `LD_LIBRARY_PATH`
   outranks, and both tarballs put their runtime dirs there (host profile, `env.sh`). Sonames carry
   the patch version, so the swap needs an exact match — 2026.4.1 wheels against the 2026.4.1
-  container tarball map its 8.4 MB genai + 3.8 MB tokenizers builds (host tarball: 8.9 + 3.9 MB)
+  container tarball map its 8.4 MB genai + 3.8 MB tokenizers builds
   beside the wheel's core, where the wheel ships 13.3 MB + 4.2 MB manylinux builds; a patch apart,
-  nothing swaps. `.envrc` drops
+  nothing swaps (the host tarball's 2026.5.0 = .2650 matches no capped wheel). `.envrc` drops
   every entry holding `libopenvino.so*` or `libtbb.so*` and keeps the farm. Proof =
   `/proc/self/maps` after an NPU decode: every `libopenvino.so*`, `libopenvino_genai.so*`,
   `libopenvino_tokenizers.so` + `libtbb*` path sits under the venv, the NPU compiler loader under
@@ -57,6 +61,11 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
   both prelude halves: `source .envrc` after `env.sh`, from the repo root, whose `$PWD` case also
   picks the venv. `gate.py` clears `PYTHONPATH` itself and runs no whisper step, so the gate needs
   no farm.
+- **An `.envrc` edit costs a host `direnv allow`**: the allow-hash covers its bytes, and a blocked
+  `.envrc` exports no `UV_PROJECT_ENVIRONMENT`, so a host `uv run` falls back to `.venv` and
+  rebuilds it with host paths (`toolchain.md`). Its comments still say both trees lack cp314 and
+  both tarballs share the wheel's `.2641` (the host tree gained cp314 and moved to `.2650`) ⇒ fix
+  them only beside a functional change, and tell the user to re-allow.
 
 `tests/test_session_environment.py` sources the tracked prelude in clean Bash over fixture paths:
 both layer spellings, versioned/unversioned core + TBB, retained farm + unrelated dirs, empty paths,
@@ -88,18 +97,27 @@ library, accelerator prelude or model loads inside this check.
   project repos. After a host Intel-driver update, rebuild with the farm's `make_farm.py`
   (the user-level OpenVINO doc), then rerun the self-test AND the whisper golden on an empty cache
   (`## Model cache`).
-- **The NPU compiler pair must be the UMD release's own.** UMD 1.38 dlopens
-  `libopenvino_intel_npu_compiler_loader.so` from its own dir, and that loader loads the compiler
-  beside it. Driver 1.38 validates compiler rev `d8047fb` (its `intel-driver-compiler-npu` .deb);
-  the OpenVINO 2026.4.1 archives bundle a 2026.5.0 compiler (`runtime/npu_compiler_version.txt`),
-  and every whisper decoder blob its ubuntu24 build compiles fails the first decode —
-  `zeFenceHostSynchronize ZE_RESULT_ERROR_UNKNOWN` after ~60 s — under 2026.4.0 and 2026.4.1 wheels
-  alike, while the self-test's trivial model passes. The host-tarball build of the same compiler
-  needs glibc 2.43, so no container run reaches it: its failure on the host is inferred, the user's
-  to confirm. `make_farm.py` links `intel-accel/npu-compiler/`
-  (that .deb's pair, glibc 2.38, loads on both layers) ahead of every other copy and warns once the
-  host UMD moves off its `UMD_VERSION`; a driver update re-pins from the new release's .deb. The
-  host's system-library pair carries no rpm owner — hand-placed — and is the user's to keep matched.
+- **The NPU compiler pair = the qualified pin, never presumed from the newest release.** UMD ≥1.38
+  dlopens `libopenvino_intel_npu_compiler_loader.so` from its own dir, and that loader loads the
+  compiler beside it. The pin = driver 1.38's `intel-driver-compiler-npu` .deb pair (rev
+  `d8047fb`, glibc 2.38, loads on both layers): cold whisper decodes pass with UMD 1.38.0 under
+  2026.4.0 + 2026.4.1 wheels (container, 10-07) and with UMD 1.39.1 under 2026.4.1 + 2026.5.0
+  wheels, both models (12-01: container farm; host through `ZE_ENABLE_ALT_DRIVERS` at a dir
+  linking both `/usr/lib64` UMDs + the pin, NPU + GPU cold green, `available_devices`
+  CPU/GPU/NPU). **Failing pairs** — each compiles (~100 s) a whisper
+  decoder whose first decode fails, `zeFenceHostSynchronize` (760M) /
+  `zeCommandQueueExecuteCommandLists` (turbo) `ZE_RESULT_ERROR_UNKNOWN`, while the self-test's
+  trivial model passes: the 2026.4.1 archives' bundled 2026.5.0 compiler (`a4b1ef7632b`; UMD
+  1.38, 2026.4.0 + 2026.4.1 wheels, container), NPU driver 1.39.1's OWN .deb pair
+  (`npu_ud_2026_44_rc1`, `2026.5.0-23302-88f8c6bf7c4`; UMD 1.39.1, 2026.5.0 wheels, container)
+  and the 2026.5.0 host tarball's pair (same rev, glibc 2.43; UMD 1.39.1, 2026.4.1 + 2026.5.0
+  wheels, host); discriminator = the same host, UMD and wheels passing with the pin loaded. `make_farm.py` links `intel-accel/npu-compiler/` ahead of every
+  other copy and warns once the host UMD leaves its `UMD_VERSION` list ⇒ a driver update re-pins
+  only to a pair that passes a cold whisper decode.
+- **The host keeps the failing 2026.5.0 tarball pair in `/usr/lib64`** (user ruling 12-01: the
+  user hand-places OpenVINO files, other projects use that install; no override, no system change)
+  ⇒ every host NPU cold compile of whisper yields a decoder that fails its first decode; the host
+  runs on the container-compiled blobs of the read-only `cache/NPU` (`## Model cache`).
 
 ## Placement + benchmarking
 
@@ -116,24 +134,60 @@ library, accelerator prelude or model loads inside this check.
 - Energy is unmeasurable here: RAPL `energy_uj` is mode 400 `nobody:nogroup` in this container and
   unreadable even under sudo ⇒ NPU-vs-GPU perf/W is a host measurement.
 
+## Wheel version
+
+**Wheels capped `<2026.5` (user ruling 12-01, `pyproject.toml`).** 2026.5.0 qualifies — cold `long`
+golden + 3 FLEURS-en turbo decodes on NPU + GPU, both layers, with the pin — yet decodes slower on
+the NPU at equal accuracy (`tests/eval_asr_screen.py`, private warm caches, one session; per-call = 6 paired rotations in
+ABBA order): live-path
+update p50 Japanese 0.507 → 0.565 s (retention VAC), English 0.461 → 0.608 s and max 0.615 → 1.149 s
+(`envac`, 150 clips); decode per token (perf_metrics, 2 processes per arm) 760M ~3.0-3.8 → 4.0-4.3
+ms, turbo ~3.7-4.7 → 13.4-14.3 ms, encoder flat; paired per-call 760M (6 ABBA rotations, retention
+prefixes) +0.019 / +0.061 / +0.127 s at 5 / 12 / 25 s, 0 of 6 rotations faster at 12 + 25 s. GPU
+760M paired per-call 3-4 % faster. Accuracy: NPU retention + `long` golden byte-identical, 760M FLEURS 0 of 150 JA and
+1 of 150 EN hypotheses moved, `envac` 0.0874 → 0.0877; GPU retention 0.0523 → 0.0532, `envac`
+0.0882 → 0.0895. Its cold NPU compile prints 8 `[ERROR] … function-outliner-vertical-fusion …`
+lines on STDOUT (2026.4.1: none), decoding unaffected. Lifting the cap = `.agent/deferred.md` →
+*OpenVINO past 2026.4 re-qualified*.
+
 ## Model cache
 
-`models/openvino/cache` is `OPENVINO_CACHE_DIR` and fully regenerable — `live_stt.py` mkdirs it before
-every compile, so deleting it whole is safe. **Measured cold-compile cost of an empty cache = 129 s**
-for the whisper NPU golden against 7.4 s warm (2026.4.1) ⇒ clear it only when reclaiming the disk is
-worth ~2 min on the next run. One cache serves both layers: blob names stay fixed across releases,
-and a container-compiled blob imports on the host at the same wheel version (the host's 10-02
-session published its first caption 17 s after start, on the 10-01 container-compiled 760M pair).
+`models/openvino/cache` = `OPENVINO_CACHE_DIR`, one subdir per device (`WhisperEngine` passes
+`<cache>/<device>`). **`cache/NPU` is read-only — dir 555, blobs 444/440 — and only the user's
+explicit command opens it (user ruling 12-01).** Scope: no unprivileged process can write, replace
+or delete there, and OpenVINO + live-stt never change modes; root, the owner's `chmod` or a rename
+of `NPU/` inside the writable `cache/` can, and `WhisperEngine` mkdirs a missing `cache/NPU`
+writable ⇒ the protection = this machine's provisioned dir, not a fresh checkout's. The host pair
+fails whisper (above) and the cache
+key ignores the compiler: pin, 1.39.1 and host-tarball pairs wrote the same 4 blob names under
+2026.5.0, the decoders differing in bytes ⇒ one host cold compile would replace a good blob under
+its own name, for both layers. Contents = 760M + turbo for 2026.4.1, compiled by the pin (encoders
+`12958991…`, `14247010…`; decoders `28554764…`, `51792350…`); the host imports them at the same
+wheel version (both models decode there). **Refresh** = the user runs `chmod u+w
+models/openvino/cache/NPU`; an agent compiles both models in the CONTAINER (farm pin) into an EMPTY
+private cache — a warm same-key blob imports and never recompiles — verifies the `long` golden +
+an `<|en|>` turbo decode there, moves those blobs into `cache/NPU` over the stale ones, then
+`chmod -R a-w` it. Agents change its mode on that command alone.
 
+- **Read-only behaviour, measured (2026.4.1):** a warm load imports and decodes, writing nothing;
+  an empty dir compiles in memory (NPU 760M ~100 s, GPU both models in seconds), decodes and writes
+  nothing
+  — on the host, with the failing pair, that in-memory decoder then fails its first decode. A STALE
+  blob raises at load, because OpenVINO deletes before recompiling: `filesystem error: cannot
+  remove: Permission denied [<blob>]` — measured on the host's GPU blobs after its graphics-driver
+  update; NPU = the same core path, unmeasured.
+- **`cache/GPU` stays writable**: host graphics-driver updates stale its blobs (the host rebuilt 3
+  on 12-01) and both layers' GPU compilers work. Some blob names collide across layers with
+  different bytes (farm IGC vs host IGC: `56065207…`, `68779320…`) ⇒ alternating layers may
+  rebuild each other's GPU blobs, seconds each (unmeasured).
 - **A cache hit hides the compiler.** A warm run imports blobs and never compiles, so a compiler,
   driver or wheel change qualifies on an EMPTY cache — a private dir through
-  `live_stt.OPENVINO_CACHE_DIR`, never by clearing the shared one.
-- **A wheel upgrade can reject a cached decoder blob and DELETE it on load**: 2026.4.1 dropped
-  2026.4.0's whisper decoder blobs (encoders import across both), so the first run after a bump
-  recompiles the decoder (~5 s) with whatever compiler that layer holds. A blob a good compiler made
-  imports and decodes under a bad one (container-proven), so pre-compiling the shared cache should
-  carry the host past a bad host compiler for the shipped models — a bridge, not a fix; any cache
-  miss on that layer compiles with the bad pair again.
+  `live_stt.OPENVINO_CACHE_DIR`, never the shared one. Cold compile ~100-110 s per model on the
+  NPU, warm load + decode ~6 s (12-01).
+- **A wheel move either keeps a blob's name or renames it**: 2026.4.0 → 2026.4.1 kept the names and
+  rejected + deleted the old decoder blobs on load (under the read-only `cache/NPU` that path
+  raises `cannot remove`); 2026.5.0 named every NPU blob anew, a plain miss that compiles in memory
+  at every start until a refresh.
 
 ## Host OpenCL loader
 

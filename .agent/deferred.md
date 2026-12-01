@@ -33,8 +33,10 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    `--e2e pinned` run; the user rules the shape before it ships.
 
 3. **Python 3.15 interpreter** — `.python-version` pins `3.14` while CPython 3.15.1 is the latest
-   release: the wheel-only hard dependencies openvino, openvino-genai, onnxruntime and sherpa-onnx
-   publish no cp315 wheel at their latest releases.
+   release: onnxruntime publishes no cp315 wheel at its latest release (1.32.0); openvino and
+   openvino-genai publish one only from 2026.5.0, above the wheel cap
+   (`.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*); sherpa-onnx only from 2.0, a major
+   version past the lock's 1.13.
    **Accept:** every package in `uv.lock` resolves a cp315 wheel → `.python-version` 3.15, `.venv`
    re-synced, `tests/fetch_fleurs_parallel.py` rerun so its Python stamp re-qualifies on a
    byte-identical rebuild, the full gate green under the accelerator prelude with zero skips,
@@ -170,3 +172,22 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
     the 8 s capture headroom, else refused with its numbers.
 
+14. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
+    `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
+    at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
+    (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
+    measured with the 1.38 compiler pin, the only pair that decodes whisper on this NPU. It also
+    re-opened the GPU beam-search lever (`asr-pipeline.md`). Tier `data`: the replay goldens and
+    the CER cells re-check every decode.
+    **Re-open:** a newer OpenVINO release, or an NPU driver whose own compiler passes a cold whisper
+    decode.
+    **Accept:** the candidate wheels in a scratch venv per layer, empty private caches, the pin
+    of that day (a cold whisper decode qualifies it, never a warm hit):
+    both models decode on NPU + GPU on both layers (the `long` golden matches, turbo decodes
+    English); `tests/eval_asr_screen.py` (`--arms fleurs,retention` for 760M, `fleurs,envac` for
+    turbo, NPU + GPU) against the capped wheels' run gives NPU retention byte-identical and no NPU
+    char-CER cell (FLEURS ja + en, retention, `envac`) worse by more than 0.001; a paired per-call
+    NPU decode A/B (6 rotations in ABBA order × 12 calls on 5 / 12 / 25 s retention prefixes, per
+    model, bootstrap 95 % CI of the median candidate − capped) has its CI upper bound ≤ +0.02 s in
+    every model × window cell, any cell past it keeping the cap → the cap moves, `cache/NPU` is refreshed on the
+    user's command (container compile), and the GPU beam lever becomes its own row.
