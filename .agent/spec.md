@@ -183,11 +183,18 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - A runaway caption (each published piece is one, and so is each segment released inside it) is
   **DROPPED whole**, never collapsed or truncated; the screen sits at
   PUBLICATION, upstream of every consumer. `repetition_penalty`=1.2 ships despite retention CER
-  0.0583 → 0.0609 (measured on turbo). `CAPTION_REPEAT_UNIT_CHARS`=13; `CAPTION_REPEAT_MAX_CHARS`=40 is CLOSED —
+  0.0583 → 0.0609 on turbo; it costs whisper-ja-760M nothing (0.0557 → 0.0532).
+  `CAPTION_REPEAT_UNIT_CHARS`=13; `CAPTION_REPEAT_MAX_CHARS`=40 is CLOSED —
   adjudicated over 1409 live captions and REFUSED, the tripling invariant flooring it at 40 and
   excluding the whole 31..36 admissible band. Language gate is **text-side only**
   (`latin > 4 × japanese`, on text DECODED under `ja` — a two-way piece decoded under `en` skips it);
   a whisper LID gate is measured, feasible and REFUSED.
+- **Weight-space programming is screened and not run** (user ruling 12-09): an LLM that edits the
+  recogniser's weights without training has nothing to fix — whisper-ja-760M shows no decode loop,
+  live or on the English-speech reproducer, and the repetition penalty costs it no accuracy.
+  Re-open on phantom captions from a quiet empty room (`live-smoke.md` item 9) or on a model whose
+  loops the penalty cannot brake; the editor is then Antigravity CLI (`agy`) on Gemini models (user
+  ruling 12-09). Evidence + the method's record → `asr-pipeline.md`.
 - EN-leg recovery = **respawn (app-server EOF) + cooldown re-probe (3-strike disable)**, one
   mechanism, arm picked by `_alive()`, 5-attempt budget, doubling cooldown, marked in the transcript.
 - A queued caption whose translation would land long after it was spoken is **published

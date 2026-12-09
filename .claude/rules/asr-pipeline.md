@@ -385,7 +385,16 @@ paths:
   knee is sharp — 1.15 leaves a 510-char loop intact, 1.2 takes it to 0, 1.25 buys nothing more.
   `return_timestamps=True` markedly reduces (never eliminates) looping. Shipped
   `ASR_REPETITION_PENALTY`=1.2 costs 3 substitutions in 1,166 characters ⇒ retention CER **0.0609**
-  with it, 0.0583 penalty-free (both turbo, before the boundary fix and the 760M swap).
+  with it, 0.0583 penalty-free (both turbo, before the boundary fix and the 760M swap). **It costs
+  whisper-ja-760M nothing there**: 0.0532 with it (S23 D28 I11), 0.0557 penalty-free (S23 D31 I11),
+  NPU, both hypotheses carrying the one 11-character `ありがとうございました。` insertion. A penalty
+  arm rebinds the constant ahead of the evaluator's `main()`, under the whisper prelude:
+
+  ```sh
+  uv run python -c "import sys; sys.path[:0] = ['tests', '.']; import eval_retention, live_stt; \
+  live_stt.ASR_REPETITION_PENALTY = 1.0; sys.argv = ['eval_retention.py', '--json']; \
+  eval_retention.main()"
+  ```
 - **`WhisperPipeline` latches OMITTED language and nothing else; an EXPLICIT token always wins.**
   That split is the whole architecture of two-way, so read both halves. `generate(language=…)`
   persists into every later call and an auto-detect call latches what it detected, so a call that
@@ -588,8 +597,31 @@ paths:
   `curl -sSL -o
   .scratch/jfk.flac https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac` (11 s, public
   domain), resample 44.1k→16k, pad 1 s of silence each end, `replay.py --engine whisper` ⇒ segment 3 is
-  a 528-char loop at **RTF 1.106** — a runaway costs more than real time. `soundfile` is absent from
-  `.venv`; add `--with soundfile` to read the FLAC.
+  a 528-char loop at **RTF 1.106** — a runaway costs more than real time (turbo; `replay.py` reads
+  the FLAC through libsndfile). **whisper-ja-760M does not loop on it**: 4 segments of 28/8/33/37
+  characters of English text at penalty 1.2 and at 1.0, each dropped by the latin rule. Logged live
+  sessions agree: 0 `one repeated unit` drops over the 9 since the swap (5,228 published captions)
+  against 5 over turbo's 3 under the same penalty (806).
+- **An LLM editing the recogniser's weights (weight-space programming) has no target here —
+  screened, not run** (user ruling 12-09). The method = a general-purpose LLM reading and rewriting
+  another network's weights with no training loop; its whole record is preprints. Shown: compiling a
+  hand-designed program into a small network (the rules here are tested code already), and removing
+  ONE localized fault from a small language model — a repetition loop, 82 % of whose gain a decode
+  setting recovered in a preregistered check. Reported as failing: adding an ability a model lacks,
+  improving a well-trained model, patching language models; no speech-recogniser result was found,
+  and the one text-to-speech study reads `no accuracy gain beyond controls`. whisper-ja-760M offers
+  no such fault: no loop (bullet above), no penalty cost to win back (`repetition_penalty` bullet),
+  no known quantization loss (int8 = fp16 to the error on whisper-ja-1.5B, the one fp16 arm run,
+  `## GPU mode`; 760M's own is unrun), and at most 2 of the 16,039 captions published since the
+  swap are a stock phrase alone (`ご視聴ありがとうございました`, `ありがとうございました`,
+  `おやすみなさい`; turbo under the penalty: 39 of 2,784). Term biasing is the add-an-ability case;
+  the translator's weights are not ours. **Re-open** on phantom captions from an empty room
+  (`live-smoke.md` item 9) — on whisper-large-v3, 3 of 20 decoder self-attention heads carry over
+  75 % of non-speech hallucination (Calm-Whisper) — or on a model whose loops the penalty cannot
+  brake. The editor then = Antigravity CLI (`agy`) on Gemini models (user ruling 12-09), on neither
+  layer yet: the agent installs it, its one interactive Google sign-in is the user's. An accepted
+  edit costs the fp32 source, the int8 export, a `cache/NPU` refresh (`openvino-accel.md`) and
+  every pinned CER re-derived.
 - **One unreplicated ambient capture produced nothing at all — before `LeveledVad`, so it says nothing
   about the leveled VAD.** A single 10 min 20 s live capture of handling noise and room ambience
   published zero captions, logged zero lines and dropped zero blocks. Nothing downstream is

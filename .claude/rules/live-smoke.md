@@ -104,6 +104,7 @@ TGT checks N/A). One utterance = speech + a ≥0.5 s pause (`VAD_MIN_SILENCE_S`)
    The item-2 meeting covers the far-speech half at the 10-08 level alone — p90 −34.7 dBFS against
    10-09's −43.8 (512-sample window RMS over windows above −70 dBFS, which reproduces both recorded
    p90s): `SRC 1` 9 s after start. The quiet −44 dBFS shape and the empty room stay unrun.
+   Phantom captions from the empty room re-open the recogniser weight edit (`asr-pipeline.md`).
 10. **GPU mode (`--asr-device GPU`, never met a mic or the host)** — on the host, with no
    `OCL_ICD_VENDORS` exported, `uv run live-stt --asr-device GPU --save-log`, speak Japanese, then
    English under `--two-way`. Pass: startup prints `Engine: whisper (local OpenVINO GPU; …)` and no
