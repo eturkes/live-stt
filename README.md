@@ -10,7 +10,7 @@ On the measured NPU clip, the first dim preview trails your voice by a median of
 ## Requirements
 
 - Python ≥ 3.11. `uv sync --locked` reproduces the exact qualified resolution
-  (currently CPython 3.14.9).
+  (currently CPython 3.14.10).
 - A working microphone. To caption the audio that the computer plays instead, live-stt needs PipeWire with its ALSA plugin. See [Audio playback](#audio-playback).
 - An OpenVINO device for the default Whisper engine. `uv sync` installs
   OpenVINO as a hard dependency, kept below version 2026.5 because 2026.5.0
