@@ -4,11 +4,11 @@
 # `.agent/deferred.md` pointer; `Phase` = `<PHASE> — <scope>` + routed state alone.
 # Usage: spec-lint [spec.md] (default .agent/spec.md); AWK overrides the awk binary.
 # rc 0 = clean, 1 = findings on stdout, 2 = unreadable.
-# Portable awk (gawk, mawk, busybox) ⇒ no interval expressions; LC_ALL=C ⇒ `—` = 3 literal bytes.
+# Portable awk (gawk, mawk, busybox) → no interval expressions; LC_ALL=C → `—` = 3 literal bytes.
 # Fenced blocks are skipped as Markdown reads them: a closer repeats the opener's character, at least as long.
 f=${1:-.agent/spec.md}
 [ -r "$f" ] || { echo "spec-lint: cannot read $f" >&2; exit 2; }
-# shellcheck disable=SC2016 # single-quoted = the awk program ⇒ its `$` are awk's; ShellCheck exempts literal `awk`, not `${AWK:-awk}`
+# shellcheck disable=SC2016 # single-quoted = the awk program → its `$` are awk's; ShellCheck exempts literal `awk`, not `${AWK:-awk}`
 LC_ALL=C ${AWK:-awk} -v f="$f" '
 function bad(n, m) { printf "spec-lint: %s:%d: %s\n", f, n, m; nb++ }
 BEGIN { split("Intent Artifacts Decisions Tasks Phase", W, " ")
@@ -44,7 +44,7 @@ END {
   for (i = 1; i <= no; i++)
     if (!(odd[i] == lastnr && oddl[i] ~ /\.agent\/deferred\.md/)) bad(odd[i], "Tasks row = `- [ ] …` | `- [x] <sha> …`")
   if (tnr && (last !~ /\.agent\/deferred\.md/ || last ~ /^[ \t]/ || last ~ /^- \[[ xX]\] /))
-    bad(lastnr ? lastnr : tnr, "Tasks last line = pointer to .agent/deferred.md")  # a task row naming the file ≠ the pointer
+    bad(lastnr ? lastnr : tnr, "Tasks last line = pointer to .agent/deferred.md")  # a task row naming the file is no pointer
   if (nh) bad(hist, "Phase = phase line + routed state alone; " nh " line(s) of history → .agent/archive/")
   if (k >= 5 && !pl) bad(NR, "Phase is empty")
   exit nb ? 1 : 0
