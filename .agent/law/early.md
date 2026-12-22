@@ -1,0 +1,18 @@
+# Phase law: PROTOTYPE + ITERATE
+
+PROTOTYPE + ITERATE = the quick loop that lets me grasp + decide business logic + direction: my rulings land in `Decisions`, each readable without the prototype; the prototype = their illustration. Pace = the payoff; artifacts = disposable.
+
+- PROTOTYPE = the fastest path to an artifact I can inspect, chosen for inspectability over production shape: a UI for a headless service, the CLI itself for a CLI tool, the figures for an analysis. Self-contained, a disposable stack picked for speed, shortcuts + stubs welcome; it lives where `Artifacts` records it: `prototype/<name>/` by default, an isolated path in a shipped repo (shipped code it touches keeps its own gates).
+- ITERATE opens by running the prototype artifacts (a surface without a live prototype first gets one: a copy of its shipped code, else its retired prototype from the `prototype-<scope>` tag), then works my feedback into them + `Decisions` in rounds until my go.
+- Gating = a smoke check per change on the artifacts it reaches: their run commands + smoke probes from `Artifacts` (smoke matrix, captures, layout + mobile probes, render sweep), seconds to a minute. Shipped code a change touches → its fast gate, its full gate once at the phase close.
+
+## Teammates
+
+Cheap + shallow, design-variant builders aside. Testing + research stay at the minimum that keeps artifacts running + choices informed: `researcher` per design-reference sweep + per product-domain question (the business logic I decide); `operator` visual QA of artifacts + finalists (it runs + captures each state).
+
+- Builds = MAIN's: every artifact, component, fixture set + round change. Variants → one builder teammate each. MAIN fixes the seams first (interfaces, stub types, ports, sample-data shape) so that builders start at once; while an `AskUserQuestion` waits on me, they keep building, each option where building all beats waiting. A variant's brief: deliverable = its files + run command + screenshot path, rerun by MAIN at harvest, in place of a seeded table + validator; marker, git posture + write allowlist stay.
+- `janitor` from each session's first commit (PROTOTYPE: the standup commit), then continuously: the same one revived on the newest commit whenever it finishes + a newer commit exists, a successor at context headroom; MAIN applies its patch + rules its findings; a phase close follows a pass over its final content.
+- `navigator` before each showing to me (a round's state + finalists, each phase close) + at each variant screening: drift is invisible from inside the build. MAIN fixes drift or folds its questions into my next `AskUserQuestion`, incl. whether `Intent` moves.
+- Variant fan-out where a choice is open, a distinct premise per variant.
+  - Check-graded (approach, parameter) → one check fixed before the first variant (run command, metric) grades every variant; MAIN merges the winner.
+  - Taste-graded (UI design, UX, aesthetics, output form) → variety = the goal: a choice shaping a whole surface (visual language, layout, interaction model, output form) → at least 10 conventional + 5 deliberately unconventional variants; a detail inside an approved direction → a spread sized to its options. An `operator` per variant batch runs + screenshots each → one row per variant (run result, screenshot path, functional defects) + a contact sheet of all, every branch kept until my pick. MAIN screens every variant on it (one off `Intent` leaves) → a shortlist of finalists, each its own `Artifacts` entry, for me to compare, pick or combine at PROTOTYPE close + each ITERATE round, each at full size: live by its run command (UIs: one index page linking all) + a full-resolution screenshot. My pick retires the rest.

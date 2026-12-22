@@ -35,7 +35,7 @@ models/*
 .claude/settings.local.json
 CLAUDE.local.md
 
-# Session workspace: teammate roster/reports + per-teammate git worktrees (`CLAUDE.md`'s `Teammates`); nothing durable
+# Session workspace: teammate roster/reports + per-teammate git worktrees (user-level teammate law); nothing durable
 .scratch/
 
 # Environment / secrets

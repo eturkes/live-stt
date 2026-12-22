@@ -83,7 +83,7 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
 
 Detail → `.claude/rules/`, which each `D-###` names.
 
-- **D-009** STT fully local, no API keys. Codex absent or failing ⇒ source-only degrade, never a
+- **D-009** STT fully local, no API keys. Codex absent or failing → source-only degrade, never a
   cloud STT fallback. **D-011** translation = persistent `codex app-server`, `gpt-6.1-terra` at `low` (user ruling
   11-05: JA→EN quality edge, speed unresolved; `translation-leg.md`).
 - **D-016** Whisper int8 on OpenVINO **NPU** is the shipped recogniser — whisper-ja-760M for
@@ -163,7 +163,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   or at utterance end (user ruling); taking it at once is REFUSED, a reversion then re-committing
   published text. It ships with a measured residual where the old count wins (18 of 315,805
   scenario scripts against ~64,000 the other way; user ruling restated the "no script" bar). A published
-  mark a decode drops gives back the character the nearer end spent on it, at ≥ half tail agreement
+  mark a decode drops gives back the character the nearer end spent on it, at >= half tail agreement
   or for a lone mark; extending the give-back into `_thin`'s count is REFUSED (user ruling: 197
   scenario scripts lost against 18 at seed 11). A decode re-telling the shown end past the located
   boundary skips that run unless it spells it twice or the publishing decode heard it next
@@ -211,7 +211,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   09-24 capture's drops; shapes, numbers and the `live` backpressure arm → `asr-pipeline.md`.
 - **`--playback` captions what the computer plays** (user request: a Zoom call), default OFF:
   PortAudio's exact-name `pipewire` input (PipeWire's ALSA plugin) under
-  `PIPEWIRE_ALSA='{ stream.capture.sink=true }'`, no target ⇒ WirePlumber links the default
+  `PIPEWIRE_ALSA='{ stream.capture.sink=true }'`, no target → WirePlumber links the default
   output's monitor and re-links it when the default changes (headphones plugged in mid-call);
   everything downstream of the callback is the mic path's. libpulse `@DEFAULT_MONITOR@` is REFUSED:
   it pins the output of the moment. `--device` with it is a parse error; a host without the device
@@ -248,7 +248,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   label also selecting one of two immutable direction-specific threads (`translation-leg.md`), the
   reverse one opening LAZILY on its own first turn. The flag decides HOW MANY legs exist and nothing
   else, so no `--two-way` conditional sits inside `CodexTranslator`. One app-server is behind both
-  directions ⇒ its EOF disables both, while a poisoned turn replaces only its own direction's
+  directions → its EOF disables both, while a poisoned turn replaces only its own direction's
   thread, and `TRANSLATOR_INSTRUCTIONS_EN` is UNMEASURED (`translation-leg.md`). Under
   the flag a turn renders wholly DIM and commits nothing until its label is accepted, and **no caption
   is ever withheld** — an utterance that never accepts publishes under the held label. Every decode
@@ -256,16 +256,16 @@ Detail → `.claude/rules/`, which each `D-###` names.
   with; the session fallback is `ASR_LANGUAGE` in every mode, so one-way `--source-lang en` decodes
   under `"<|en|>"` rather than a literal Japanese token.
 - Personal-tool posture: `.claude/rules/` binds over the template copies (`CLAUDE.md`,
-  `.claude/agents/`): each override is a ruling tag in the rules file owning its subject, keyed on
-  the clause it overrides, which a refresh re-reads before acting on the template's words
-  (`orientation.md`); `assurance-posture.md` owns the assurance ones.
+  `.agent/law/`, `.claude/agents/`): each override is a ruling tag in the rules file owning its
+  subject, keyed on the clause it overrides, which a refresh re-reads before acting on the template's
+  words (`orientation.md`); `assurance-posture.md` owns the assurance ones.
 - **The full gate runs before the commit, not behind it** (user ruling 11-04): foreground on the
   unit's final tree, the commit taking that tree whole, so `gate-ledger.tsv`'s `tree` for that run
   equals `HEAD^{tree}`; re-open once the gate passes ~2 min (`toolchain.md`). **Test form binds
   forward** (user ruling 11-04): a new contract predicate gets a seeded property test, and no fuzz
   target exists until the repo writes its own parser, decoder or native code
   (`assurance-posture.md`).
-- MAINTAIN has no phase close ⇒ each request session is its own (user ruling): the commit closing a
+- MAINTAIN has no phase close → each request session is its own (user ruling): the commit closing a
   funded row deletes it from `.agent/deferred.md` and from `Tasks` together, and a `- [x] <sha>` row
   lives only between the commits of one session. Every open `Tasks` row is one queue row, rank and
   title verbatim, in queue order — a find on the unit's path lands as a queue row with its acceptance
@@ -315,7 +315,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Queue rows declare their tier
   - Three open rows carry no tier; accept → `.agent/deferred.md` → *Queue rows declare their tier*.
 - [ ] **7** Fresh-session baseline re-measured
-  - The attached-set figures unit sizing subtracts predate the set's growth; accept →
+  - The attached-set figures unit sizing subtracts describe an older set; accept →
     `.agent/deferred.md` → *Fresh-session baseline re-measured*.
 - [ ] **8** Landed teammate worktrees removed
   - 45 linked worktrees + their `wt/*` branches outlived their landing; accept →
@@ -328,7 +328,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - The step ledger lists unclassified reds but refuses no rerun; accept → `.agent/deferred.md` →
     *Gate refuses a rerun past an unclassified red*.
 - [ ] **11** Translator prompt payload accounted
-  - A turn sends ~10.5K input tokens, ~97 % cached, against the ≈180 the rule prices; accept →
+  - A turn sends ~10.5K input tokens, ~97 % cached, against the ~180 the rule prices; accept →
     `.agent/deferred.md` → *Translator prompt payload accounted*.
 - [ ] **12** Start-up stall with translation in GPU mode
   - The first utterance waits behind a ~5 s blocking span with translation on (~1.6 s off); accept
@@ -339,6 +339,13 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **14** OpenVINO past 2026.4 re-qualified
   - 2026.5.0 decoded slower on the NPU at equal accuracy, so the wheels stay capped below it (user
     ruling 12-01); accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
+- [ ] **15** Template copies leave the format step
+  - `ruff-format` skips `CLAUDE.md` alone, so a code block in a phase-law or role copy could redden a
+    gate the repo must not fix; accept → `.agent/deferred.md` → *Template copies leave the format
+    step*.
+- [ ] **16** Driver-farm pointers name the OpenVINO doc
+  - Nine pointers send a reader to the user-level instruction file for facts the OpenVINO doc it
+    links holds; accept → `.agent/deferred.md` → *Driver-farm pointers name the OpenVINO doc*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

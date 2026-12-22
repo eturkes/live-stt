@@ -21,7 +21,7 @@ declared-`absent:` twin as the positive control — without that twin, a check t
 would pass the seed. A path holding `": "` is locked too, since the location ends at its line
 number. One scope hole that seeding cannot see gets its own lock — the seeded tree holds a single
 root-level file, so an over-grown exclusion would still catch it while the real tree went unscanned
-⇒ `test_secret_scan_reaches_the_real_tree` pins production, a nested file, a dotdir file and, of
+→ `test_secret_scan_reaches_the_real_tree` pins production, a nested file, a dotdir file and, of
 `models/`, the tracked README alone (user ruling 10-16). **The scan reads git's list (tracked + untracked-unignored)
 only at a repository's top level** (`git rev-parse --show-prefix` empty) and walks minus
 `SCAN_SKIP_DIRS` anywhere else: below the top level git lists nothing ignored, so a seed tree under
@@ -32,7 +32,7 @@ still reddening — each red under its neutralization (always walk, git below th
 or ignored files kept, untracked dropped, evidence JSON kept). **Coverage limit unchanged in kind:
 an ignored file holding a key is out of scope by design — a commit cannot carry it.**
 
-The pytest step runs on `PYTEST_WORKERS`=6 pytest-xdist workers (serial ≈39 s → ≈24 s on this host;
+The pytest step runs on `PYTEST_WORKERS`=6 pytest-xdist workers (serial ~39 s → ~24 s on this host;
 per-test outcomes compared as junit maps, identical: 1229 pass + 1 skip, before the GPU golden) — seed trees included, so
 every seed fires through the parallel runner. It runs `-rsxX` and `gate.py`'s
 `undeclared_demotions` reads the summary. **The step
@@ -96,7 +96,10 @@ an ordinary closed fence, an unclosed fence swallowing the later sections, and a
 after a backtick line that opens nothing, where the old copy named missing sections instead — and
 three valid twins the old copy reddened pass: a heading-like line inside a four-backtick fence or
 inside a tilde fence that a backtick line cannot close, and valid sections after the backtick line
-that opens nothing.
+that opens nothing. The `Tasks` pointer = a top-level line that is no task row: a last row naming
+`.agent/deferred.md` and an indented sub-line naming it each redden the step where the copy before
+passed both, a `Tasks` without any pointer reddens both copies, and the clean twin passes both, under
+gawk and mawk.
 
 ## Law locks (`tests/test_law_consistency.py`)
 
@@ -138,9 +141,11 @@ The fourth holds the ruling tags. Mutation-proven red, each mutant planted from 
 restored (L-022): a dead anchor, a short anchor (`review`), curly quotes, an unknown verdict, a
 suffixed verdict (`ADAPTED — split`), a missing arrow, a capitalised and a hyphenated opener, a
 keyless bold verdict, the opener restated in prose, an anchor only the user-level file once carried,
-the pre-move capitalisation of the prototype clause, and a rules dir yielding no tags. The
-haystack is the repo's own template copies alone, so no anchor rests on a user-level file that
-changes outside the repo.
+the pre-move capitalisation of the prototype clause, an anchor only the user-level teammate law
+carries, a clause reworded inside a `.agent/law/` copy, and a rules dir yielding no tags. The
+haystack is the repo's own template copies alone (`CLAUDE.md`, `.agent/law/`, `.claude/agents/`), so
+no anchor rests on a user-level file that changes outside the repo; dropping `.agent/law/` from it
+reddens the lock and the three valid frontmatter twins.
 
 The same loop validates each rule's optional frontmatter through the existing dev stack's PyYAML
 safe loader + node parser: a delimited mapping, one `paths` sequence, nonempty quoted string globs.

@@ -70,7 +70,7 @@ rather than the new codex: rerun it against the previous codex release before bl
 **Pins outside `uv.lock` re-qualify by rebuild, never by edit** — each fires on an upgrade:
 
 - `tests/fetch_real_clips.py` `BUILD_DEPENDENCIES` holds numpy + pyarrow (+ soundfile, libsndfile)
-  exact and refuses any other set ⇒ a numpy or pyarrow bump rebuilds the corpora fresh on a cache
+  exact and refuses any other set → a numpy or pyarrow bump rebuilds the corpora fresh on a cache
   holding the five source payloads alone — a `git worktree` with the upgraded `uv.lock` copied in,
   since `uv run --with` resolves its overlay against the worktree's own lock — and credits only
   pinned index hashes plus every built file byte-identical. Then take the new manifests, the docs'
@@ -81,7 +81,7 @@ rather than the new codex: rerun it against the previous codex release before bl
   fail if that consistency check is neutralized. This is producer/provenance equality, never a
   rebuild or a content-requalification substitute.
 - `tests/fetch_fleurs_parallel.py` stamps the interpreter's patch version and
-  `test_fleurs_parallel.py` holds it equal to the running one ⇒ every Python patch upgrade reddens
+  `test_fleurs_parallel.py` holds it equal to the running one → every Python patch upgrade reddens
   the suite until that script reruns on a fresh cache and rebuilds byte-identically.
 - `models/README.md`'s export recipe re-qualifies by DECODE, never bytes — its decoder `.bin`
   differs between runs of unchanged pins: export into scratch, then `tests/eval_asr_screen.py
@@ -89,7 +89,7 @@ rather than the new codex: rerun it against the previous codex release before bl
   hypothesis byte-identically to the shipped weights' `--json` (the private cache keeps the
   shared one's blobs from hiding the compiler).
   **One index per package, every pin exact.** torch + torchvision are direct wheel URLs off the
-  PyTorch CPU index carrying its `#sha256=` (uv refuses a mismatch) and the venv's cp tag ⇒ a
+  PyTorch CPU index carrying its `#sha256=` (uv refuses a mismatch) and the venv's cp tag → a
   version or `--python` move re-picks both from `https://download.pytorch.org/whl/cpu/<name>/`.
   torchvision rides that index too because PyPI's is a CUDA build (`_C_stable.so` needs
   `libtorch_cuda.so`) and optimum-intel requires it. Every other name resolves from PyPI alone
@@ -100,7 +100,7 @@ rather than the new codex: rerun it against the previous codex release before bl
   shadows the pinned wheel — container: `GLIBC_2.43` ImportError; host: its bindings (cp311-cp315)
   load in place of the pin, silently — measured under cp314 (`openvino-accel.md`), the export
   venv's 3.13 inferred.
-- `tests/eval_cer.py` rewrites `tests/cer_baseline.json` on a pass ⇒ attribute a moved cell by
+- `tests/eval_cer.py` rewrites `tests/cer_baseline.json` on a pass → attribute a moved cell by
   running it on the old lock too (worktree at the base commit, its own venv).
 
 `pip-audit` lives HERE and not in `gate.py` because it needs an advisory feed and the gate is

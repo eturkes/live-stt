@@ -631,7 +631,7 @@ def load_recognizer(
             return WhisperEngine(WHISPER_EN_DIR, device)  # English alone: turbo alone
         return WhisperEngine(d, device, WHISPER_EN_DIR if two_way else None)
     if engine == "k2v2":
-        # int8 encoder + fp32 decoder/joiner ≈ fp32 CER (HILab table), RTF 0.054.
+        # int8 encoder + fp32 decoder/joiner ~ fp32 CER (HILab table), RTF 0.054.
         return sherpa_onnx.OfflineRecognizer.from_transducer(
             encoder=str(d / "encoder-epoch-99-avg-1.int8.onnx"),
             decoder=str(d / "decoder-epoch-99-avg-1.onnx"),

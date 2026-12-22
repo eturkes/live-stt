@@ -28,8 +28,8 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
 - **The `PYTHONPATH` half has two sources, either alone a pin bypass**: the host login profile
   sources the host GenAI tarball's `setupvars.sh`, and `env.sh` itself prepends
   `openvino_genai_container/python`. The container tree ships `py_openvino_genai` for CPython
-  3.10-3.13 and none for 3.14 ⇒ `ModuleNotFoundError: No module named
-  'openvino_genai.py_openvino_genai'`. **The host tree (2026.5.0) ships cp311-cp315 ⇒ silent**:
+  3.10-3.13 and none for 3.14 → `ModuleNotFoundError: No module named
+  'openvino_genai.py_openvino_genai'`. **The host tree (2026.5.0) ships cp311-cp315 → silent**:
   `.venv-host`'s python under the login env imports `openvino` + `openvino_genai` 2026.5.0 whole
   from the tarball (`_pyopenvino.cpython-314`, `libopenvino.so.2026.5.0`), no error; with
   `PYTHONPATH` + `LD_LIBRARY_PATH` unset, the venv's 2026.4.1.
@@ -49,8 +49,8 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
   `libopenvino_tokenizers.so` + `libtbb*` path sits under the venv, the NPU compiler loader under
   the farm's pin, correctly outside it.
 - direnv applies `.envrc` in hooked interactive shells ALONE: the host's interactive zsh hooks it
-  (the current `.envrc` allowed there ⇒ a host `uv run live-stt` picks `.venv-host` unprefixed),
-  while agent Bash and plain bash hook none ⇒ **the live CLI cleans its own session**:
+  (the current `.envrc` allowed there → a host `uv run live-stt` picks `.venv-host` unprefixed),
+  while agent Bash and plain bash hook none → **the live CLI cleans its own session**:
   `_session_env` hands the supervised child the environment minus every `PYTHONPATH` entry
   holding an `openvino/` package and every
   `LD_LIBRARY_PATH` entry holding `libopenvino.so*`/`libtbb.so*` — the `.envrc` rule, with the
@@ -63,7 +63,7 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
   no farm.
 - **An `.envrc` edit costs a host `direnv allow`**: the allow-hash covers its bytes, and a blocked
   `.envrc` exports no `UV_PROJECT_ENVIRONMENT`, so a host `uv run` falls back to `.venv` and
-  rebuilds it with host paths (`toolchain.md`) ⇒ every `.envrc` edit ships with the host's
+  rebuilds it with host paths (`toolchain.md`) → every `.envrc` edit ships with the host's
   `direnv allow`: `flatpak-spawn --host` reaches it (direnv = linuxbrew's), proof =
   `direnv exec <host repo> printenv UV_PROJECT_ENVIRONMENT` → `.venv-host`. The container hooks
   no direnv.
@@ -98,7 +98,7 @@ library, accelerator prelude or model loads inside this check.
   project repos. After a host Intel-driver update, rebuild with the farm's `make_farm.py`
   (the user-level OpenVINO doc), then rerun the self-test AND the whisper golden on an empty cache
   (`## Model cache`).
-- **The NPU compiler pair = the qualified pin, never presumed from the newest release.** UMD ≥1.38
+- **The NPU compiler pair = the qualified pin, never presumed from the newest release.** UMD >=1.38
   dlopens `libopenvino_intel_npu_compiler_loader.so` from its own dir, and that loader loads the
   compiler beside it. The pin = driver 1.38's `intel-driver-compiler-npu` .deb pair (rev
   `d8047fb`, glibc 2.38, loads on both layers): cold whisper decodes pass with UMD 1.38.0 under
@@ -113,11 +113,11 @@ library, accelerator prelude or model loads inside this check.
   (`npu_ud_2026_44_rc1`, `2026.5.0-23302-88f8c6bf7c4`; UMD 1.39.1, 2026.5.0 wheels, container)
   and the 2026.5.0 host tarball's pair (same rev, glibc 2.43; UMD 1.39.1, 2026.4.1 + 2026.5.0
   wheels, host); discriminator = the same host, UMD and wheels passing with the pin loaded. `make_farm.py` links `intel-accel/npu-compiler/` ahead of every
-  other copy and warns once the host UMD leaves its `UMD_VERSION` list ⇒ a driver update re-pins
+  other copy and warns once the host UMD leaves its `UMD_VERSION` list → a driver update re-pins
   only to a pair that passes a cold whisper decode.
 - **The host keeps the failing 2026.5.0 tarball pair in `/usr/lib64`** (user ruling 12-01: the
   user hand-places OpenVINO files, other projects use that install; no override, no system change)
-  ⇒ every host NPU cold compile of whisper yields a decoder that fails its first decode; the host
+  → every host NPU cold compile of whisper yields a decoder that fails its first decode; the host
   runs on the container-compiled blobs of the read-only `cache/NPU` (`## Model cache`).
 
 ## Placement + benchmarking
@@ -133,7 +133,7 @@ library, accelerator prelude or model loads inside this check.
 - Decode cost varies ~20 % run to run on identical inputs; treat any single trace as one sample and
   carry a scale ladder as the margin around it.
 - Energy is unmeasurable here: RAPL `energy_uj` is mode 400 `nobody:nogroup` in this container and
-  unreadable even under sudo ⇒ NPU-vs-GPU perf/W is a host measurement.
+  unreadable even under sudo → NPU-vs-GPU perf/W is a host measurement.
 
 ## Wheel version
 
@@ -158,10 +158,10 @@ lines on STDOUT (2026.4.1: none), decoding unaffected. Lifting the cap = `.agent
 explicit command opens it (user ruling 12-01).** Scope: no unprivileged process can write, replace
 or delete there, and OpenVINO + live-stt never change modes; root, the owner's `chmod` or a rename
 of `NPU/` inside the writable `cache/` can, and `WhisperEngine` mkdirs a missing `cache/NPU`
-writable ⇒ the protection = this machine's provisioned dir, not a fresh checkout's. The host pair
+writable → the protection = this machine's provisioned dir, not a fresh checkout's. The host pair
 fails whisper (above) and the cache
 key ignores the compiler: pin, 1.39.1 and host-tarball pairs wrote the same 4 blob names under
-2026.5.0, the decoders differing in bytes ⇒ one host cold compile would replace a good blob under
+2026.5.0, the decoders differing in bytes → one host cold compile would replace a good blob under
 its own name, for both layers. Contents = 760M + turbo for 2026.4.1, compiled by the pin (encoders
 `12958991…`, `14247010…`; decoders `28554764…`, `51792350…`); the host imports them at the same
 wheel version (both models decode there). **Refresh** = the user runs `chmod u+w
@@ -179,7 +179,7 @@ an `<|en|>` turbo decode there, moves those blobs into `cache/NPU` over the stal
   update; NPU = the same core path, unmeasured.
 - **`cache/GPU` stays writable**: host graphics-driver updates stale its blobs (the host rebuilt 3
   after one) and both layers' GPU compilers work. Some blob names collide across layers with
-  different bytes (farm IGC vs host IGC: `56065207…`, `68779320…`) ⇒ alternating layers may
+  different bytes (farm IGC vs host IGC: `56065207…`, `68779320…`) → alternating layers may
   rebuild each other's GPU blobs, seconds each (unmeasured).
 - **A cache hit hides the compiler.** A warm run imports blobs and never compiles, so a compiler,
   driver or wheel change qualifies on an EMPTY cache — a private dir through
@@ -207,10 +207,10 @@ an `<|en|>` turbo decode there, moves those blobs into `cache/NPU` over the stal
   `NPU` does not re-enter the crashing OpenCL path, nothing broader. Startup
   cost is unmoved: 6 interleaved pairs, `check_device` paired median −14 ms, process start →
   `load_recognizer` returned −7 ms (3 of 6 faster).
-- `--asr-device GPU` still starts that loader on the host by design ⇒ it needs
+- `--asr-device GPU` still starts that loader on the host by design → it needs
   `OCL_ICD_VENDORS=/usr/share/OpenCL/vendors`, proven over one full live session (set by hand).
   **`check_device` now sets it itself** (`name_opencl_vendors`, before the GPU probe): unset variable +
-  no `/etc/OpenCL/vendors` + a `/usr/share/OpenCL/vendors` dir ⇒ name the latter; an explicit value
+  no `/etc/OpenCL/vendors` + a `/usr/share/OpenCL/vendors` dir → name the latter; an explicit value
   (the container farm's) wins. In-process is early enough — ocl-icd reads it at its first call:
   container, host loader preloaded, variable unset → `GPU` unavailable; set in-process before the
   probe → `check_device` passes. Every GPU entry point probes first (CLI, `replay.py`, the trace and

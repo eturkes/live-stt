@@ -11,26 +11,25 @@ around a 2,108-line tool and was cut with zero production change (`becc22b`, L-0
 unit touches decode quality, a CER number the commit body records.
 
 **Verification integrity binds every check here.** Template ruling: "it lives where `Artifacts`
-records it" + "a disposable prototype retires at close" + "a prototype runs under PROTOTYPE law" →
-**INAPPLICABLE** — no prototype exists, the CLI itself having been the inspectable artifact since
-its first commit ⇒ `Artifacts` records no prototype entry, nothing retires, and the carve-out
+records it" + "a disposable prototype retires at close" + "a prototype runs under `.agent/law/early.md`"
+→ **INAPPLICABLE** — no prototype exists, the CLI itself having been the inspectable artifact since
+its first commit → `Artifacts` records no prototype entry, nothing retires, and the carve-out
 licenses nothing; a scope routed later to PROTOTYPE or ITERATE takes the template default. Three
 things verification integrity fixes locally:
 
 - Template ruling: "A test counts once seen red on the unfixed revision" → **ADAPTED** — **a test
-  counts once seen RED, and L-022 neutralization is the witness.** The fix is still
-  uncommitted when the lock is written, so "the unfixed revision" is the working tree with the fix
-  neutralized and restored from a `cp` snapshot — never `git checkout`, which reverts the fix itself
-  and re-runs the un-fixed baseline for every later mutant. The commit body records the mutation and
-  the command that reddened. A `tester` suite written before its fix exists counts by its red-first
-  run on the pre-unit revision, the real unfixed code (user ruling); a red against a stub proves
-  only that the test runs, so such a test takes L-022 once the fix lands. A test pinning behavior
-  that already passes has no unfixed revision ⇒ `CLAUDE.md`'s `Engineering` credits it by the
-  stack's mutation tool, as written (user ruling):
-  tool-picked mutants over the files the test imports or calls, scope + command + every survivor in
-  the commit body. Hand-picked L-022 mutants never credit such a pin. Each survivor takes a ruling
-  against the unit's queue row from someone other than the test's author — a `reviewer` inside the
-  unit, or the user.
+  counts once seen RED, and L-022 neutralization is the witness.** The fix is still uncommitted when
+  the lock is written, so "the unfixed revision" is the working tree with the fix neutralized and
+  restored from a `cp` snapshot — never `git checkout`, which reverts the fix itself and re-runs the
+  un-fixed baseline for every later mutant. The commit body records the mutation and the command
+  that reddened. A `tester` suite written before its fix exists counts by its red-first run on the
+  pre-unit revision, the real unfixed code (user ruling); a red against a stub proves only that the
+  test runs, so such a test takes L-022 once the fix lands. A test pinning behavior that already
+  passes has no unfixed revision → `.agent/law/late.md`'s `Engineering` credits it by the stack's
+  mutation tool, as written (user ruling): tool-picked mutants over the files the test imports or
+  calls, scope + command + every survivor in the commit body. Hand-picked L-022 mutants never credit
+  such a pin. Each survivor takes a ruling against the unit's queue row from someone other than the
+  test's author — a `reviewer` inside the unit, or the user.
 - Template ruling: "a threshold, case or gate changes only in its own unit" → **ADAPTED** —
   **the grading check is FIXED for the unit running under it.** Its own unit = a funded
   `.agent/deferred.md` row whose acceptance names the move, so a threshold, case or gate moves only
@@ -48,20 +47,21 @@ things verification integrity fixes locally:
   reason with `absent: ` and keeps its case live with no row, an xfail fails outright
   (`toolchain.md`). Writing that prefix is the declaration itself, not an L-032 escape; the escape
   is a demotion, and that is exactly the moment its queue row is owed, first: its reason + the check
-  that restores it. A deleted case and a demoted tier leave no trace the gate reads ⇒ both stay
+  that restores it. A deleted case and a demoted tier leave no trace the gate reads → both stay
   under that row law alone. `green` names the checks run AND passed, with skipped, not-run and missing ones named or
   `none`.
 
-Template ruling: "Test form: each contract predicate over the input domain" + "also a
-coverage-guided fuzz target" → **ADAPTED** (user ruling 11-04) — forward-binding: a contract
-predicate a unit writes from now on gets a property-based test, its generator seed fixed in the test
-so a red reruns from committed state; the suite's seeded `random.Random` generators with oracles
-stand as written. No fuzz target exists, because the repo writes no parser, decoder, deserializer
-or native code: room audio, the untrusted input (D-017), reaches repo code as stdlib-parsed JSON
-(`CodexTranslator._read_loop`), stdlib `wave` frames + libsndfile-decoded Opus (`replay.py`, a third-party decoder, not repo code) and typed text through the
-`_CONTROL_CHARS` sinks — typed logic a property test covers. The fuzz half binds the first unit that
-writes its own parser, decoder or native code. The two untrusted-input sites' property tests =
-`.agent/deferred.md` → *Control-char screen and JSON-RPC reader property tests*.
+Template ruling: "Each contract predicate over the input domain" + "also a coverage-guided fuzz
+target" → **ADAPTED** (user ruling 11-04) — forward-binding: a contract predicate a unit writes from
+now on gets a property-based test, its generator seed fixed in the test so a red reruns from
+committed state; the suite's seeded `random.Random` generators with oracles stand as written. No
+fuzz target exists, because the repo writes no parser, decoder, deserializer or native code: room
+audio, the untrusted input (D-017), reaches repo code as stdlib-parsed JSON
+(`CodexTranslator._read_loop`), stdlib `wave` frames + libsndfile-decoded Opus (`replay.py`, a
+third-party decoder, not repo code) and typed text through the `_CONTROL_CHARS` sinks — typed logic
+a property test covers. The fuzz half binds the first unit that writes its own parser, decoder or
+native code. The two untrusted-input sites' property tests = `.agent/deferred.md` → *Control-char
+screen and JSON-RPC reader property tests*.
 
 **L-004 — mic and real-terminal paths are agent-unverifiable.** No mic, no interactive TTY here. A
 change touching `sd.InputStream`, `audio_callback`, real-time latency, Ctrl+C or multi-hour behaviour
@@ -80,7 +80,7 @@ time, split when a piece would force more than a couple of its own design ruling
 "close on partial acceptance if you run out of room" clause — that relabels a known overrun as a plan.
 
 **L-032 — keep assurance proportional to the artifact; measure the ratio periodically.** Ask what
-re-checks a defect for free and at what cost (`CLAUDE.md`'s assurance tiers): for a single-user
+re-checks a defect for free and at what cost (`.agent/law/late.md`'s assurance tiers): for a single-user
 tool a fast suite, a replay golden answering "did the output change", and an on-demand scoring
 script cover it, while provenance machinery costs more than the defects it catches. The tell was
 mechanical and visible three units before it was acted on — **the contract fingerprint needed a
@@ -90,17 +90,17 @@ deleted 21,038 lines and took the suite from 466 tests / 48 s to 207 / 14.6 s wi
 change.
 
 L-032 binds the items retired below alone: the review ledger `.agent/review.md` and the review pass
-it carries bind as `CLAUDE.md` writes them (user ruling).
+it carries bind as `.agent/law/late.md` writes them (user ruling).
 
 Retired — never reintroduce:
 
-- Template ruling: "contracts + tiers" → **ADAPTED** — `.agent/contracts/` retired ⇒ a unit writes
+- Template ruling: "contracts + tiers" → **ADAPTED** — `.agent/contracts/` retired → a unit writes
   no contract file: **the acceptance contract IS its row in `.agent/deferred.md`**, its tier
   declared there, its outcome the commit body. Close appends no verdict table to the row and tags
   no `archive/…` ref; a `tester` or `reviewer` brief cites the queue row as its contract.
 - Contract fingerprints · claim registries · mutation matrices. A mutation-tool run the template
   clause asks for is no matrix: its record is the commit body.
-- A separate project-memory file under `.agent/` ⇒ its law lives in these rules files, which reach
+- A separate project-memory file under `.agent/` → its law lives in these rules files, which reach
   MAIN and every teammate on their own. The attached set is **`.agent/spec.md` alone**: a MAIN-owned
   mutable ledger written mid-session, so it stays attached rather than moving here, where a frozen
   snapshot would read as current. Closed-milestone detail lives in `.agent/archive/` and the
@@ -108,23 +108,23 @@ Retired — never reintroduce:
   Neither is project memory: the queue is a monotonic funding list, so attaching it would make it a
   permanent growth term on every context.
 
-`CLAUDE.md`'s `Teammates` + the `.claude/agents/` roles own the fits; this repo adds no teammate
-mandate (user ruling) — `scientist` and `reviewer` included, each dispatched per its fit. A brief
-whose teammate runs whisper names that teammate as the NPU holder (`toolchain.md`: two compiles on
-one cache corrupt it). Template ruling: "a MAINTAIN request's closing diff reaching `kernel` code, a
-public interface or persisted data → one `reviewer` covering every lens" → **ADAPTED** — where a
-diff earns review (a fit per case, never a repo mandate, that trigger included; user ruling), the
-`reviewer` runs inside the unit that authored it rather than over the request's closing diff, at
-the template's count. The lenses = `CLAUDE.md`'s code diff lenses
-(`Engineering`) for code, plus correctness/spec, claim soundness, guarantee-vs-claim gaps,
-verification integrity and `CLAUDE.md` conformance.
+`CLAUDE.md`'s `Teammates`, `.agent/law/late.md`'s `Teammate depth` + the `.claude/agents/` roles own
+the fits; this repo adds no teammate mandate (user ruling) — `scientist` and `reviewer` included,
+each dispatched per its fit. A brief whose teammate runs whisper names that teammate as the NPU
+holder (`toolchain.md`: two compiles on one cache corrupt it). Template ruling: "A MAINTAIN
+request's closing diff reaching `kernel` code, a public interface or persisted data → one `reviewer`
+covering every lens" → **ADAPTED** — where a diff earns review (a fit per case, never a repo
+mandate, that trigger included; user ruling), the `reviewer` runs inside the unit that authored it
+rather than over the request's closing diff, at the template's count. The lenses =
+`.agent/law/late.md`'s code diff lenses (`Review`) for code, plus correctness/spec, claim soundness,
+guarantee-vs-claim gaps, verification integrity and `CLAUDE.md` + `.agent/law/` conformance.
 
-Template ruling: "one row per check × target" → **ADAPTED** — each report (`CLAUDE.md`'s
-review-termination rule in `Engineering`, evidence bar in `Teammates`) fixes the check set before
-reading the diff, then folds it into **one table of COMPOUND risk-ranked rows**, each carrying its
-subchecks: adjudicate every subcheck, and route whatever a tool can decide into
-`gate.py` rather than a review row. The table's size follows the check set — a check set too large
-to read as one table means the unit is oversized (L-031) ⇒ report that and let MAIN split it.
+Template ruling: "one row per check × target" → **ADAPTED** — each report (review-termination rule +
+evidence bar: `.agent/law/late.md` `Review`) fixes the check set before reading the diff, then folds
+it into **one table of COMPOUND risk-ranked rows**, each carrying its subchecks: adjudicate every
+subcheck, and route whatever a tool can decide into `gate.py` rather than a review row. The table's
+size follows the check set — a check set too large to read as one table means the unit is oversized
+(L-031) → report that and let MAIN split it.
 
 `<window>` in a recorded gauge reading = the loop's compaction trigger, its occupancy = the latest
 assistant `usage` sum; `/240K` in every gauge M11-M13 recorded, `/273K` in the later ones, and the
@@ -132,11 +132,11 @@ raw `/1M` for MAIN before the trigger became the denominator. Compare units by a
 percentage is denominator-relative. **Size by WORK above the fresh-session baseline, never by a
 `main=` total**, because the baseline moves with the attached state while the work does not. The
 analogs = the last three closed M-series units: **106K / 121K / 130K** of work (`main=` 181K / 196K
-/ 205K less a ≈75K baseline that carried 182 KB attached) against bottom-up estimates of 92K / 100K
-/ 40K ⇒ ratios 1.15 / 1.21 / 3.25, the outlier being the SMALLEST unit by estimate, where the small
+/ 205K less a ~75K baseline that carried 182 KB attached) against bottom-up estimates of 92K / 100K
+/ 40K → ratios 1.15 / 1.21 / 3.25, the outlier being the SMALLEST unit by estimate, where the small
 denominator makes the ratio noise and the absolute 130K is the signal. Size a new unit bottom-up
 against those work figures, never against a literal written here. **A fresh MAIN session opens at
-≈47K** (47,353 = 40,263 cache-create + 7,084 cache-read + 2 input + 4 output) over 99.8 KB attached
+~47K** (47,353 = 40,263 cache-create + 7,084 cache-read + 2 input + 4 output) over 99.8 KB attached
 — the user-level instruction file 10.9 KB, `CLAUDE.md` 34.8 KB, `.agent/spec.md` 22.3 KB, the three
 bare rules files (`orientation.md`, `assurance-posture.md`, `toolchain.md`) 31.9 KB. Re-measure
 whenever that set moves: on a clean tree at the repo root,

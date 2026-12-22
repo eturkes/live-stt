@@ -40,8 +40,12 @@ ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / ".agent" / "deferred.md"
 SPEC = ROOT / ".agent" / "spec.md"
 RULES = ROOT / ".claude" / "rules"
-# The template copies a refresh overwrites whole: rulings key on these alone ⇒ the lock is hermetic.
-TEMPLATE_FILES = [ROOT / "CLAUDE.md", *sorted((ROOT / ".claude" / "agents").glob("*.md"))]
+# The template copies a refresh overwrites whole: rulings key on these alone → the lock is hermetic.
+TEMPLATE_FILES = [
+    ROOT / "CLAUDE.md",
+    *sorted((ROOT / ".agent" / "law").glob("*.md")),
+    *sorted((ROOT / ".claude" / "agents").glob("*.md")),
+]
 
 _QUEUE_ROW = re.compile(r"^(\d+)\. \*\*(.+?)\*\*", re.MULTILINE)
 # How law names a queue row: ``.agent/deferred.md` → *Title*`, which prose wrapping can split across

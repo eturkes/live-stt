@@ -352,7 +352,7 @@ live-stt/
 ├── spike/                   # gitignored bench WAV corpus (D-014 replay/test); superseded spike docs pruned
 ├── CLAUDE.md                # canonical Claude Code instructions
 ├── .claude/                 # the durable project rules
-└── .agent/                  # the project spec + the closed-milestone archive
+└── .agent/                  # the project spec, the phase rules + the closed-milestone archive
 ```
 
 ### Development

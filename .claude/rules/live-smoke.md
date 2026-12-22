@@ -27,7 +27,7 @@ Codex cadence, multi-hour soak, `--playback` against the host's PipeWire and a r
 
 **Setup:** models downloaded; `codex` installed on the PATH of the machine running live-stt; `codex
 login` there once for the EN leg (without it: `Translation: unavailable (source-only, see log)`,
-TGT checks N/A). One utterance = speech + a ≥0.5 s pause (`VAD_MIN_SILENCE_S`).
+TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
 
 ## Live-mic pass (~5 min)
 
@@ -96,7 +96,7 @@ TGT checks N/A). One utterance = speech + a ≥0.5 s pause (`VAD_MIN_SILENCE_S`)
    `Transcript: not saved (--no-save)` and writes no file; start-then-immediate-Ctrl+C with no speech
    leaves no file (lazy creation).
 9. **Quiet speech + an empty room (`LeveledVad`)** — `uv run live-stt --save-audio
-   --save-log` through a meeting whose speakers sit far from the mic, then ≥5 min of the empty room.
+   --save-log` through a meeting whose speakers sit far from the mic, then >=5 min of the empty room.
    Pass: the far speech publishes `SRC` lines from the first seconds on; the empty room publishes
    nothing — no `ご視聴ありがとうございました`-family caption, no `caption dropped` burst. The leveled
    copy boosts room tone up to 16× once speech stops, while the two saved sessions hold only 48 s and
@@ -127,7 +127,7 @@ TGT checks N/A). One utterance = speech + a ≥0.5 s pause (`VAD_MIN_SILENCE_S`)
    Speaker → Headphones sink; Bluetooth: a bluez sink) mid-call and captions continue; the pauses
    between talkers publish nothing. A quiet participant after a loud one losing a caption or its
    head is the measured digital-silence limit (`asr-pipeline.md`), not a capture defect — keep the
-   recording: digital-silence runs between talkers (≈ −240 dBFS once Opus-decoded, below
+   recording: digital-silence runs between talkers (~−240 dBFS once Opus-decoded, below
    `VAD_LEVEL_FLOOR_DBFS` like the zeros captured) say that regime is live and `replay.py`
    re-derives it. That recording is also the re-open trigger for `.agent/deferred.md` →
    *Playback leveling across digital silence*. Agent-covered by `tests/eval_playback_routing.py` on a private PipeWire 1.4.2
@@ -141,12 +141,12 @@ TGT checks N/A). One utterance = speech + a ≥0.5 s pause (`VAD_MIN_SILENCE_S`)
    leg, two runs): 42 of 42 `SRC` lines translated each, every other pass unchanged; the first
    utterance's blocking span reaches `q=4.79-5.03s` when it starts 3 s after `Listening`, against
    1.52-1.75 s without translation and 2.09 s after a 30 s quiet lead-in, and no later peak moved
-   past it (a high-water log hides later spans below it), no `drop=` ⇒ codex's work right after
+   past it (a high-water log hides later spans below it), no `drop=` → codex's work right after
    its start-up warm-up contends with the first GPU decodes (`.agent/deferred.md` → *Start-up
    stall with translation in GPU mode*). The host's PipeWire 1.6.9, a browser call app and a real
    call stay the user's.
 
-**Every `SRC n:` criterion above is the ONE-WAY grammar**, and `--two-way` is default OFF ⇒ no marker
+**Every `SRC n:` criterion above is the ONE-WAY grammar**, and `--two-way` is default OFF → no marker
 can appear without the flag. Under it, an utterance whose language was HELD rather than detected
 publishes `SRC n <!>: text` — space, `<!>`, colon, source line only, screen and transcript alike; its
 `TGT n:` stays unmarked and no caption is ever withheld. Read that mark as the held-label signal it is,
@@ -158,7 +158,7 @@ unscored by the duration gate; longer ones can abstain too.
 - **Backlog / drops** — `q=` / `seg=` / `drop=` / `tdrop=` / `tstale=` stay absent (`q=` / `seg=`
   may blip and clear). A standing `q=Ns` means PCM awaits VAD within `AUDIO_HEADROOM_S`=8 s; `seg=N` means completed
   utterances await decode within `SEGMENT_QUEUE_MAX`=8; any `drop=N` means ingestion fell behind — on the
-  default engine one blocking span exhausted what the queue had left (≤ `VAC_BACKLOG_S` of backlog
+  default engine one blocking span exhausted what the queue had left (<= `VAC_BACKLOG_S` of backlog
   plus the span reaching 8 s) or the catch-up rule stopped holding updates back
   (`asr-pipeline.md` `## Real-time cost`), on sherpa the decode stage backing up past `seg=` — so keep
   the session log and the `script -T` typescript whose `q=` sawtooth times each span;
@@ -166,7 +166,7 @@ unscored by the duration gate; longer ones can abstain too.
   reading it as backlog corrupts the soak result. Wherever the status line is not the reader's, the same
   counters ride stderr as `backlog peak:` HIGH-WATER marks, logged only when a peak moves (a clean run
   logs nothing), which is what makes `--save-log` a usable soak record while the status line keeps
-  drawing. A peak never clears ⇒ read the LAST such line as the session's worst backlog and its
+  drawing. A peak never clears → read the LAST such line as the session's worst backlog and its
   timestamp as when that worst arrived.
 - **Stale skips (never met a mic, L-004)** — after any degrade, read the transcript for
   `-- translation skipped (stale): <n>` lines and the session log for their
@@ -179,7 +179,7 @@ unscored by the duration gate; longer ones can abstain too.
   OUTSIDE a degrade window is the defect — it would mean ordinary turns are exceeding the bound.
 - **Thread rotation** — about every 100 translation turns one `TGT` lands a few seconds slower, then cadence
   resumes with no error. TGT must keep flowing across the bump.
-- **Quota** — out of band via `account/rateLimits/read`; expect ≈0 % primary-window movement.
+- **Quota** — out of band via `account/rateLimits/read`; expect ~0 % primary-window movement.
 - **Memory** (external `ps`/`top`): RSS flat — ring, audio headroom and segment queue are bounded,
   one soxr stream per session, codex `_notes`/`_pending` drain per turn. Steady growth signals a leak.
   Held live over the item-2 session: session child 1,951 → 1,957 MB across 60 min, where an

@@ -117,7 +117,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   them reproduces the measured TRIM trajectory with no model, and `divergences == 0` certifies each
   cost and hypothesis was charged to the buffer it was measured on — a trim-schedule check, never a
   commit match: commits follow the CURRENT processor (`commit_changes` counts where they differ
-  from the recorded run; on turbo's pre-swap trace the boundary anchor changed 1 + 3 there while keeping every trim; the current 760M trace was recorded with it: 0 + 0). 122 KB ⇒
+  from the recorded run; on turbo's pre-swap trace the boundary anchor changed 1 + 3 there while keeping every trim; the current 760M trace was recorded with it: 0 + 0). 122 KB →
   read the per-clip summary keys, not `series`. Every WAV hash must match its committed
   `stressor_clips.json` / `retention_probe.json` pin BEFORE any model/device probe; recording a hash
   alone certifies nothing. `test_vac_trace.py` injects a mismatched pin for EACH input and checks zero
@@ -163,7 +163,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   `TRANSLATE_MAX_FAILURES` is restarted against the same context, since this measures the learner and
   not the degradation path — `restarts: 0` = no restart deviation, NOT publication fidelity.
   The trace is ONE sample of sampled
-  model output ⇒ its verdicts are structural, never rates — a per-turn rate, a p90 or a latency
+  model output → its verdicts are structural, never rates — a per-turn rate, a p90 or a latency
   ranking read off it describes that sample and binds nothing.
   **Rendering consistency is measured on the RAW stream, never off `renderings`.** `SessionContext`
   stores ONE rendering per term by construction, so any check reading it is tautological and stays
@@ -327,7 +327,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   `codex app-server exited` off the log at 14:38:49.
 - `eval_playback_routing.py` — `--playback`'s routing on a private PipeWire + WirePlumber +
   pipewire-pulse graph (temp `XDG_RUNTIME_DIR`, WirePlumber's hardware monitors off, no D-Bus),
-  every ALSA-opening process in a mount namespace with `/dev/snd` an empty tmpfs ⇒ no audio
+  every ALSA-opening process in a mount namespace with `/dev/snd` an empty tmpfs → no audio
   hardware and not the user's graph. Arms through production's own `playback_device` +
   `PLAYBACK_STREAM_PROPS`: `control` (no property → the virtual mic), `monitor` (→ `sink_a`'s
   monitor, a 440 Hz tone at 8000/32768 read back at that peak), `follow` (default → `sink_b`
@@ -362,7 +362,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   shrink (`gate.md`).
 
 - `lag_sessions.json` + `build_lag_trace.py` + `eval_lag.py` + `test_lag_trace.py` — how far behind
-  its source line a translation actually lands, on a real mic. `transcripts/` is gitignored ⇒ the two
+  its source line a translation actually lands, on a real mic. `transcripts/` is gitignored → the two
   live sessions the claim rests on cannot be re-read once the recordings are gone, and this is the
   reduction that outlives them: per caption, integer seconds from session start for the source and
   target lines, the source and target character counts, and the session's `--` notes. **It is
@@ -374,7 +374,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   with an `absent: ` reason, so a fresh clone runs the other four locks on committed bytes alone.
   Percentiles use `session_report.py`'s own convention (`statistics.median` for p50,
   `sorted(x)[int(len(x) * 0.9)]` for p90) so the numbers compose with the shipped report's.
-  **Whole-second timestamps ⇒ every lag is quantised to whole seconds**; read a p50 of 2 s as a
+  **Whole-second timestamps → every lag is quantised to whole seconds**; read a p50 of 2 s as a
   bucket, never as 2.0.
   Two limits the file states rather than hides. A caption with no target is EXCLUDED from the
   outstanding-work existential — it was abandoned, not left pending — because counting it marks every
@@ -408,7 +408,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
 - **The goldens and traces ARE contract-owned expected output, not a table smuggled past a contract.**
   `replay_goldens.json` is D-014's characterization snapshot and the committed traces are recorded
   measurements, so both answer "did the output change" for a contract that owns them. What
-  `CLAUDE.md`'s verification-integrity clause (`Engineering`) forbids is the opposite direction: an
+  `.agent/law/late.md`'s verification-integrity clause (`Engineering`) forbids is the opposite direction: an
   implementation that returns a fixture's expected value, detects the gate, or is graded against a
   table written to match whatever it already emits.
 
@@ -426,11 +426,11 @@ because they replay committed traces — a fresh clone runs them in under a seco
   on a virtual sample clock, replace decode cost alone, and keep the production worker/VAD/ring/queue/
   drop policy. Keep feeding separate from sequential decode, copy ring slices before queueing them,
   bound both stages, and failure-couple siblings. Modeled timing proves the known workload, never
-  arbitrary host scheduling ⇒ pair it with the live meter/soak checks.
+  arbitrary host scheduling → pair it with the live meter/soak checks.
 - **L-025 — evaluator completeness is input/event accounting, not nonempty text.** On the complete
   short corpus both offline controls consumed every sample and EOF exactly once yet shared 10 identical
   empty hypotheses with `segments=[]` (quiet/short material the production VAD rejects). Those are
-  completed ASR misses ⇒ retain the case ids and score D=N. A failed or partial run means missing,
+  completed ASR misses → retain the case ids and score D=N. A failed or partial run means missing,
   duplicate or reordered ids, unconsumed audio, wrong EOF/finalization, or a worker exception — never
   one completed clip emitting no text. Backend-declared generation/context truncation is a third state:
   capture native diagnostics per phase and fail a separate deterministic content gate instead of
@@ -469,7 +469,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   transcript at 4.880. Report that gap as a corpus property, never as "MT beats human". The low human
   score is the payoff: a judge that docks fluent human English for diverging from the source is grading
   content, not fluency. String metrics against such a reference are bounded far below their nominal
-  maximum for correct output (oracle chrF2++ 57.75) ⇒ use them to rank arms sharing one reference,
+  maximum for correct output (oracle chrF2++ 57.75) → use them to rank arms sharing one reference,
   never as an absolute level. When a "gold" candidate scores near the system under test, suspect the
   gold's provenance first.
 - **L-022 — a claimed fix ships with a NON-VACUOUS lock, proven by neutralization.** Neutralize the
@@ -491,7 +491,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   identical red lists across unrelated mutants, and a red set that contradicts reading the code. Record
   rejected findings with their reason so they are not re-litigated.
 - **Per-character caption lag, never per-commit.** A commit carries several characters over an audio
-  span and the reader waited longest for its first ⇒ `end` = `commit_audio_s`, `start` = the previous
+  span and the reader waited longest for its first → `end` = `commit_audio_s`, `start` = the previous
   commit's endpoint, `at_i = start + (end-start)(i+0.5)/len(text)`, `lag_i = emit_s - at_i`, with
   `emit_s` on the virtual clock `now = max(now, buffer_end_s) + decode_s`. Two rules the trace's shape
   forces: a FINAL update ends at `buffer_end_s`, not its recorded `commit_audio_s`, because `update()`

@@ -11,7 +11,7 @@ paths:
 ## Capture, VAD, ring
 
 - **silero opens a segment 0.2-0.7 s LATE and exposes no pad field. This binds EVERY engine, VAC
-  included** ⇒ each segment is re-sliced from the fed-sample ring with `VAD_PRE_PAD_S`=0.4, on the
+  included** → each segment is re-sliced from the fed-sample ring with `VAD_PRE_PAD_S`=0.4, on the
   legacy VAD-segment path and on the VAC buffer alike. Every VAD or `worker` edit preserves it
   (D-010).
 - **silero hears a LEVELED copy; everything else keeps raw audio (`LeveledVad`, user ruling 10-09).**
@@ -27,23 +27,23 @@ paths:
   `ご視聴ありがとうございました`-family captions in any arm, screen drops 0 → 0 and 1 → 1; decode sum
   73 → 1,144 s and 1,365 → 1,981 s over 2,672 / 3,421 s, max single decode 1.20 / 2.03 s. Rule, per
   `accept_waveform` window: gain = clamp(10^(`VAD_TARGET_DBFS`/20) / p90 of the admitted window RMS
-  of the last `VAD_LEVEL_WINDOW_S`=10 s, 1, `VAD_MAX_GAIN`=16); a window ≤ `VAD_LEVEL_FLOOR_DBFS`=−70
+  of the last `VAD_LEVEL_WINDOW_S`=10 s, 1, `VAD_MAX_GAIN`=16); a window <= `VAD_LEVEL_FLOOR_DBFS`=−70
   is never admitted (digital silence shifted a clip's segments by 40 ms) and the gain holds 1 until
   `VAD_LEVEL_MIN_S`=2 s are (a −40 dBFS lead-in re-segmented stress_med 2 → 1). −25 dBFS holds the
-  gain at exactly 1.0 on every window of the 21 top-level pinned WAVs ⇒ the replay goldens and the
+  gain at exactly 1.0 on every window of the 21 top-level pinned WAVs → the replay goldens and the
   retention, long-form, stressor and VAC-trace clips segment byte-identically by construction; the
   FLEURS corpora are NOT among them — the LID census re-cut under the rule (1,926 → 1,747
   utterances, below). −22 gains +0.04 / +0.01 and boosts loud clips. The ring, whisper, LID and
   `--save-audio` slice the caller's samples, never the copy. Cost ~0.08 ms per 32 ms window (61 µs
   of it the percentile), under 1 % of a core.
   **Unmeasured: a quiet EMPTY room.** Gain climbs to 16× on room tone once speech stops; the two
-  sessions hold only 48 s / 25 s of whisper-silent gaps ≥ 3 s, the VAD open 0.2 / 3.3 s inside them
-  with 0.5 s trimmed off each gap end (whole gaps 0.7 / 4.6 s; unleveled, trimmed: 0.0 / 1.7) ⇒
+  sessions hold only 48 s / 25 s of whisper-silent gaps >= 3 s, the VAD open 0.2 / 3.3 s inside them
+  with 0.5 s trimmed off each gap end (whole gaps 0.7 / 4.6 s; unleveled, trimmed: 0.0 / 1.7) →
   `live-smoke.md` item 9. After 10 s of quiet, a sudden loud talker reaches silero clipped for
   ~1 s (31 windows) until the p90 catches up. Locks: `tests/test_vad_leveling.py` (tester-1).
 - **`VoiceActivityDetector` owns two buffers with different drain rules; every feeder must pop.**
   Closed segments queue in `segments_`, each owning a copy of its audio, and `pop()` is the only
-  drain the Python binding exposes (no `clear()`) ⇒ a consumer that never pops retains **~3.8 MB per
+  drain the Python binding exposes (no `clear()`) → a consumer that never pops retains **~3.8 MB per
   speech-minute** (214 segments over 848 s = 39.4 MB, RSS +49.7 MB). `pop()` touches that queue alone
   — model, `start_` and sample buffer untouched — so `is_speech_detected()` stays bit-identical with
   a drain in place, which is why draining costs the VAC path nothing. Its OTHER buffer (the
@@ -62,10 +62,10 @@ paths:
   `linear_resample` stays for the pinned corpora alone — `fetch_real_clips.py` and
   `eval_long_form.py` cut their SHA-256-pinned PCM through it — so every corpus CER here measures
   audio that passed the old recipe. `tests/test_resampler.py` (74 cases, tester-2's FFT oracle) owns
-  length, block-size invariance, passband and ≥40 dB stopband. CER A/B through the NPU VAC path, 300 Common Voice clips (48 kHz mp3 → 44.1 kHz,
+  length, block-size invariance, passband and >=40 dB stopband. CER A/B through the NPU VAC path, 300 Common Voice clips (48 kHz mp3 → 44.1 kHz,
   −60 dBFS floor), N=6364, paired: old per-block 256-frame path **0.1131**, `Resampler`
   **0.1113**, 441-frame linear (no remainder loss) 0.1109; old − new = +0.0019, 95 % CI
-  [−0.0055, +0.0094], 209 of 300 hypotheses identical (226 with equal edit counts) ⇒ no
+  [−0.0055, +0.0094], 209 of 300 hypotheses identical (226 with equal edit counts) → no
   measurable CER change on clean read
   speech, shipped as the correctness fix it is (the old path delivered 29,473,319 of 29,755,200
   samples). Live meeting audio — far-field, fricative-rich, noisy — is unmeasured
@@ -80,23 +80,23 @@ paths:
   input can open such a segment.
 - **`--save-audio` records at CAPTURE** (`AudioRecording`, opt-in): every resampled block lands in
   `transcripts/<start>.opus` (Ogg Opus via `soundfile`/libsndfile, 16 kHz mono,
-  `RECORDING_OPUS_LEVEL`=0.9 → 27-31 kbit/s VBR ≈ 13 MB/h vs WAV's 256 kbit/s ≈ 115 MB/h) BEFORE the
-  queue, so blocks backpressure later drops stay on disk — a superset of what the recogniser saw ⇒
+  `RECORDING_OPUS_LEVEL`=0.9 → 27-31 kbit/s VBR ~ 13 MB/h vs WAV's 256 kbit/s ~ 115 MB/h) BEFORE the
+  queue, so blocks backpressure later drops stay on disk — a superset of what the recogniser saw →
   `replay.py` over it is never the live trajectory (replay never waits on `queued_samples`, so
   catch-up folds differ). Level → rate on live captures: 0.5 → 132, 0.7 → 82, 0.9 → 27-31 kbit/s.
   Lossy is the user's ask; decode cost measured, whisper-ja-760M NPU, retention probe CER: WAV
   0.0532, 0.85 → 0.0437, 0.9 → 0.0412, 0.93 → 0.0437, 0.95 → 0.0515; the same probe at −24 dB plus
-  −70 dBFS noise: WAV 0.0472, 0.7 → 0.0506, 0.8 → 0.0455, 0.9 → 0.0446 ⇒ ≤ 0.9 costs no CER, 0.95
+  −70 dBFS noise: WAV 0.0472, 0.7 → 0.0506, 0.8 → 0.0455, 0.9 → 0.0446: <= 0.9 costs no CER, 0.95
   starts to. A live capture's hypothesis moves ~0.46 vs raw at 0.9, but 1-LSB dither alone moves it
-  0.34 (two dither seeds 0.31 apart) ⇒ that divergence is decode-trajectory sensitivity, not loss.
+  0.34 (two dither seeds 0.31 apart) → that divergence is decode-trajectory sensitivity, not loss.
   Lazy open; mode `SESSION_FILE_MODE`. Crash cost: libsndfile writes whole Ogg pages, so a killed
   process leaves a playable file missing its unflushed tail (measured 1.03 s); WAV lost nothing.
-  Opus-decoded digital silence reads ≈ −240 dBFS, not exact zeros — below `VAD_LEVEL_FLOOR_DBFS`, so
+  Opus-decoded digital silence reads ~−240 dBFS, not exact zeros — below `VAD_LEVEL_FLOOR_DBFS`, so
   `LeveledVad` treats it as zeros. Always `TRANSCRIPT_DIR`, never beside `-o`, which APPENDS across
   runs where an audio file cannot. `replay.load_audio_f32_16k` reads `.wav` through stdlib `wave`,
   anything else through `soundfile` (channel mean, resampled to 16 kHz). Locks:
   `test_replay_reads_an_opus_file_at_any_rate_and_channel_count_as_16k_mono` (seeded), `test_the_recording_round_trips_every_sample_through_replay`
-  (seeded: exact length, OGG/OPUS 16 kHz mono, SNR ≥ 20 dB),
+  (seeded: exact length, OGG/OPUS 16 kHz mono, SNR >= 20 dB),
   `test_a_crashed_recording_keeps_all_but_its_last_page`, `test_save_audio_records_every_captured_block`
   (fake mic through the real `run_session`).
 - **`--playback` captures the default OUTPUT through the mic's own PortAudio path (user request:
@@ -104,7 +104,7 @@ paths:
   input (PipeWire's ALSA plugin PCM; a substring match collides — `default` is the same plugin and
   its description says PipeWire), and `run_session` sets `PIPEWIRE_ALSA`=`PLAYBACK_STREAM_PROPS`
   before `import sounddevice`: `pcm_pipewire.c` (1.6.9) reads it at every PCM open and copies it
-  into the `pw_stream` props. `stream.capture.sink=true` with NO target ⇒ WirePlumber links the
+  into the `pw_stream` props. `stream.capture.sink=true` with NO target → WirePlumber links the
   stream to the default sink's monitor and RE-LINKS it when the default moves — this laptop's
   Speaker and Headphones are separate sof_sdw sinks, so a headphone plug-in mid-call is that move.
   Proof = `tests/eval_playback_routing.py` (`evidence-artifacts.md`) on the container's PipeWire
@@ -114,8 +114,8 @@ paths:
   `sink_b:monitor_*`, the real `live-stt --playback` NPU session included (`--e2e`), its captions
   continuing on clips played into b.
   Downstream of the callback = the mic path unchanged (`Resampler`, `AudioQueue`, `LeveledVad`,
-  `--save-audio`, drain order, `_audio_operation` deadlines). No such device ⇒ `Error: --playback
-  needs PipeWire…`, exit 1 before any model loads; `--device` ⇒ parse error. Locks:
+  `--save-audio`, drain order, `_audio_operation` deadlines). No such device → `Error: --playback
+  needs PipeWire…`, exit 1 before any model loads; `--device` → parse error. Locks:
   `tests/test_playback.py`. **REFUSED: libpulse `@DEFAULT_MONITOR@`** — the host's pipewire-pulse
   resolves it to `target.object` = the default sink OF THE MOMENT (probed live: `stream.capture.sink
   = "true"` + the Speaker sink pinned), so the plug-in would silence it, and it is a second capture
@@ -123,7 +123,7 @@ paths:
   `libpipewire-0.3.so.0.1609.0` / `libwireplumber-0.5.so.0.518.0`), a real call, Bluetooth outputs
   (`live-smoke.md` item 11).
 - **Digital silence in playback freezes `LeveledVad`'s history.** A monitor carries EXACT zeros
-  whenever nothing plays; a window ≤ `VAD_LEVEL_FLOOR_DBFS` is never admitted, so the 10 s history
+  whenever nothing plays; a window <= `VAD_LEVEL_FLOOR_DBFS` is never admitted, so the 10 s history
   holds the last loud talker indefinitely and the gain stays 1.0 for a quiet one. Measured,
   14 CV clips (7 loud pinned −11..−24 dBFS speech p90, the 5 quiet −37..−43 the old zero-pad
   probe hit + its 2 loud controls), 10 s of zeros between clips, real `live-stt --playback` on
@@ -138,7 +138,7 @@ paths:
   normalized reference chars (`cer.normalize` on BOTH reference + hypothesis): shipped 0.1588 ·
   −60 dBFS floor on the stream 0.1661 · floor on silero's copy before leveling 0.1227 (all three quiet clips recovered — the floor ages the
   history, gain → 16× — but heads cut on 4 loud clips: `cv_long` → `句文を読みました。`) · floor after
-  leveling 0.1877 (gain stays 1, cv489 + cv894 empty) ⇒ the GAIN decides, not the residue; every
+  leveling 0.1877 (gain stays 1, cv489 + cv894 empty) → the GAIN decides, not the residue; every
   candidate trades quiet talkers against loud ones. Shipped unchanged; the fix is queued
   (`.agent/deferred.md` → *Playback leveling across digital silence*). Whether real call audio
   carries exact zeros between talkers is unmeasured.
@@ -184,7 +184,7 @@ paths:
   `AB。`) and giving back there re-committed `C`; the evidence pool, since a continuation evidences
   both tied ends of a repeated mora (`。こ` → `ここから`); a lone published mark skips `_thin`, whose
   count spent the next character (`。` → `それ` published `。れ`). **Scope (user ruling):** below half
-  agreement over a longer tail `_thin`'s count stands ⇒ `AB。` → `XBそれ` still publishes `AB。れ`;
+  agreement over a longer tail `_thin`'s count stands: `AB。` → `XBそれ` still publishes `AB。れ`;
   giving back there lost 197 scenario scripts against 18 at seed 11, total drops and garbage no
   longer self-healing. Scenario harness (`markdrop` = the live shape, `markdrop_edit` = it plus one
   earlier re-spelled character), `--scripts 30000 --seed 7` against the prior processor: 47,508 won
@@ -218,11 +218,11 @@ paths:
 - **Below half agreement the boundary moves only once two decodes agree (`_thin`, user ruling).**
   The count alone dropped the speech after a re-spelling of most of the tail (reviewer-7: ABCDEFGH
   → XXGHIJK lost IJK; turbo's retention trace counted `があった森永の美味しい牛乳` 4 early, cancelled
-  only by the next decode). Evidence = the ≤2 characters that followed the published end in
+  only by the next decode). Evidence = the <=2 characters that followed the published end in
   `found_in`, the decode the record was last FOUND in — never a held or counted decode, whose
   continuation proves nothing; a counted record clears `found_in`, which keeps garbage plus a
   repeated phrase (チンチロリン、チンチロリン) from confirming a wrong end. It may sit at any end the
-  tail reaches with ≥1 matching character (`cost < max(len(tail), j)`: a restored head costs
+  tail reaches with >=1 matching character (`cost < max(len(tail), j)`: a restored head costs
   insertions past `ANCHOR_DRIFT`); cost, then nearness, picks. The first evidenced decode is HELD —
   no commit, record kept, no ordinary trim (the `HARD_TRIM_S` force trim still fires) — and the
   next adopts the end by proposing the same re-spelled
@@ -258,7 +258,7 @@ paths:
   at `_trim`, cleared at `_force_trim`); `heard` = what the publishing decode heard past it. Where
   `_anchor` LOCATED the end — `_thin`'s confirmed or final end included, never a held, stopped-short
   or count-fallback one — the longest run of
-  ≥ `RETELL_MIN`=3 characters ending `shown` that the text continues with is skipped, in `process()`
+  at least `RETELL_MIN`=3 characters ending `shown` that the text continues with is skipped, in `process()`
   and `finish()` alike, `emitted` keeping `text[:stable]`; it stays where the text spells it twice
   or a nonempty `heard` agrees with it over their overlap, the real-repeat evidence (`ごちゃごちゃ`
   with the first copy re-spelled for good; `ごち` heard for `ごちゃ`). Over the logged decodes
@@ -286,7 +286,7 @@ paths:
   the next trim; one character counts): a later decode stopping inside the re-telling would vouch
   for it, and an empty retained text would gain evidence one decode later (reviewers 7, 8). On every
   decode until the next trim, a head `text[:h]` drops — with its segment characters, before
-  agreement — where it re-spells the moved-out text's end (cost ≤ h/4), the retained opener's first
+  agreement — where it re-spells the moved-out text's end (cost <= h/4), the retained opener's first
   2 characters follow it, and removing it aligns the retained opening (`RETOLD_OPENING`=8) better
   than keeping it by more than its own cost. So a repeat the trimming decode heard heads the
   retained text and stays, re-spelled included (`明です。` for `説明です。`); a repeat said later
@@ -310,7 +310,7 @@ paths:
   copies and both publish (10-08 replay of `transcripts/2026-10-08T14-02-20.wav`: SRC 117, 162, 166,
   322, the 162 shape also live as SRC 151/152; 10-02 `9`/`10`, `290`/`291` read the same, no audio
   kept). Text cannot separate it from a phrase said twice, so the audio decides: past
-  `buffer_trim_s`, where the penultimate segment ends with k ≥ 2 characters the last opens with and
+  `buffer_trim_s`, where the penultimate segment ends with k >= 2 characters the last opens with and
   the decode ends `run + last`, `process()` decodes `audio[:penultimate end_s]` once more; the
   first copy stays where that decode holds the run within `len(run)//4` edits inside its last
   `len(run) + ANCHOR_DRIFT` characters, else it leaves `text` and the penultimate span before
@@ -318,7 +318,7 @@ paths:
   commit; uncut, every later update re-decoded the doubled audio and paid the probe again) — a
   held or stopped-short anchor, or a `_trim` finding no cut, still leaves the buffer uncut.
   Measured: the pre-cut decode heard the run in 0 of the 4 doubled trims and in 7 of 7 constructed
-  real repeats (each buffer plus its own post-cut audio, ≤ ¼ edits — the bound is sized on those 7,
+  real repeats (each buffer plus its own post-cut audio, <= ¼ edits — the bound is sized on those 7,
   not an operating point); the trigger fired on exactly those 4 of 172 trim-eligible updates in 57
   minutes and on 0 of 35 across every pinned clip, so retention, long-form and the committed traces
   are unchanged by construction (`.scratch/s1008/trigger_census.py`). Cost = one extra decode per
@@ -356,9 +356,9 @@ paths:
   forfeits exactly one feature: the NPU pipeline raises on `initial_prompt` and on `hotwords`
   (2026.4.1: `Check '*roi_end <= *max_dim' failed`; 2026.5.0: `KV slice [0, 8) is out of range
   for extent 4`; an older build: `'initial_prompt' parameter is not supported on NPU device`).
-  Probed prompt lengths 1/2/4/8/16/32/64/128/200 all raise and 0 passes ⇒ a capability gap, not a
+  Probed prompt lengths 1/2/4/8/16/32/64/128/200 all raise and 0 passes → a capability gap, not a
   length budget. The GPU takes the list, and it
-  HURTS there (next bullet) ⇒ the recogniser takes no term list on any device and the channel is
+  HURTS there (next bullet) → the recogniser takes no term list on any device and the channel is
   deleted; re-adding it also re-adds the learner's exclusion of the terms it supplied
   (`translation-leg.md`). The NPU default is the user's efficiency choice; `--asr-device GPU` is
   the user's dedicated-machine mode (`## GPU mode`).
@@ -384,7 +384,7 @@ paths:
   on a clip repeating a 5-char unit ~140×); `num_beams=2` raises on the NPU (2026.4.1 + 2026.5.0: `Cannot set a new bigger shape to this tensor.`). The
   knee is sharp — 1.15 leaves a 510-char loop intact, 1.2 takes it to 0, 1.25 buys nothing more.
   `return_timestamps=True` markedly reduces (never eliminates) looping. Shipped
-  `ASR_REPETITION_PENALTY`=1.2 costs 3 substitutions in 1,166 characters ⇒ retention CER **0.0609**
+  `ASR_REPETITION_PENALTY`=1.2 costs 3 substitutions in 1,166 characters → retention CER **0.0609**
   with it, 0.0583 penalty-free (both turbo, before the boundary fix and the 760M swap). **It costs
   whisper-ja-760M nothing there**: 0.0532 with it (S23 D28 I11), 0.0557 penalty-free (S23 D31 I11),
   NPU, both hypotheses carrying the one 11-character `ありがとうございました。` insertion. A penalty
@@ -404,7 +404,7 @@ paths:
   failed`, a fresh `WhisperGenerationConfig` raises `ValueError: vector::reserve`,
   `set_generation_config()` and a positional config do not clear it either. But passing
   `"<|ja|>"` to that same en-latched instance returns correct Japanese at **0.983 s against a
-  0.971 s cold control** ⇒ switching an existing pipeline explicitly is free, and the design that
+  0.971 s cold control** → switching an existing pipeline explicitly is free, and the design that
   follows is an explicit token per decode, chosen per utterance by a standalone LID — on one
   resident pipeline per MODEL (whisper-ja-760M for `ja`, plus turbo for `en` under `--two-way`).
   Evidence `.scratch/latch-probe.json`, `.scratch/latch-reset.log`.
@@ -433,7 +433,7 @@ paths:
   lock in `test_vac_trace.py`: remove `language=language` and the fake recogniser sees `None`
   instead of `en` (L-022 plant); real content/timing regeneration still needs the NPU.
   Retention CER re-derived on the NPU across the change: **0.060891938250428816 before and after**,
-  N=1166, S=36, D=35, I=0 over 8 segments, and the hypothesis text compares byte-identical ⇒ routing
+  N=1166, S=36, D=35, I=0 over 8 segments, and the hypothesis text compares byte-identical → routing
   the token per decode moves the shipped one-way decode by nothing at all. Decode COST is not pinned
   and moved within the known machine-state band (109.42 → 95.26 s total, RTF 0.600 → 0.522).
 - **A wrong language token was CATASTROPHIC in both directions on turbo.** Historical NPU
@@ -449,7 +449,7 @@ paths:
   **Turbo's English CER is lower on this sample** — 0.0263 against 0.0502; this does not rank
   today's different JA/EN models. A misroute costs **41×** on JA
   audio and **26×** on EN audio, the JA row past 1.0 because a wrong token hallucinates insertions
-  rather than degrading ⇒ an LID that guesses under uncertainty is worse than one that abstains and
+  rather than degrading → an LID that guesses under uncertainty is worse than one that abstains and
   holds the previous token. The JA row reproduced to the digit across two independent runs, which is
   the determinism this table rests on; decode p50 moved ~20 % between them, the known machine-state
   band.
@@ -457,16 +457,16 @@ paths:
   `og.WhisperDecodedResults`.
 - **The 0.35-0.42 s fixed decode term is structural in genai 2026.3.1 — three levers are closed at
   the source, not untried.** The feature extractor always pads to 30 s = 3000 mel frames and the NPU
-  reshape fixes batch/features while leaving the model's time axis alone ⇒ **a shorter encoder window
+  reshape fixes batch/features while leaving the model's time axis alone → **a shorter encoder window
   is unreachable through public config**, which is why the encoder measures FLAT at 0.31 s from a
-  1.0 s buffer to a 28.0 s one. Whisper validation asserts `!is_assisting_generation()` ⇒ **no
+  1.0 s buffer to a 28.0 s one. Whisper validation asserts `!is_assisting_generation()` → **no
   speculative/draft decoding**. And `"NPU"` now defaults to the **stateful** implementation
   (`STATIC_PIPELINE=false`), yet `whisper_generate` calls `decoder->reset_state()` after every audio
-  chunk ⇒ **no KV reuse across the growing buffer's repeated `generate()` calls**. Do not re-derive
+  chunk → **no KV reuse across the growing buffer's repeated `generate()` calls**. Do not re-derive
   these.
 - **The two constructor properties are MEASURED and REFUSED; the fixed term stands.** Method, because
   the naive one cannot work: decode varies ~20 % run to run, so a per-arm p50 cannot see the tens of
-  ms at stake. Caption text and VAD boundaries reproduce byte-identically across NPU runs ⇒ update k
+  ms at stake. Caption text and VAD boundaries reproduce byte-identically across NPU runs → update k
   of one arm decodes the same buffer as update k of every other, making the per-update delta a PAIRED
   sample; 3 interleaved reps × 180 updates on `retention_probe`, one arm per process. **Decoded text
   was byte-identical across every arm and rep**, so CER is unmoved by construction and needed no
@@ -514,7 +514,7 @@ paths:
   ```
 
   **The decision rule has three parts and no fourth.** The global 107-way argmax must itself be `ja`
-  or `en`; its score must be ≥0.35; the absolute `ja`-vs-`en` margin must be ≥0.35. Never
+  or `en`; its score must be >=0.35; the absolute `ja`-vs-`en` margin must be >=0.35. Never
   renormalize over `{ja, en}` — the global argmax IS the non-target rejection, and it rejected 25 of
   25 synthetic silence, noise and hum probes. An absolute cap on the best non-target score changes
   no cell after that argmax and is deliberately not in the gate.
@@ -533,7 +533,7 @@ paths:
   A duration-free counterfactual admitting short finals gives 30 VAD-final + 246 never accepted
   (spike cut: 409 of 1,926). Label flips between accepted prefixes of one
   utterance are **0** once 1 s is suppressed (0/4,549 adjacent pairs, 0/4,556 across a held
-  abstention) ⇒ freezing the first accepted label costs nothing measurable here.
+  abstention) → freezing the first accepted label costs nothing measurable here.
   **Short speech necessarily uses fallback, and that fallback is UNPROVEN.** All 247 of 1,747
   VAD-final buffers shorter than 2 s stay held: runtime scores none. The pure rule accepts 24 and
   rejects 223 (90.28 %) if handed those short finals, a counterfactual rather than a runtime rate.
@@ -550,7 +550,7 @@ paths:
   5.05-8.29 of 8 across those runs), which put p50 at 35.6-57.3 ms and stretched p90 to 132 ms. The
   same harness reproduces the recorded 1 s p50 inside 21.6-29.6 ms, which is what credits the
   comparison. The shipped `LanguageDetector.score()` re-measures **33.6 ms min / 34.8 ms p50** over
-  40 reps on a real VAD-final 2 s prefix once the box is quiet ⇒ read the gate's cost as ~34-36 ms
+  40 reps on a real VAD-final 2 s prefix once the box is quiet → read the gate's cost as ~34-36 ms
   and the rest of any spread as load. Co-residency with NPU whisper is a different question and
   stays unmeasured, below.
   **The runtime is ONNX Runtime `CPUExecutionProvider`, not OpenVINO**, against this repo's usual
@@ -596,7 +596,7 @@ paths:
   artifact:
   `curl -sSL -o
   .scratch/jfk.flac https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac` (11 s, public
-  domain), resample 44.1k→16k, pad 1 s of silence each end, `replay.py --engine whisper` ⇒ segment 3 is
+  domain), resample 44.1k→16k, pad 1 s of silence each end, `replay.py --engine whisper` → segment 3 is
   a 528-char loop at **RTF 1.106** — a runaway costs more than real time (turbo; `replay.py` reads
   the FLAC through libsndfile). **whisper-ja-760M does not loop on it**: 4 segments of 28/8/33/37
   characters of English text at penalty 1.2 and at 1.0, each dropped by the latin rule. Logged live
@@ -626,7 +626,7 @@ paths:
   about the leveled VAD.** A single 10 min 20 s live capture of handling noise and room ambience
   published zero captions, logged zero lines and dropped zero blocks. Nothing downstream is
   established by that — it kept no artifact, so even "the VAD never opened" is inference, not
-  record. It has not been repeated ⇒ read it as ONE observation consistent with the synthetic result
+  record. It has not been repeated → read it as ONE observation consistent with the synthetic result
   above, not as a guarantee that a quiet room costs the pipeline nothing. What it does not license: a claim
   about loudness, about rooms in general, or about any ambience richer than the one sampled.
 
@@ -664,7 +664,7 @@ Char | kana CER, GPU unless named:
   silero cuts (+0.4 s pre-pad; a record, no committed harness), kana: retention 0.1081 vs 760M
   0.0182 (148 deletions; a 25.6 s cut → 80 characters, identical at 256 and 600 token caps),
   long-form §01-§06 0.0852 vs 0.0547 (兵十 → 氷獣/教授/標準). Community IR = official PyTorch
-  text on 5/5 clips. No timestamps ⇒ a VAC port needs an aligner as well. **Refused; no route.**
+  text on 5/5 clips. No timestamps → a VAC port needs an aligner as well. **Refused; no route.**
   Qwen3-ASR-1.7B: worse everywhere measured, no timestamps, 1.24 s per 11 s buffer. Both refusals
   stand on these numbers as records; porting their harnesses stays unqueued (user ruling).
 - **Refused levers, measured:** beam search on the GPU raises `iremote_tensor.hpp:32 Not
@@ -673,30 +673,30 @@ Char | kana CER, GPU unless named:
   CV 0.0468 → 0.0525 (retention gains one event); term biasing (`hotwords`) costs accuracy (Device
   bullet above). Re-open only on a new model release or a genai release that changes one of these.
 - **Re-open sweep to 11-05** (researcher-2; MAIN re-read each deciding anchor at its source): no
-  openvino-genai release after 2026.4.1 (PyPI `2026.4.1.0`) ⇒ beam search stays refused; Granite
+  openvino-genai release after 2026.4.1 (PyPI `2026.4.1.0`) → beam search stays refused; Granite
   Speech 5.0 2B (10-20) lists Japanese yet documents no timestamps and no OpenVINO architecture
-  (4.1 port FLEURS-ja 6.30 %) ⇒ no route; Qwen-Audio-3.1-ASR ships no public weights.
+  (4.1 port FLEURS-ja 6.30 %) → no route; Qwen-Audio-3.1-ASR ships no public weights.
   **openvino-genai 2026.5.0 decodes `num_beams=2` on the GPU, timestamps on and off**
   (invocation alone; quality + latency unmeasured; the NPU still raises) — the beam lever's re-open
   condition fired, held behind the wheel cap (`openvino-accel.md` `## Wheel version`).
   **Haas-ja-v1.0** (third-intelligence, weights 10-22, 615.8M NeMo transducer, Apache-2.0) claims
   the best open-model CER on asr-ja-bench, SpeechBSD business dialogue included, ahead of Whisper
-  large-v3, with no whisper-ja-760M row, and its runtime "needs Triton and CUDA" ⇒ queued, user
+  large-v3, with no whisper-ja-760M row, and its runtime "needs Triton and CUDA" → queued, user
   ruling 11-05 (`.agent/deferred.md` → *Haas-ja-v1.0 screened on the GPU*).
 - **English: large-v3's whole-clip gain does not survive the live path.** FLEURS-en 150 whole
   clip, char CER: large-v3 0.0211 (0.73 s p50) · turbo 0.0247 (0.30 s) · Qwen 0.0198 (no
   timestamps) · 1.5B 0.0261 · Cohere 0.0292. Through the VAC path (`--arms envac`, same 150
   clips): large-v3 capped at 224 tokens **0.0900** (update p50 0.514 / max 1.46 s) vs turbo
-  **0.0882** (0.260 / 0.62 s), deletions ~990 on both ⇒ large-v3 REFUSED (user ruling 10-19).
+  **0.0882** (0.260 / 0.62 s), deletions ~990 on both → large-v3 REFUSED (user ruling 10-19).
 - **Runaway budget** = a decode forced to its cap (`min_new_tokens`, 11 s retention buffer, GPU,
   quiet box; `--arms runaway`): 760M 448 tokens 1.4-1.5 s · turbo 4.5 s · 1.5B 7.4-8.3 s · large-v3
-  7.6-8.4 s (224 tokens 3.7-4.3 s) ⇒ GPU mode's two models stay inside the 8 s headroom uncapped
+  7.6-8.4 s (224 tokens 3.7-4.3 s) → GPU mode's two models stay inside the 8 s headroom uncapped
   on a GPU live-stt has to itself; beside another process's GPU benchmark the same spans ran 2-7×
   longer (turbo 12.2 s, past the headroom).
 - **Latency** = `tests/vac_decode_trace_gpu.json` (`build_vac_trace.py --device GPU --out …`;
   `eval_latency.py --trace tests/vac_decode_trace_gpu.json`), `retention_probe`, GPU vs the NPU
   table below: decode 0.293 / 0.371 / 0.414 · commit lag 1.969 / 3.071 / 6.146 · provisional
-  0.822 / 1.235 / 1.945 · publication 0.804 · voice → SRC 5.087 / 8.052 / 9.581; carry ≤ −0.53 s on
+  0.822 / 1.235 / 1.945 · publication 0.804 · voice → SRC 5.087 / 8.052 / 9.581; carry <= −0.53 s on
   every update (decode < real time throughout); 0 divergences, 0 forced trims; decode = 0.161 s
   fixed + 3.82 ms/char (`stress_long` 0.196 + 2.91). Recorded at load average ~4: decode cost moves
   ~20 % with machine state, inside the 2.3× gap. `eval_backpressure.py`
@@ -710,7 +710,7 @@ Char | kana CER, GPU unless named:
 - The screen runs at PUBLICATION, upstream of every consumer, so `observe_ja`, the translator queue,
   `_turn` and `_failures` cannot see a defective caption by construction and a runaway streak of any
   length costs no strike. `CodexTranslator.submit`'s repetition screen (the loop rule alone) is
-  the BACKSTOP ⇒ on the
+  the BACKSTOP → on the
   shipped path `tskip=` stays 0. **`tskip=N` is a CONTENT decision, never backpressure** — and
   `tstale=N` is a third thing again, a TIMELINESS one (`translation-leg.md`); the three never merge.
 - Thresholds, corpus-picked against 1073 live JA captions over 6 sessions (`transcripts/*.txt` is
@@ -718,9 +718,9 @@ Char | kana CER, GPU unless named:
   `CAPTION_REPEAT_UNIT_CHARS`=13 · `CAPTION_REPEAT_MAX_CHARS`=40 · `CAPTION_LATIN_RATIO`=4. Combined
   drop rate **4.3 %** there, **3.26 %** re-derived over the 1409 captions of 7 sessions — the same 46
   drops, because the 336-caption session that followed `ASR_REPETITION_PENALTY`=1.2 contributed none
-  (largest span in it 14, one caption ≥13).
+  (largest span in it 14, one caption >=13).
 - **The unit bound is bounded by the REPEAT COUNT, not by the phrase length.** A drop takes
-  `ceil(40/size)` repeats ⇒ 13 is the last size needing FOUR (3×13=39) and 14 lets a TRIPLED phrase
+  `ceil(40/size)` repeats → 13 is the last size needing FOUR (3×13=39) and 14 lets a TRIPLED phrase
   drop; at 20-22 a mere doubling drops, and a live caption pays for it (a 22-char sentence doubled,
   then a unique third one). In tree the longest repetition is 18 over 215 NPU captions + every golden
   + the Aozora reference (10.7 K chars): `、うなぎが食べたい`×2, a speaker saying a phrase twice — a
@@ -728,18 +728,18 @@ Char | kana CER, GPU unless named:
   12, **29 at 13**, flat to 21, 30 at 22. The largest repetition any SPEAKER produced is **20**
   (`リソース?`×4).
 - **`CAPTION_REPEAT_MAX_CHARS`=40 is CLOSED — measured, then REFUSED.** Re-derived over 1409 captions
-  / 7 sessions, the entire adjudication surface is 4 captions with 21 ≤ span < 40. Three are drops
+  / 7 sessions, the entire adjudication surface is 4 captions with 21 <= span < 40. Three are drops
   worth making: `イメージの質問は、`×4 (s1 n=213, span 36) and `翌日は翌日です`×4 (s1 n=197, 28) are
   wholly degenerate captions, and `3 months`×4 (s1 n=206, 32) the latin rule already drops. The
   fourth refutes the row's premise — `つもい`×10 (s6 n=103, 30) is a 30-character loop sitting inside
   **301 characters of genuine speech**, and the screen drops WHOLE (never truncates), so any bound
   reaching it costs 271 real characters. P-022 read that caption as a decode loop; the loop is real
   but the CAPTION is not, and "is the repetition a loop" is therefore the wrong question to adjudicate.
-  Admissible band = **31..36**: ≥31 to spare n=103, ≤36 to catch n=213. **The tripling invariant
+  Admissible band = **31..36**: >=31 to spare n=103, <=36 to catch n=213. **The tripling invariant
   floors the bound at 40** — a drop needs `ceil(bound/size)` repeats, so `unit*3 < bound` is what
   keeps a 13-character phrase said three times out of the screen
-  (`test_a_phrase_said_three_times_survives_at_every_size_the_screen_scans`), demanding ≥40.
-  31..36 ∩ [40,∞) = ∅ ⇒ no bound satisfies both. Forgone by refusing: exactly ONE caption, n=213.
+  (`test_a_phrase_said_three_times_survives_at_every_size_the_screen_scans`), demanding >=40.
+  31..36 ∩ [40,∞) = ∅ → no bound satisfies both. Forgone by refusing: exactly ONE caption, n=213.
   Re-open only by redesigning the screen to count REPEATS per unit size rather than characters, which
   is a different screen, not a threshold move.
 - **The latin rule keys on the DECODE language** (`caption_defect(text, token)`; `ASR_LANGUAGE`
@@ -747,14 +747,14 @@ Char | kana CER, GPU unless named:
   on `ASR_LANGUAGE`, which `--two-way` leaves at `ja`, it dropped every English caption
   (`test_two_way_publishes_english_decoded_under_en`). The loop rule spans every language.
 - Latin ratio: the 23 latin-dominant live captions split cleanly — 17 latin-screened at <0.16
-  Japanese share, 6 Japanese-carrying-loanwords at ≥0.27, nothing between; denominator = Japanese
-  characters + Latin letters. The low maximum is 2/13 = 0.153846, not literally ≤0.15. A 1:1 rule
+  Japanese share, 6 Japanese-carrying-loanwords at >=0.27, nothing between; denominator = Japanese
+  characters + Latin letters. The low maximum is 2/13 = 0.153846, not literally <=0.15. A 1:1 rule
   (`latin > japanese`) drops **6 genuine Japanese captions**: a Latin-script name can outnumber
   the Japanese around it.
   `CAPTION_LATIN_RATIO`=4 cuts the gap at 0.20.
 - **Long utterances publish at settled segments (user ruling; supersedes UNCAPPED).** Utterance
-  length is unbounded — `VAD_MAX_SPEECH_S`=20 is a soft cap, clean-utterance p99 136-312 characters ≈
-  18-40 s, live max 664 ≈ 88 s, and 63.85 % of the 10-01 session's characters sat in utterances of
+  length is unbounded — `VAD_MAX_SPEECH_S`=20 is a soft cap, clean-utterance p99 136-312 characters ~
+  18-40 s, live max 664 ~ 88 s, and 63.85 % of the 10-01 session's characters sat in utterances of
   100+ — so a one-line rule made every such `TGT` wait for the whole utterance. `settled_boundary`
   advances the open utterance's published prefix whenever a trim moves committed text out of the
   buffer: a cut COUNT into the raw commit stream (len(utterance) == trimmed + len(emitted) through
@@ -787,8 +787,8 @@ Char | kana CER, GPU unless named:
   keeping the latin rule on the whole line at its calibrated granularity); a defective one drops
   alone (one `caption dropped` line + one `skip=` each), the survivors join, and a join of two or
   more is screened again — a loop split across segments passes each one, while `session_report.py`
-  and `submit`'s backstop re-screen the published line ⇒ every published line passes the screen
-  whole. Survivors of a drop holding no word character do not publish. Nothing dropped ⇒ the line is
+  and `submit`'s backstop re-screen the published line → every published line passes the screen
+  whole. Survivors of a drop holding no word character do not publish. Nothing dropped → the line is
   byte-identical to the whole-piece rule. Census over the 10-08 session's logged decodes
   (`.scratch/s1008/probe-u2.jsonl`, a prior processor revision): 123 of its 124 trims (one cut
   matches no segment end and is skipped), 92 releasing 2+ segments, and 290 speech-end pieces, 107
@@ -805,7 +805,7 @@ Char | kana CER, GPU unless named:
 
 ## Sherpa fallback path (D-010)
 
-- Both engines TTFT ≤0.10 s post-audio, $0/hr. **k2v2 is the default WITHIN the pair** (RTF 0.054 vs
+- Both engines TTFT <=0.10 s post-audio, $0/hr. **k2v2 is the default WITHIN the pair** (RTF 0.054 vs
   0.106, 148 MB vs 625 MB, Apache-2.0, JA-specialist, kanji-rich output). **Prefer `--engine parakeet`
   when a fallback run is chosen for accuracy** — Common Voice CER 8.426 % vs 8.953 %, FLEURS 10.445 %
   vs 13.664 %, and judged EN adequacy +0.126 [+0.019, +0.227] with severe failures nearly halved;
@@ -814,7 +814,7 @@ Char | kana CER, GPU unless named:
   non-default fallbacks.
 - **Raw long segments collapse offline decode — this path only.** Segment LENGTH (>~15-20 s
   pause-less), not synthetic-vs-real audio, causes wholesale deletions (L-023), engine-dependent
-  (k2v2 collapses ~3-4× harder than parakeet). Fix: keep 20 s endpointing, preserve ≤10 s decode input
+  (k2v2 collapses ~3-4× harder than parakeet). Fix: keep 20 s endpointing, preserve <=10 s decode input
   by identity, and split only longer slices into balanced ~2 s low-RMS views with small overlap and a
   conservative exact-text merge. Gate total CER alongside deletion, or overlap duplication games the
   deletion target. Lowering the soft cap to 5-12 s still leaves 9-16 s blocks and adds harmful reset
@@ -833,10 +833,10 @@ Char | kana CER, GPU unless named:
 - **Closing the terminal is a shipped shutdown path and cost three separate fixes.** SIGHUP's default
   action is termination, so it must join `(SIGINT, SIGTERM)` or the drain never runs and exactly one
   TGT line dies, the last (SRC flushes as it lands; TGT needs the drain). The drain then executes against
-  a pty whose master is gone, where a write raises `OSError` errno 5 ⇒ `emit_line` persists to the
+  a pty whose master is gone, where a write raises `OSError` errno 5 → `emit_line` persists to the
   transcript BEFORE stdout, and `write_stdout` latches the stream off on `(OSError, ValueError)`.
   Third and least guessable: **CPython flushes `sys.stdout` during finalization and that flush fails
-  the same way, exiting 120** on an otherwise clean shutdown ⇒ the latch also swaps in `os.devnull`.
+  the same way, exiting 120** on an otherwise clean shutdown → the latch also swaps in `os.devnull`.
   stderr is not implicated: its handler flushes per record, so finalization finds nothing buffered.
 - **One event is ONE line, and `emit_line` is where that is enforced.** The grammar every reader
   parses is `[<time>] <TAG> <n>: <text>`, so text carrying its own line breaks writes untimestamped
@@ -872,7 +872,7 @@ Char | kana CER, GPU unless named:
   A log record does not corrupt the status line: the formatter's `_LINE_CLEAR` erases it in place and
   the meter redraws below. It DUPLICATES it, and a moving peak would push ten lines a second through
   the caption scrollback the status line exists to protect. Off a shared terminal neither cost
-  applies ⇒ **`--save-log` (or `2> stt.log`) keeps the live captions AND the drop timeline**, where
+  applies → **`--save-log` (or `2> stt.log`) keeps the live captions AND the drop timeline**, where
   the old stdout-only gate made those exclusive and charged every capture run its whole status line.
   `live-smoke.md` item 2 reads the `--save-log` form.
 - **`--save-log` = `2>` from inside the process (`redirect_stderr`).** At the session stamp,
@@ -880,8 +880,8 @@ Char | kana CER, GPU unless named:
   or `--no-save` say) and clears `_STDERR_TTY`, THEN logs the `session:` marker — the clear is what
   opens the pair gate on a shared terminal, so the marker and the `backlog peak:` lines land in the
   file. fd 2, never a logging handler: native writes (sherpa's overflow line, PortAudio) and an
-  uncaught traceback bypass `logging`, and the shell redirect kept them. Started at the stamp ⇒
-  preflight errors (models, device, the session lock) stay on the terminal; never restored ⇒ a crash
+  uncaught traceback bypass `logging`, and the shell redirect kept them. Started at the stamp →
+  preflight errors (models, device, the session lock) stay on the terminal; never restored → a crash
   after the stamp lands in the log whole, like every other session message. Log-only, never a tee
   (user's `2>` workflow). Locks: `tests/test_audio.py` `test_save_log_*` (fake mic through
   `run_session`) + `test_the_redirect_takes_*` (subprocess: handler, native write, traceback).
@@ -928,7 +928,7 @@ fields mean raw `on_segment` observations (`evidence-artifacts.md`), never publi
   it. The same decode already held that text: showing its unconfirmed tail costs nothing and takes
   p50 to 1.237 s, max to 2.476 s. `provisional_lag_s` is that arm, run on the same virtual clock
   and the same per-character placement as the committed arm, so their difference is the policy alone.
-- **Both arms measure FIRST APPEARANCE ⇒ the gap is NOT a settled-text speedup.** Settled text still
+- **Both arms measure FIRST APPEARANCE → the gap is NOT a settled-text speedup.** Settled text still
   lands at 2.353 s p50 — `emitted` is append-only and the published line is unchanged — and the gap
   buys an earlier UNSETTLED rendering of the same character. `redraws` carries that cost: **90 of
   180 updates** on `retention_probe` (25 of 44 on `stress_long`) diverge from their predecessor
@@ -963,7 +963,7 @@ fields mean raw `on_segment` observations (`evidence-artifacts.md`), never publi
 - **The row's turn-p90-under-3.5 s half is REFUSED.** Excluding every rotation, steady p90 measures
   3.530 s (n=201) against a 3.5 s bar, so the bar sits at or below the rotation-free floor and what
   remains is codex turn latency rather than rotation. **This is ONE sample of sampled model output**
-  (`evidence-artifacts.md`) ⇒ read it as evidence that this lever cannot reach the bar, never as a
+  (`evidence-artifacts.md`) → read it as evidence that this lever cannot reach the bar, never as a
   rate: a second run could place the floor either side of 3.5 s, and only a lever acting on STEADY
   turns (brief size, effort, serviceTier) can move it. **The refusal's cost, named:** suppressing
   content rotations any further would delay an add, a rendering or a drop from reaching the model
@@ -1024,9 +1024,9 @@ trim rule capping the buffer at 9.252 s (turbo: 0.552/0.645, 0.764/1.006, 11.248
 
 - **The catch-up rule owns sustained overload.** Each update consumes exactly `VAC_CHUNK_S`, so
   decodes slower than that stack `decode_s − 1` of backlog per update. An update due while more than
-  `VAC_BACKLOG_S`=0.5 s is queued waits for the drain and fires on the first block leaving ≤ 0.5 s,
-  folding all pending audio into one decode ⇒ cadence = max(`VAC_CHUNK_S`, `decode_s`) and the queue
-  peak ≤ 0.5 s + one blocking span. At recorded cost a due update sees at most 0.28 s queued (a final
+  `VAC_BACKLOG_S`=0.5 s is queued waits for the drain and fires on the first block leaving <= 0.5 s,
+  folding all pending audio into one decode → cadence = max(`VAC_CHUNK_S`, `decode_s`) and the queue
+  peak <= 0.5 s + one blocking span. At recorded cost a due update sees at most 0.28 s queued (a final
   decode's carry into the next utterance), so the traced trajectory and replay's output stay
   byte-identical; a queue without `queued_samples` (replay's) never waits, and neither does the final
   decode.
@@ -1038,19 +1038,19 @@ trim rule capping the buffer at 9.252 s (turbo: 0.552/0.645, 0.764/1.006, 11.248
 - **Measured live on the 09-24 capture.** A 29-minute session on battery under
   `low-power` (NPU at 950 MHz in 366 of 617 active samples) logged `drop=1949` at 2 s headroom. Its
   10 Hz `q=` meter reads 863 blocking spans, p50 0.60 / p90 0.92 / max 3.53 s, holding 1759 of the
-  1949 dropped blocks (188.9 blocks/s saturated ⇒ ~5.3 ms each, ~10 s of speech). Three shapes:
+  1949 dropped blocks (188.9 blocks/s saturated → ~5.3 ms each, ~10 s of speech). Three shapes:
   **S** sustained 1.0-1.4 s updates stacking inside long utterances; **C** update + final chains of
   2.4-2.8 s; **R** a 444-character runaway update at 3.53 s. That is why drops sat in long
   publication gaps without duration alone causing them: only a long utterance on a slow machine
   state stacks S, and C and R need a chain or a runaway. The older 26-minute `drop=9033` session
-  kept only a peak digest: its bursts in ≥17 s gaps, the 4 largest near screened captions, FIT S and R
+  kept only a peak digest: its bursts in >=17 s gaps, the 4 largest near screened captions, FIT S and R
   — an inference that digest cannot decide.
 - **Limit: `HARD_TRIM_S` is enforced AFTER a decode**, so once trims have already failed (the
   forced-trim regime, 28 s with no segment cut) a catch-up fold can hand whisper up to 28 s + the
   backlog, of which it reads 30 s. Outside everything measured — the real paced max buffer is
   11.12 s — and inside a regime that already discards un-emitted text.
 - **The `live` arm of `tests/eval_backpressure.py` is the lock**: both traced clips at ×1.75 (the
-  first rung at or above the live/trace ratios 1.42 and 1.64 of ≥ 1 s updates) with the middle update
+  first rung at or above the live/trace ratios 1.42 and 1.64 of >= 1 s updates) with the middle update
   charged the measured 3.53 s. On the turbo trace the old code dropped 97 / 1323 blocks there and the
   fix none (queue peak 3.52 / 3.66 s); on the whisper-ja-760M trace the fix drops none, queue peak
   4.04 / 4.26 s, 0 forced trims. Neither rule alone passes: 8 s without catch-up still dropped 947
@@ -1093,7 +1093,7 @@ trim rule capping the buffer at 9.252 s (turbo: 0.552/0.645, 0.764/1.006, 11.248
 - Rerun cost varies ~20 % run to run, and the burst is machine state rather than a path property: the
   same clip/section/device at RTF 1.098 (`git show f25cfb5:tests/caption_trace.json`) carries
   **77.231 s** where turbo's later trace carried 0.017 s (the whisper-ja-760M trace: 0.137 s).
-- `drop=` counts backend-sized callback BLOCKS, never samples or speech ⇒ quote blocks, converting
+- `drop=` counts backend-sized callback BLOCKS, never samples or speech → quote blocks, converting
   only with a measured block size. `session_report.py`'s `attribute_drops` places every `backlog
   peak:` drop increase against its bracketing captions, publication gap and screened captions, and
   the peak log's pair gate (L-006 above) lets `--save-log` (or `2> stt.log`) record that timeline

@@ -20,14 +20,18 @@ ledger (below).
 `ruff-format` for Python or Markdown, `pyright` / `pyright-tests` for production / test code,
 `secrets` for new files, `spec-lint` for `.agent/spec.md`. The full gate runs before every commit.
 
-Template ruling: "The full gate runs once per unit, on its commit, in the background" →
-**ADAPTED** (user ruling 11-04) — the full gate runs in the foreground on the unit's final working
-tree, then the commit takes that tree whole (`git add -A`), so the ledger's `tree` for that run
-equals the commit's `HEAD^{tree}` — the check that the commit is the tree the gate graded. Measured
-32.7-37.9 s, of which the pytest step is 19.5-22.7 s, the suite the hook already runs at commit;
-and `gate.py` reads the working tree: a background run beside MAIN's edits grades a moving tree,
-and a detached gate worktree is machinery those seconds do not buy, so a red is fixed before the
-commit exists. Re-open once the full gate passes ~2 min.
+Template ruling: "The full gate runs once per unit, on its commit, in the background" + "A unit
+whose diff no full-gate-only step reads" → **ADAPTED** — the full gate runs in the foreground on the
+unit's final working tree (user ruling 11-04), text-only units included, then the commit takes that
+tree whole (`git add -A`), so the ledger's `tree` for that run equals the commit's `HEAD^{tree}` —
+the check that the commit is the tree the gate graded. Measured 32.7-37.9 s on a quiet host (another
+session's jobs stretch it past 2 min: 182 s at load 30 on 8 cores), of which the pytest step is
+19.5-22.7 s, the suite the hook already runs at commit; and `gate.py` reads the working tree: a
+background run beside MAIN's edits grades a moving tree, and a detached gate worktree is machinery
+those seconds do not buy, so a red is fixed before the commit exists. The text-only exemption hands
+the verdict to the fast gate + CI on the push: CI is retired here and a quiet run sits well inside
+the ~2 min bound, so every commit keeps all 8 verdicts on its own tree. Re-open both once the full
+gate passes ~2 min.
 
 **Every step run appends one row to the step ledger `gate-ledger.tsv`** (gitignored; `date tree step
 seconds verdict class`) = the record of which steps buy signal. `tree` = the git tree of what
@@ -57,10 +61,11 @@ Feature locks prove themselves by neutralization instead (L-022), never by seedi
 
 **`ruff-format` governs Markdown too, and `CLAUDE.md` is carved out of it.** ruff 0.16 formats
 python blocks inside `.md`, so a bare version bump moved the step from 39 files to 62 — every repo
-`.md`, `CLAUDE.md` included, a template copy the repo never edits (`orientation.md`).
-`[tool.ruff] extend-exclude` in `pyproject.toml` carves out `CLAUDE.md` + `CLAUDE.local.md`;
-repo-owned prose keeps the coverage. **A `python`-tagged block in repo prose is now gate-governed**
-— write it formatted, or tag it `sh`.
+`.md`, `CLAUDE.md` included, a template copy the repo never edits (`orientation.md`). `[tool.ruff]
+extend-exclude` in `pyproject.toml` carves out `CLAUDE.md` + `CLAUDE.local.md`; repo-owned prose
+keeps the coverage. The other template copies, `.agent/law/` + `.claude/agents/`, ride the step
+until `.agent/deferred.md` → *Template copies leave the format step* lands. **A `python`-tagged
+block in repo prose is now gate-governed** — write it formatted, or tag it `sh`.
 
 `tests/test_law_consistency.py` rides the pytest step: five law-reference locks + one repository-surface
 lock. Three reference locks are the deferral queue's: `.agent/spec.md`'s `Tasks` pairs every `.agent/deferred.md`
@@ -78,21 +83,21 @@ rank retargets onto the wrong unit; a title survives its unit and reads as live 
 queued work that no longer exists.
 
 The fourth validates optional rule frontmatter, then locks ruling tags (`orientation.md`) against
-the template. A scoped rule has delimited YAML mapping frontmatter with one nonempty `paths` list
-of quoted strings; bare rules stay valid. Parsing catches a broken loading boundary before the
-ruling's text can pass independently; selecting the right area stays judgment. A refresh re-reads
-each ruling against the template before acting on its words. `_RULING_TAG` owns the form, and prose must not restate the tag's opener
-— a scanned paragraph would parse as a broken tag. Three things hold in every `.claude/rules/`
-file, on whitespace-squashed text since wrapping splits a quote across lines: each opener parses in
-full, so a near-miss (curly quotes, a missing arrow, an unknown verdict) fails by name instead of
-escaping; each bold verdict sits inside a parsed tag, so a ruling written without its key fails; and
-every quoted anchor runs at least 12 characters and occurs in `CLAUDE.md` or a `.claude/agents/`
-role — the repo's own template copies, so the lock runs in a fresh clone. An unquoted prose key
-cannot be rechecked at all, and a reworded or deleted clause leaves its tag overriding nothing while
-still reading as live law — both silent in prose. **It does not decide that an anchor is still its
-own tag's clause**: membership is literal, so a phrase surviving elsewhere in the template reads as
-live. The 12-character floor is what keeps a key off a word like `review`, which occurs everywhere
-and identifies nothing; the rest is a reader's call.
+the template. A scoped rule has delimited YAML mapping frontmatter with one nonempty `paths` list of
+quoted strings; bare rules stay valid. Parsing catches a broken loading boundary before the ruling's
+text can pass independently; selecting the right area stays judgment. A refresh re-reads each ruling
+against the template before acting on its words. `_RULING_TAG` owns the form, and prose must not
+restate the tag's opener — a scanned paragraph would parse as a broken tag. Three things hold in
+every `.claude/rules/` file, on whitespace-squashed text since wrapping splits a quote across lines:
+each opener parses in full, so a near-miss (curly quotes, a missing arrow, an unknown verdict) fails
+by name instead of escaping; each bold verdict sits inside a parsed tag, so a ruling written without
+its key fails; and every quoted anchor runs at least 12 characters and occurs in `CLAUDE.md`, an
+`.agent/law/` file or a `.claude/agents/` role — the repo's own template copies, so the lock runs in
+a fresh clone. An unquoted prose key cannot be rechecked at all, and a reworded or deleted clause
+leaves its tag overriding nothing while still reading as live law — both silent in prose. **It does
+not decide that an anchor is still its own tag's clause**: membership is literal, so a phrase
+surviving elsewhere in the template reads as live. The 12-character floor is what keeps a key off a
+word like `review`, which occurs everywhere and identifies nothing; the rest is a reader's call.
 
 The fifth locks what law quotes out of `.agent/spec.md`'s `Intent`: **a unit renames the thing
 quoted, rewrites its own prose with the new name, and leaves `Intent` behind** —
@@ -114,7 +119,7 @@ Each subcheck has a planted violation + clean twin (`gate.md`).
 **Pin the venv layer in every agent command.** `.venv` = container (agent dev + test), `.venv-host` =
 host (live-mic runtime, lowest latency). A venv path-bakes its layer, so a bare `uv run` from the
 wrong one rebuilds and clobbers the other. `.envrc` selects by path prefix but direnv acts in hooked
-interactive shells alone ⇒ agent Bash carries whatever the launch env held. Always spell it:
+interactive shells alone → agent Bash carries whatever the launch env held. Always spell it:
 `UV_PROJECT_ENVIRONMENT=.venv uv run --no-sync …` for container work.
 
 ```sh
@@ -132,18 +137,19 @@ uvx pyright@1.1.414 --project . live_stt.py replay.py cer.py streaming.py   # ty
 
 Template ruling: "gates + CI from its first commit" + "security scanning + update automation in
 gate + CI" → **ADAPTED** (user rulings) — CI is RETIRED: the `.githooks/` pre-commit hook (D-007)
-runs the suite on every commit of a single-user repo, so CI adds ≈ zero catch, and the one novel
+runs the suite on every commit of a single-user repo, so CI adds ~zero catch, and the one novel
 hazard here, moved-dir venv shebangs, cannot occur in CI's fresh clone (L-019); `.agent/spec.md`
 rules CI mirroring the hook out of scope. Update automation = `.github/dependabot.yml`
 (`package-ecosystem: uv`, weekly, grouped), the only file under `.github/`, since an advisory feed
 between commits is the one thing a local hook cannot watch. Security scanning splits as below.
 
-Template ruling: "runs its full gate as a parallel CI fan-out" + "`ci/*` (`CI gate`)" →
-**INAPPLICABLE** (user ruling) — no workflow exists, so the clause's own fallback holds: the full
-gate runs locally, `gate.py` before each commit and the pre-commit hook's suite at it, and no
-`ci/*` branch is pushed. The push clause's other half binds as written: MAIN pushes the session's
-branch, `main` included, once its commits land. A fresh-clone fan-out would also grade less than the local gate, since every test gated on
-weights, corpora or an accelerator skips `absent:` there.
+Template ruling: "runs its full gate as a parallel CI fan-out" + "`git push -f origin
+HEAD:ci/<unit>`" → **INAPPLICABLE** (user ruling) — no workflow exists, so the clause's own fallback
+holds: the full gate runs locally, `gate.py` before each commit and the pre-commit hook's suite at
+it, and no `ci/*` branch is pushed. `CLAUDE.md`'s push clause (`Execution`) binds as written: MAIN
+pushes the session's branch, `main` included, once its commits land. A fresh-clone fan-out would
+also grade less than the local gate, since every test gated on weights, corpora or an accelerator
+skips `absent:` there.
 
 **Security scanning is split by hermeticity.** Static analysis rides the existing `ruff-check` step
 (ruff's `S` / flake8-bandit ruleset). The `secrets` step runs `detect-secrets` over every file a
@@ -187,7 +193,7 @@ layer test, since a venv path-bakes the tree path it was built at.
 cold-compiling the SAME `OPENVINO_CACHE_DIR` key concurrently write a blob that SIGSEGVs on every
 later load, with no Python traceback, so the damage outlives the run that caused it. Concurrency also
 inflates decode itself — two pipelines on this one NPU measured 0.564 → 1.218 s per update before
-segfaulting. The cache is regenerable ⇒ repair = delete the bad blob and recompile (~100-126 s per
+segfaulting. The cache is regenerable → repair = delete the bad blob and recompile (~100-126 s per
 model) in the CONTAINER, since a host compile writes a failing decoder; `cache/NPU` is read-only,
 so that repair waits on the user's command (`openvino-accel.md`), and no unprivileged process can
 write a blob there meanwhile. This matters here because **an agent Bash call can invoke one command
@@ -214,7 +220,7 @@ tests, because gitignored `models/` + `spike/backends/cache/` are absent; `cp -a
 spike` + `cp -al <primary>/models/*/ <primary>/models/*.onnx models/` reproduces the primary gate
 exactly (~5.7 GB linked in under a second). Use `cp -al`, never symlinks — git refuses pathspecs
 beyond a symbolic link, so the acquisition-provenance tests fail `git check-ignore` with rc=128.
-Hardlinks share inodes ⇒ treat a linked tree as read-only and re-acquire weights in the primary tree.
+Hardlinks share inodes → treat a linked tree as read-only and re-acquire weights in the primary tree.
 
 **A teammate commits inside its worktree with `git -c core.hooksPath=/dev/null commit`.** The
 pre-commit hook (D-007) runs a bare `uv run`, which re-points the shared `.venv`'s editable

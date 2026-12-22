@@ -1,6 +1,6 @@
 # live-stt — deferral queue
 
-The funding menu, read on demand. Unattached ⇒ `.agent/spec.md` stays the sole attached state, and
+The funding menu, read on demand. Unattached → `.agent/spec.md` stays the sole attached state, and
 its `Tasks` = one open `- [ ]` row per row below, same rank and title, then the pointer here. Rank =
 funding order. Acceptance is written at deferral time while the evidence is fresh, and the funded row
 is that unit's whole contract (`assurance-posture.md`). A `steered/maintain.md` Queue body names
@@ -16,14 +16,14 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    **Accept:** the user runs `live-smoke.md` and reports; each item lands verified or defective.
 
 2. **Playback leveling across digital silence** — `--playback` hears EXACT zeros whenever nothing
-   plays, and `LeveledVad` admits no window ≤ `VAD_LEVEL_FLOOR_DBFS`, so its 10 s history never
+   plays, and `LeveledVad` admits no window <= `VAD_LEVEL_FLOOR_DBFS`, so its 10 s history never
    ages and a quiet talker after a loud one is heard at the loud one's gain 1.0: live, 5 quiet CV
    clips (speech p90 −37..−43 dBFS) between loud ones with 10 s zero gaps, 3 plays each — cv489 lost
    whole, cv894 lost `先月`, cv904 gained `はい。`; loud clips kept every caption, none landing past a clip's 4 s tail. Every arm tried
-   trades quiet against loud (`asr-pipeline.md`); `LeveledVad` is a user ruling ⇒ the fix
+   trades quiet against loud (`asr-pipeline.md`); `LeveledVad` is a user ruling → the fix
    needs the user's ruling first. Tier `kernel` (decode-quality mechanism, no downstream re-check).
    **Re-open condition (user ruling):** a real call recorded with `--save-audio` (`live-smoke.md`
-   item 11) holds digital-silence runs between talkers (exact zeros at capture; ≈ −240 dBFS
+   item 11) holds digital-silence runs between talkers (exact zeros at capture; ~−240 dBFS
    decoded from the Opus recording) — the regime this row fixes; until then the row
    waits, unfunded.
    **Accept:** a playback-mode-only change (mic path byte-identical by construction: the replay
@@ -70,26 +70,27 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    in one failure — and each of the four firings still fires alone on its own planted input (L-022).
 
 6. **Queue rows declare their tier** — `assurance-posture.md` makes a unit's queue row its acceptance
-   contract, "its tier declared there", and `CLAUDE.md`'s `Session flow` keys a MAINTAIN unit's
-   teammate depth and advisor bar on that tier; three open rows carry none, so a session funding one
-   opens without the depth decision. Tier `docs` (queue prose; a consistency pass re-checks it).
+   contract, "its tier declared there", and `.agent/law/late.md`'s `Teammate depth` assesses a unit's
+   depth with its tier; three open rows carry none, so a session funding one opens without the depth
+   decision. Tier `docs` (queue prose; a consistency pass re-checks it).
    **Accept:** every open row in this file declares `Tier kernel|data|docs` with the reason that
    decides it (where a defect is re-checked, at what cost); a user-only row states its tier or that
    none applies.
 
 7. **Fresh-session baseline re-measured** — `assurance-posture.md` records a fresh MAIN session
-   opening at ≈47K over 99.8 KB attached (user-level instruction file 10.9 KB, `CLAUDE.md` 34.8 KB,
+   opening at ~47K over 99.8 KB attached (user-level instruction file 10.9 KB, `CLAUDE.md` 34.8 KB,
    `.agent/spec.md` 22.3 KB, the three bare rules files 31.9 KB) and orders a re-measure whenever
-   that set moves; the set now reads 13.3 / 41.9 / 26.9 / 37.0 KB (`wc -c`) while the recorded
+   that set moves; the set now reads 11.9 / 16.2 / 29.2 / 37.9 KB (`wc -c`) while the recorded
    figures still describe the old set, so the baseline a work figure subtracts from a `main=` total
-   is unmeasured for today's set. Tier `docs` (rule prose; the next re-measure re-checks it).
+   is unmeasured for today's set, as is the 13.9 KB `.agent/law/late.md` MAIN reads at orientation.
+   Tier `docs` (rule prose; the next re-measure re-checks it).
    **Accept:** the rule's own recipe runs on a clean tree at the repo root — `claude -p "Reply with
    the single word OK." --output-format stream-json --verbose`, assistant `usage` summed, `wc -c`
    over the set — and `assurance-posture.md`'s baseline figures equal that run's, command and numbers
    in the commit body.
 
 8. **Landed teammate worktrees removed** — `git worktree list` holds 45 linked worktrees under
-   `.scratch/worktrees/` past their close, which `CLAUDE.md`'s `Teammates` ends by removing worktrees
+   `.scratch/worktrees/` past their close, which the user-level teammate law ends by removing worktrees
    + branches: `wt/reviewer-1..35` (each tip an ancestor of `main`), `wt/general-purpose-1..9` (every
    commit patch-equivalent on `main` by `git cherry`, save `d40fdba`, landed conflict-resolved as
    `37a398f`) and a detached `main-gate` (`d7b329a` ≡ `ee387e4`). 30 reviewer worktrees hold 35
@@ -118,8 +119,9 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    of the guard it covers.
 
 10. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
-    unclassified reds at every run's start, yet nothing stops a rerun to green past one, which is
-    how `CLAUDE.md`'s `Execution` says a red gets buried. A refusal forces rulings of its own — the
+    unclassified reds at every run's start, yet nothing stops a rerun to green past one, which
+    `.agent/law/late.md`'s `Gate` counts only once its red sits classified in the ledger + the fix is
+    queued. A refusal forces rulings of its own — the
     flake probe reruns an unchanged tree by definition, parallel `--only` runs share one ledger, and
     `tests/test_gate.py` reruns the gate inside one seed tree — so the refresh that built the ledger
     left it out. Tier `kernel` (a gate lock; nothing downstream re-checks it).
@@ -131,13 +133,13 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
 
 11. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
     (`tests/eval_translator_ab.py` screen, luna:low JA→EN p50 10,533 in / 10,240 cached; terra
-    ~10.9K), where `translation-leg.md` prices a turn at ≈180 in, the caption alone. Suspects: codex's
+    ~10.9K), where `translation-leg.md` prices a turn at ~180 in, the caption alone. Suspects: codex's
     base instructions and the catalog-owned tool schemas config cannot remove (`apply_patch`, the MCP
     readers, `collaboration.*`). The ~5.4 s fresh-thread bare-turn residual and the ~1.5 s warm turn
     stay unattributed, and a prompt the server must still read is the one untested lever on both.
     Tier `data` (a measurement; a config change it motivates = its own row).
     **Accept:** one turn's request under `RUST_LOG=trace` accounted to the token by component (base
-    instructions, tool schemas, `developerInstructions`, history, caption), the ≈180 figure restated
+    instructions, tool schemas, `developerInstructions`, history, caption), the ~180 figure restated
     against it, and each component a config or thread option can remove measured for latency
     through `tests/eval_translator_ab.py` (control vs trimmed arm), or recorded unremovable with
     its reason.
@@ -161,7 +163,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
     business dialogue and TEDxJP talks beside read speech, ahead of Whisper large-v3 — no
     whisper-ja-760M comparison. Its official runtime needs Triton + CUDA (flash-linear-attention
-    in the prediction network) ⇒ no Intel path today. Trained partly on Common Voice 26 ⇒ the CV
+    in the prediction network) → no Intel path today. Trained partly on Common Voice 26 → the CV
     arm may overlap its training data. Tier `data` (a screen; integrating a winner = its own row).
     **Re-open (user ruling 11-05: queue for later):** the user funds it, or an OpenVINO / ONNX port
     of Haas appears.
@@ -191,8 +193,30 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     the regression the cap answers (6 rotations cannot resolve 0.02 s: the 2026.4.1 bump read
     CI upper bounds +0.03-0.08 s on 10 rotations): a paired per-call 760M NPU A/B (6 rotations in
     ABBA order × 12 calls on 5 / 12 / 25 s retention prefixes, bootstrap 95 % CI of the median
-    candidate − capped) gives at 12 s and 25 s a median ≤ +0.02 s with the CI upper bound below the
+    candidate − capped) gives at 12 s and 25 s a median <= +0.02 s with the CI upper bound below the
     median of 2026.5.0 there (+0.061 / +0.127 s), and turbo's `envac` update p50 stays within
     +0.02 s of the capped wheels' (2026.5.0: +0.147 s); any cell failing keeps the cap → the cap
     moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
     lever becomes its own row.
+
+15. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
+    since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
+    Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
+    held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
+    green. An exclusion changes what the step grades, so it stayed out of the refresh that step graded
+    (`toolchain.md` names the interim). Tier `data`: a misformatted block reddens the gate at the
+    refresh that brings it.
+    **Accept:** the exclusion, its comment and `toolchain.md`'s paragraph cover all three;
+    `test_the_upstream_files_stay_out_of_the_format_step` plants a misformatted python block in one
+    file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
+    (L-022).
+
+16. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+    dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
+    name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
+    `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
+    `tests/eval_asr_screen.py`, `tests/eval_retention.py`, `tests/build_vac_trace.py` and
+    `tests/build_caption_trace.py`. Tier `docs` (a reader reaches the doc one hop later).
+    **Accept:** each of the nine names the user-level OpenVINO doc, by scope and never by path
+    (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
+    that places the farm dir or the device law in the instruction file.

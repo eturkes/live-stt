@@ -43,7 +43,8 @@ END {
   if (k < 5) bad(NR, "sections: " k " of 5 (Intent, Artifacts, Decisions, Tasks, Phase)")
   for (i = 1; i <= no; i++)
     if (!(odd[i] == lastnr && oddl[i] ~ /\.agent\/deferred\.md/)) bad(odd[i], "Tasks row = `- [ ] …` | `- [x] <sha> …`")
-  if (tnr && last !~ /\.agent\/deferred\.md/) bad(lastnr ? lastnr : tnr, "Tasks last line = pointer to .agent/deferred.md")
+  if (tnr && (last !~ /\.agent\/deferred\.md/ || last ~ /^[ \t]/ || last ~ /^- \[[ xX]\] /))
+    bad(lastnr ? lastnr : tnr, "Tasks last line = pointer to .agent/deferred.md")  # a task row naming the file ≠ the pointer
   if (nh) bad(hist, "Phase = phase line + routed state alone; " nh " line(s) of history → .agent/archive/")
   if (k >= 5 && !pl) bad(NR, "Phase is empty")
   exit nb ? 1 : 0

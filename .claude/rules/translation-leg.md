@@ -33,9 +33,9 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   the screen, confirmation and blind audit in the `gpt-6.1-terra` bullet below. History: `gpt-6-luna`
   (user ruling on release) was swapped in for `gpt-5.6-luna`,
   which won the tournament and a clinical re-test: median 1.38 s general / 1.71 s clinical, quality
-  4.83/5, contract 2.00/2, 0 format violations, 0 failed turns. **Effort is near-inert** — ≤+0.06/5
+  4.83/5, contract 2.00/2, 0 format violations, 0 failed turns. **Effort is near-inert** — <=+0.06/5
   across low→max for +0.6-1.1 s, and higher effort threw 22.59 s and 15.67 s turns past
-  `TRANSLATE_TIMEOUT_S`=15 ⇒ it buys abort risk, not accuracy; measured on 5.6-luna, `low` carried
+  `TRANSLATE_TIMEOUT_S`=15 → it buys abort risk, not accuracy; measured on 5.6-luna, `low` carried
   over unmeasured. **The swap A/B**: one warm thread per model, 60 consecutive `caption_trace.json`
   captions, order alternated per caption — median 1.698 vs 1.696 s, paired −0.060 s `[-0.216,
   +0.118]`, p90 **1.978 vs 2.908 s**, max 3.409 vs 3.823 s, 0 failed turns, 0 multi-line replies
@@ -53,15 +53,15 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   terra:none −0.157 `[-0.240, -0.005]`, luna:none −0.143 `[-0.221, -0.054]`; EN→JA (p50
   1.754 s): terra:low −0.068 `[-0.296, +0.091]`, terra:none −0.012 `[-0.301, +0.115]`, luna:none
   **+0.720 `[+0.392, +0.925]`**. The rule frozen before the run (adjusted CI below 0 AND a gain
-  ≥ 0.2 s) ⇒ no convincing speed win for any arm. Luna spent 0 reasoning tokens at `low` AND `none`
-  on all 100 turns ⇒ luna:none's deltas are not reasoning compute and stay unexplained; one process
+  at least 0.2 s) → no convincing speed win for any arm. Luna spent 0 reasoning tokens at `low` AND `none`
+  on all 100 turns → luna:none's deltas are not reasoning compute and stay unexplained; one process
   per arm leaves a session effect open. terra:low reasoned on 9 of 100 turns (max 35 tokens) and
   holds the run's slowest turn (5.099 s, 0 reasoning). **The confirmation REVERSED the screen**
   (user: confirm Terra first; fresh app-servers, seed 20261106, inputs disjoint via `--start 100`,
   100/100 ok per arm): terra:low − luna:low = **+0.273 s `[+0.148, +0.375]`** JA→EN (p50 1.598 vs
-  1.349 s) and **+0.268 s `[+0.096, +0.498]`** EN→JA, plus one two-paragraph reply (luna 0) ⇒
+  1.349 s) and **+0.268 s `[+0.096, +0.498]`** EN→JA, plus one two-paragraph reply (luna 0) →
   the screen's −0.186 s was the session effect one process per arm leaves open: never quote it
-  without this run. Two independent runs disagreeing in sign ⇒ **no latency difference resolved
+  without this run. Two independent runs disagreeing in sign → **no latency difference resolved
   between the two at low**; session-to-session variation (±0.3 s) exceeds it. **Quality, blind
   (classifier-1 = GPT-6.1-sol, the arms' own family; one rubric, sides shuffled, the confirmation's
   100 pairs, MAIN re-read every JA row with an error):** JA→EN terra:low preferred 23 vs 3 (34
@@ -90,12 +90,12 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   `features.unified_exec`, `multi_agent(_v2)`, `code_mode*`, `plugins`, `skill_search` and
   `tool_suggest` removed nothing, so they stay out. **Config cannot reach the rest**:
   `apply_patch_tool_type` and `multi_agent_version` live in the model catalog, so `apply_patch`, the
-  MCP-resource readers (no MCP server configured ⇒ nothing to read), `request_user_input` (a server
+  MCP-resource readers (no MCP server configured → nothing to read), `request_user_input` (a server
   request `_read_loop` denies) and `collaboration.*` stay; a permissive `apply_patch` write was
   rejected by the `read-only` + `never` policy 2 of 2, nothing written. On 0.166.0 a
   `gpt-6.1-terra` thread's requests carry tools arrays byte-identical to `gpt-6-luna`'s (SHA-256 of
   each of the 3 distinct arrays under `RUST_LOG=trace`: `exec`, `request_user_input(_async)`,
-  `wait`, `collaboration` + the agent tools) ⇒ Terra's catalog extras (`clock`,
+  `wait`, `collaboration` + the agent tools) → Terra's catalog extras (`clock`,
   `send_user_message_async`, `node_repl`) never reach a translation thread. **`_turn` fails closed on
   any item outside `_TURN_ITEMS`** (`userMessage`, `agentMessage`, `reasoning`), on `item/started`
   and `item/completed` alike, so a steered tool call costs one strike and never publishes a `TGT`
@@ -118,11 +118,11 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   patient's sex the Japanese did not state (12.3 % → **0.9 %** of turns). **The gender line is what
   fixes gender**: the drug-only arm's rise was noise, so shipping the drug line alone would have left
   the defect — attribute a fix to the line that causes it by running one cumulative arm per candidate.
-- Marginal cost ≈180 in + 7-60 out tokens/turn — the caption alone: the whole turn sends ~10.5K
+- Marginal cost ~180 in + 7-60 out tokens/turn — the caption alone: the whole turn sends ~10.5K
   input tokens, ~97 % cached (luna:low JA p50 10,533 in / 10,240 cached), unattributed
   (`.agent/deferred.md` → *Translator prompt payload accounted*). The leg bills the shared `codex`
-  bucket, so translation competes with ordinary Codex usage (measured on 5.6-luna, ~1,300 turns ≈ 1
-  pp of the weekly window). Thread grows ~30 tok/turn ⇒ rotate every ~100 turns, costing one ~2.7 s
+  bucket, so translation competes with ordinary Codex usage (measured on 5.6-luna, ~1,300 turns ~ 1
+  pp of the weekly window). Thread grows ~30 tok/turn → rotate every ~100 turns, costing one ~2.7 s
   uncached turn.
 - Codex auth is external state (`~/.codex/auth.json` — check existence only, never read). `codex` must
   be on the PATH of the machine RUNNING live-stt; installs and logins are per-machine and user-only, and
@@ -170,7 +170,7 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   `-32600 missing field turnId`, so every interrupt this leg sent before the fix was a no-op; with it
   the turn ends `interrupted` in ~10 ms. The leg keeps its unfinished turn as a `(thread, turn)`
   pair, so a rotation never pairs a new thread with an old turn. A `turn/start` on a thread whose
-  turn still runs is STEERED into that turn and answers with its id ⇒ `_turn` refuses that pair
+  turn still runs is STEERED into that turn and answers with its id → `_turn` refuses that pair
   (one strike). **Residual:** with no unfinished turn named yet, a `turn/start` that never answers
   names no turn, so its abort sends the rejected thread-only form and a later steer into that turn
   goes unrecognised — the 29 started turns in the live session's 14:40-14:45 trace window (host
@@ -181,7 +181,7 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   translation (`今日は晴れています。` → `1. This is a story I heard…`) → 0 of 16 captions misattributed
   over 2 runs; a degenerate stall steered the next two captions into itself (3 timeouts, disabled) →
   the stall ends `interrupted` and every later caption translates in 1.4-2.6 s. Live footprint
-  before the fix: ≥12 of 1321 `TGT` lines in the 10-02 session carried another caption's
+  before the fix: >=12 of 1321 `TGT` lines in the 10-02 session carried another caption's
   translation, all inside DNS-failure / websocket-idle-timeout windows (`~/.codex/logs_2.sqlite`
   on the host). Locks: `tests/test_turn_correlation.py` (tester-1, plus reviewer-1's EOF and
   reviewer-2's rotation cases). Timeout scripts expire only AFTER the named reply is collected, or
@@ -191,7 +191,7 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
 - **L-033 — validate liveness at the COMMIT point, not only at spawn.** `start()` re-checks
   `_reader_task.done()` / `returncode` immediately before `enabled=True`, so a warm-up health check
   that completes just before the child dies cannot strand later turns over a dead reader.
-- Both disable paths run through `_disable` ⇒ one stderr line **plus one
+- Both disable paths run through `_disable` → one stderr line **plus one
   `-- translation disabled: <reason>` marker in the transcript**, so a session stays diagnosable once
   the scrollback is gone. Reasons: `N consecutive failures (<type>)` = the 3-strike path;
   `codex app-server exited` = a codex EOF in an idle gap, which also wakes a mid-flight turn promptly.
@@ -201,12 +201,12 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
 - **Recovery is `_recover()`, driven inline from `run()` on the caption that finds the leg down, and
   `_alive()` picks its arm (M14.2, M14.3).** Both degrades share one gate, budget, backoff and marker
   pair. Liveness = a running process WITH a working reader, not OS survival alone.
-  - **EOF / broken or oversized stdout ⇒ `_respawn`.** The transport is unusable even if its process
+  - **EOF / broken or oversized stdout → `_respawn`.** The transport is unusable even if its process
     survives. `_end_proc` cancels/joins the old reader, closes stdin, waits, then kills/reaps if needed
     BEFORE `_respawn` clears `_proc` or `start()` replaces either handle. **4.8 s** measured for an EOF
     respawn against a real app-server, next turn at normal cadence; unreadable-process cleanup is
     fake-transport verified, not real-server timed.
-  - **3 strikes with usable transport ⇒ `_probe`**: a fresh thread plus one turn on the SAME process.
+  - **3 strikes with usable transport → `_probe`**: a fresh thread plus one turn on the SAME process.
     Measured after three genuine 15 s stalls: probe **5.5 s**, the turns behind it 1.6-2.3 s.
     Abandoning a live reader is WRONG: its eventual EOF can disable the replacement leg and enqueue
     a wake sentinel into its notes. Preserve a usable pair; retire an unusable pair before replacing
@@ -228,7 +228,7 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
     which keeps a degrade out of the backlog and out of `tdrop=`.
   - Bounds, shared by both arms so a leg that dies two ways cannot spend twice:
     `TRANSLATE_MAX_RECOVERIES`=5 per session, never refunded, and `TRANSLATE_RECOVERY_WAIT_S`=5
-    doubling per failure. `start()` assigns `_proc` only once the exec succeeds ⇒ `_proc is None`
+    doubling per failure. `start()` assigns `_proc` only once the exec succeeds → `_proc is None`
     after a failed respawn means the BINARY is gone (uninstalled mid-session) and recovery ends there
     rather than spending the budget rediscovering it. A wedged-but-alive server is re-probed until
     the budget runs out; if it exits under a probe, the next attempt routes itself to `_respawn`.
@@ -245,8 +245,8 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
     recovery off at shutdown is what makes the loss permanent, correctly: the leg is not coming back
     inside a session that is ending, so the child must not die in the first place. Measured: child
     returncode -2 in-group against alive detached, handshake and a real turn unaffected, and
-    `_end_proc()` closes stdin so the child still exits 0 ⇒ detaching orphans nothing.
-  - `_restore` mirrors `_disable` into both channels ⇒ `-- translation restored: codex app-server
+    `_end_proc()` closes stdin so the child still exits 0 → detaching orphans nothing.
+  - `_restore` mirrors `_disable` into both channels → `-- translation restored: codex app-server
     probed|respawned (attempt N)`, naming the arm. A transcript carrying only the disable marker
     reads as source-only from that point while TGT lines resume below it. `_recover` resets
     `_failures` (else the probe arm arrives one strike from dying) + the repaired `leg.turns`
@@ -277,7 +277,7 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   120/240/480**; `中央の`/`クラブの`/`アーメンの` survive 240 (4.6-10.8 s) and **all stall at 480**;
   real speech scales flat to **7.0 s at 480**. So it is repetition, not length, and not only single
   characters. The publication screen in `asr-pipeline.md` is what keeps such a caption out; `submit`'s
-  repetition screen (the loop rule alone) is the backstop, and it declines before the queue ⇒
+  repetition screen (the loop rule alone) is the backstop, and it declines before the queue →
   `_turn`, `_failures` and
   `observe_en` are untouched by construction.
 
@@ -295,15 +295,15 @@ separate from these two committed lag records.
 
 - **TGT behind SRC replicates at p50 2 s.** `spec.md`'s `Intent` asks for `TGT n:` about a
   second after its `SRC n:`, so this is a recorded gap between the ask and the delivery. `Intent`
-  moves with the user's direction, never with a measurement ⇒ record the gap and keep the ask as
+  moves with the user's direction, never with a measurement → record the gap and keep the ask as
   worded. A 4.9× larger sample did not move that median,
   which is what one sample could not establish: against a warm-thread bench median of 1.38 s general
   / 1.71 s clinical, the ~0.6 s excess is a property of the TURN, not of one session.
   **Queueing is REFUTED for the MEDIAN in both samples** — 130 of 143 and 602 of 696 captions were
   emitted with no earlier caption's target outstanding and carry that same p50 2 s.
 - **The long session's extreme tail lies in one wedge-and-recover cascade.**
-  Outside captions 297-308, session 2 reads max **15 s** with nothing ≥20 s; those 12 captions hold
-  ALL 8 pairs ≥20 s and ALL 5 ≥30 s in the session (42/39/34/34/34/22/26/24/16/12/11/9 s). Three
+  Outside captions 297-308, session 2 reads max **15 s** with nothing >=20 s; those 12 captions hold
+  ALL 8 pairs >=20 s and ALL 5 >=30 s in the session (42/39/34/34/34/22/26/24/16/12/11/9 s). Three
   turns wedged at `TRANSLATE_TIMEOUT_S`=15 s each (n=294-296, sourced, never translated) spent the
   three strikes; `_disable` fired at 3595 s and `_probe` restored the leg at 3601 s; the captions
   queued across those ~50 s drained afterwards, each landing tens of seconds after the words were
@@ -318,7 +318,7 @@ separate from these two committed lag records.
   the same shape one order smaller and needs no cascade: its max-lag caption had one ahead of it,
   while its slowest standalone turn took 7 s.
 - **The caption-cadence proxy shows no recurring bump in either session.** Session 1: 4 pairs
-  ≥6 s, none at the proxy; one proxy crossed (caption 101, 4 s). Session 2: 52 pairs ≥6 s,
+  at least 6 s, none at the proxy; one proxy crossed (caption 101, 4 s). Session 2: 52 pairs >=6 s,
   exactly one at the proxy (caption 101, 6 s), across 5 crossings with lags 6/3/1/1/3 s.
   These are caption-number positions, NOT observed rotations: skipped turns + recovery resets
   break caption-to-turn alignment, and glossary rotations are unrecorded. `session_report.py`
@@ -355,7 +355,7 @@ interpolated.
   `[-1.827, -1.287]`. Read that last one as its positive twin: **a fresh rotation-boundary turn costs
   +1.455 s**, and it is the only shipped term here that could be removed. Inside the payload the
   split is `A1 − A0` = −0.891 s `[-1.616, -0.259]` for the base instructions against `A2 − A1` =
-  −0.134 s `[-1.010, +0.240]` for this 94-character brief ⇒ the instructions are attributed, the
+  −0.134 s `[-1.010, +0.240]` for this 94-character brief → the instructions are attributed, the
   brief increment is refuted on this input, and the prespecified bundled verdict is what P1 reports.
 - **`serviceTier` DOES land — that suspicion is retired.** `thread/start` echoed the field on every
   thread opened: `default` for A0-A2, `priority` for A3-A4, matching what each arm requested.
@@ -386,10 +386,10 @@ interpolated.
 Learned from the session's own captions, held in memory, discarded at exit. Locked by
 `tests/test_context.py`.
 
-- **Candidates are restricted script runs, not n-grams** (`_TERM_RUN`: katakana ≥2, kanji 2-8, latin
-  ≥2). Japanese is unsegmented, so the restriction is what makes extraction usable at all — over the
+- **Candidates are restricted script runs, not n-grams** (`_TERM_RUN`: katakana >=2, kanji 2-8, latin
+  at least 2). Japanese is unsegmented, so the restriction is what makes extraction usable at all — over the
   same 81 caption lines, unrestricted n-grams produced 9,613 candidates against 100 for script runs,
-  nearly all of the excess being grammar fragments. Cost 4.46 µs/line ⇒ runs inline, never a
+  nearly all of the excess being grammar fragments. Cost 4.46 µs/line → runs inline, never a
   background pass.
 - **Promotion + lease.** A candidate is promoted after `CONTEXT_TERM_SUPPORT`=3 sightings in distinct
   segments, and trust is a lease (`CONTEXT_TERM_LEASE`=60 segments) each sighting renews, so a term
@@ -413,7 +413,7 @@ Learned from the session's own captions, held in memory, discarded at exit. Lock
   Lock: `test_failed_glossary_rotation_retries_the_unapplied_brief` (both directions).
 - **`observe_en` pairs each trusted term with its English spelling, and the pairing is what makes the
   glossary help.** An unpaired list names a term without saying how to write it, and every glossary
-  change rotates the codex thread whose own history was holding the spelling ⇒ the unpaired list made
+  change rotates the codex thread whose own history was holding the spelling → the unpaired list made
   rendering consistency WORSE than no context at all. Evidence rule: exactly one still-unpaired
   trusted term in the JA and exactly one proper noun in the EN, `CONTEXT_EN_SUPPORT`=2 agreeing turns,
   where a proper noun is a capitalized run that is not sentence-initial. Its initial shares the word
@@ -453,7 +453,7 @@ Learned from the session's own captions, held in memory, discarded at exit. Lock
   the other 9 die below it; ごん goes from visible in 3 of its 50 occurrences to 43, and every
   pre-existing trust episode stays identical. The 2-character katakana slot is nearly empty of real
   vocabulary (1 token in 6,879 characters of in-tree JA reference against 70 of 3+ characters) while
-  the RECOGNISER fills it, which is exactly where a short native name lands ⇒
+  the RECOGNISER fills it, which is exactly where a short native name lands →
   `CONTEXT_TERM_SUPPORT`, not the floor, is what rejects vocabulary. **Honest limit:** one
   katakana-sparse corpus — in a loanword-dense domain (ドア, バス, ケア, メモ) short vocabulary would
   reach support and the support threshold alone stands against it.
