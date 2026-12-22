@@ -261,9 +261,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
   words (`orientation.md`); `assurance-posture.md` owns the assurance ones.
 - **The full gate runs before the commit, not behind it** (user ruling 11-04): foreground on the
   unit's final tree, the commit taking that tree whole, so `gate-ledger.tsv`'s `tree` for that run
-  equals `HEAD^{tree}`; re-open once the gate passes ~2 min (`toolchain.md`). **Test form binds
-  forward** (user ruling 11-04): a new contract predicate gets a seeded property test, and no fuzz
-  target exists until the repo writes its own parser, decoder or native code
+  equals `HEAD^{tree}`; re-open once the gate passes ~2 min. **A text-only commit skips it** (user
+  ruling 12-23): changed paths all `*.md` → the steps that read Markdown, then the hook's whole
+  suite (`toolchain.md`). **Test form binds forward** (user ruling 11-04): a new contract predicate
+  gets a seeded property test, and no fuzz target exists until the repo writes its own parser, decoder or native code
   (`assurance-posture.md`).
 - MAINTAIN has no phase close → each request session is its own (user ruling): the commit closing a
   funded row deletes it from `.agent/deferred.md` and from `Tasks` together, and a `- [x] <sha>` row
@@ -275,10 +276,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
   locks the pairing.
 - One session per `maintain.md` body (`auto/` | `steered/`) — Request, Queue, Code review,
   Security review, Dependency upgrade — the body naming the `.agent/deferred.md` rows it funds or
-  the maintenance task it wants, each closing gate-green under `uv run --no-sync python gate.py`
-  with this file current — plus, where the request touches decode quality, a CER number the commit
-  body records.
-  The standing MAINTAIN work is the security review and dependency upgrade, whose recipe is L-018
+  the maintenance task it wants, each closing gate-green (`uv run --no-sync python gate.py`, or the
+  text-only checks) with this file current — plus, where the request touches decode quality, a CER
+  number the commit body records. The standing MAINTAIN work is the security review and dependency upgrade, whose recipe is L-018
   (`packaging-deps.md`); Dependabot files the advisories between requests.
 - **Live-stt in its current form must stay usable through every unit** (user ruling): a feature
   that takes more than one unit lands behind a default-off flag and the shipped JA→EN path is green

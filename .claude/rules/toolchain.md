@@ -16,22 +16,29 @@ ledger (below).
 **Fast gate (iteration) = the steps + tests the change reaches, launched as parallel calls:**
 `uv run --no-sync python -m pytest -q --ff <test files the change reaches>`
 (`test_law_consistency.py` for law files, `test_gate.py` for `gate.py`) beside
-`uv run --no-sync python gate.py --only <step>` for each other step it reaches — `ruff-check` +
-`ruff-format` for Python or Markdown, `pyright` / `pyright-tests` for production / test code,
-`secrets` for new files, `spec-lint` for `.agent/spec.md`. The full gate runs before every commit.
+`uv run --no-sync python gate.py --only <step>` for each other step it reaches — `ruff-check` for
+Python, `ruff-format` for Python or Markdown, `pyright` / `pyright-tests` for production / test
+code, `secrets` for new files or text, `spec-lint` for `.agent/spec.md`. The full gate runs before
+every commit but a text-only one (below).
 
-Template ruling: "The full gate runs once per unit, on its commit, in the background" + "A unit
-whose diff no full-gate-only step reads" → **ADAPTED** — the full gate runs in the foreground on the
-unit's final working tree (user ruling 11-04), text-only units included, then the commit takes that
-tree whole (`git add -A`), so the ledger's `tree` for that run equals the commit's `HEAD^{tree}` —
-the check that the commit is the tree the gate graded. Measured 32.7-37.9 s on a quiet host (another
-session's jobs stretch it past 2 min: 182 s at load 30 on 8 cores), of which the pytest step is
-19.5-22.7 s, the suite the hook already runs at commit; and `gate.py` reads the working tree: a
+Template ruling: "The full gate runs once per unit, on its commit, in the background" → **ADAPTED**
+— the full gate runs in the foreground on the unit's final working tree (user ruling 11-04), then
+the commit takes that tree whole (`git add -A`), so the ledger's `tree` for that run equals the
+commit's `HEAD^{tree}` — the check that the commit is the tree the gate graded. Measured 32.7-37.9 s
+on a quiet host (another session's jobs stretch it past 2 min: 182 s at load 30 on 8 cores), of which
+the pytest step is 19.5-22.7 s, the suite the hook already runs at commit; and `gate.py` reads the working tree: a
 background run beside MAIN's edits grades a moving tree, and a detached gate worktree is machinery
-those seconds do not buy, so a red is fixed before the commit exists. The text-only exemption hands
-the verdict to the fast gate + CI on the push: CI is retired here and a quiet run sits well inside
-the ~2 min bound, so every commit keeps all 8 verdicts on its own tree. Re-open both once the full
-gate passes ~2 min.
+those seconds do not buy, so a red is fixed before the commit exists. Re-open once the full gate
+passes ~2 min.
+
+Template ruling: "A unit whose diff no full-gate-only step reads" + "the fast gate + CI on its push
+decide" → **ADAPTED** (user ruling 12-23) — a text-only commit (every changed path = `*.md`) skips
+the full gate: `gate.py --only ruff-format`, `--only secrets` and, for `.agent/spec.md`,
+`--only spec-lint` run on its final tree, then the pre-commit hook's whole suite decides in place of
+the retired CI, every test that reads prose included. The four steps left out (`ruff-check`,
+`pyright`, `pyright-tests`, `import`) stay green on defects planted in Markdown, the three kept go
+red. Any other path → full gate, however small the edit: a code comment, `.agent/spec-lint`,
+`pyproject.toml`, `.gitignore`, a `tests/*.json`; doubt → full gate.
 
 **Every step run appends one row to the step ledger `gate-ledger.tsv`** (gitignored; `date tree step
 seconds verdict class`) = the record of which steps buy signal. `tree` = the git tree of what
@@ -145,9 +152,9 @@ between commits is the one thing a local hook cannot watch. Security scanning sp
 
 Template ruling: "runs its full gate as a parallel CI fan-out" + "`git push -f origin
 HEAD:ci/<unit>`" → **INAPPLICABLE** (user ruling) — no workflow exists, so the clause's own fallback
-holds: the full gate runs locally, `gate.py` before each commit and the pre-commit hook's suite at
-it, and no `ci/*` branch is pushed. `CLAUDE.md`'s push clause (`Execution`) binds as written: MAIN
-pushes the session's branch, `main` included, once its commits land. A fresh-clone fan-out would
+holds: the full gate runs locally, `gate.py` before each commit but a text-only one and the
+pre-commit hook's suite at every one, and no `ci/*` branch is pushed. `CLAUDE.md`'s push clause
+(`Execution`) binds as written: MAIN pushes the session's branch, `main` included, once its commits land. A fresh-clone fan-out would
 also grade less than the local gate, since every test gated on weights, corpora or an accelerator
 skips `absent:` there.
 
