@@ -89,3 +89,18 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    recording; (3) speech one side drops whole, counted per side. Haas wins (1) at p < 0.05, wins (2) on
    most recordings and drops no more speech → the integration row + the adoption question to the user;
    else the refusal stands with these numbers.
+
+7. **Cloud hearing beside the local recogniser** — the user's own meetings show whisper-ja-760M
+   mishearing the content words that gpt-6.3-astra hears through the ChatGPT subscription
+   (`asr-pipeline.md` `## Cloud hearing`: blind 47 to 3, half the FLEURS errors), at ~2 s more per
+   translated piece and no partials. **Owed by the user:** the shape, since it changes the product:
+   stay local | local captions as today with each settled piece's audio sent to one astra turn
+   that returns the heard Japanese + its English, local text + today's text turn on any failure
+   (recommended) | a keyed streaming API. `.agent/spec.md` `Intent` still reads `no cloud fallback
+   ever` → the ruling rewrites that line with it. Tier `kernel` (decides what is published).
+   **Accept (the recommended shape):** a default-off flag; with it off the process is byte-identical
+   in behaviour (replay goldens + suite); on, over the long-form sections through the real worker
+   and app-server: a `TGT` per `SRC`, reading-level CER of the heard Japanese within 0.005 of the clip
+   record (0.0412), piece settled → `TGT` p50 <= 4 s, p90 <= 6 s; a cut uplink (`translation-leg.md`'s
+   network-namespace recipe) loses no `SRC` line and falls back within one turn timeout; every
+   failure path locked by a red-first test; README + `live-smoke.md` name the flag.

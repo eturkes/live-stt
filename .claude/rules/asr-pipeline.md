@@ -719,6 +719,37 @@ Char | kana CER, GPU unless named:
 - **Not verified (L-004):** a live GPU session on the host (`live-smoke.md` item 10), power and
   thermals (RAPL unreadable), the LID's CPU cost beside GPU decode.
 
+## Cloud hearing — measured, unbuilt
+
+**User ruling 12-24:** the recogniser is local for latency + reliability, on the assumption that no
+stronger cloud model is needed, never for privacy: audio may leave the machine, and a failed
+assumption opens the cloud for this step. **The accuracy half fails.** Route inside the user's ChatGPT
+subscription, no API key: codex app-server `turn/start` with `{type: localAudio, path}` on
+`gpt-6.3-astra`, the one model of codex 0.179 whose `input_modalities` hold `audio`; effort `low`,
+`_ISOLATED_THREAD`, a verbatim-transcript role, one thread per clip. Char / reading CER on the GPU
+screen's inputs, whole VAD cuts on the continuous legs:
+
+| recogniser | FLEURS-ja 150 | retention | long-form §01+§03 |
+| --- | --- | --- | --- |
+| gpt-6.3-astra | 0.0230 / 0.0167 | 0.0412 / 0.0059 | 0.1715 / 0.0412 |
+| 760M, GPU | 0.0471 / 0.0336 | 0.0523 / 0.0137 | 0.2203 / 0.0500 |
+
+- **On the user's own meetings** (66 min of Japanese speech from 9 `--save-audio` recordings, a rule
+  fixed before the runs, 120 of 1,883 reading-level disagreements judged blind, sides shuffled, from the
+  text alone): astra the likelier speech in 47, 760M in 3, ties 70 (sign test p 4e-11). What 760M gets
+  wrong there = the content words: technical terms, product names, numbers, who does what.
+- **Latency is what it costs**, warm thread, 40 pieces of 2-17 s, p50 / p90 / max: transcript 2.86 /
+  4.53 / 8.3 s · transcript + English in ONE turn 3.36 / 4.39 / 11.6 s, against today's text turn (terra)
+  1.39 / 1.66 / 2.25 s. The reply streams all at once → no partials: the status line stays local's.
+- **Reliability**: 0 failed turns in ~1,000; a network outage takes it down with the translation, and
+  today it leaves the Japanese captions running (`translation-leg.md`). Quota: ~2 h of audio moved the
+  weekly window by 1 point.
+- Codex's realtime audio websocket "build[s] auth from an API key" → no streaming cloud recogniser
+  inside the subscription. Keyed APIs are unmeasured; published CER strict, weighted over
+  asr-ja-bench v2.0 (Haas's own table): MAI-Transcribe 2.5 4.59 · Scribe v3 4.96 · Haas v1.5 5.11 ·
+  Gemini 3.1 Pro 5.47 · Cohere Transcribe 2.0 5.84 · GPT-Transcribe 6.07 · Whisper large-v3 7.12 ·
+  large-v3-turbo 8.79; neither 760M nor astra is in it.
+
 ## Publication screen — `caption_defect()`
 
 - The screen runs at PUBLICATION, upstream of every consumer, so `observe_ja`, the translator queue,

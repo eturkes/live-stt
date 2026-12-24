@@ -84,7 +84,9 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
 
 Detail → `.claude/rules/`, which each `D-###` names.
 
-- **D-009** STT fully local, no API keys. Codex absent or failing → source-only degrade, never a
+- **D-009** STT fully local, no API keys — for latency + reliability, never privacy: audio may leave
+  the machine, and the cloud opens for this step if a stronger model turns out to be needed (user ruling
+  12-24). It is (`asr-pipeline.md` `## Cloud hearing`): the shape waits on the user = a queue row. Codex absent or failing → source-only degrade, never a
   cloud STT fallback. **D-011** translation = persistent `codex app-server`, `gpt-6.1-terra` at `low` (user ruling
   11-05: JA→EN quality edge, speed unresolved; `translation-leg.md`).
 - **D-016** Whisper int8 on OpenVINO **NPU** is the shipped recogniser — whisper-ja-760M for
@@ -319,6 +321,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Haas-ja-v1.0 judged on the user's own recordings
   - Refused on the narration leg alone; real meetings are what no leg holds; accept →
     `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own recordings*.
+- [ ] **7** Cloud hearing beside the local recogniser
+  - The subscription's gpt-6.3-astra hears the user's meetings far better, ~2 s later; waits on the
+    user's ruling on the shape; accept → `.agent/deferred.md` → *Cloud hearing beside the local
+    recogniser*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 
