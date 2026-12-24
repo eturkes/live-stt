@@ -130,7 +130,8 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   one by one: `baseInstructions` (thread/start), `agents.enabled`, `skills.include_instructions`,
   `include_permissions_instructions`, `include_environment_context`, `mcp_servers.<name>.enabled`;
   the `exec` family + AGENTS.md by thread isolation alone (below), which removes everything → 204.
-  **No latency effect resolved**: isolated − inherited, paired median, JA→EN −0.086 s
+  **No warm-turn latency effect resolved, neither way** (CIs to ±0.3-0.8 s; a fresh thread's first
+  turn untimed): isolated − inherited, paired median, JA→EN −0.086 s
   `[-0.843, +0.270]` then +0.088 `[-0.333, +0.257]`, EN→JA −0.074 `[-0.302, +0.239]` then +0.049
   `[-0.425, +0.619]` (`eval_translator_ab.py`, two fresh-process runs on disjoint inputs, 200/200 ok
   per arm; one EN→JA p90 gap, +1.476 s `[+0.039, +2.610]`, absent from the first run). The turn is the

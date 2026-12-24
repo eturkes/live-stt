@@ -138,7 +138,30 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
    that places the farm dir or the device law in the instruction file.
 
-10. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+10. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
+    the user's codex config defines, and one is configured on both layers: codex 0.179.0 announces
+    its namespace to each translator thread, callable through `exec`. Real backend, a fake canary
+    server under a configured name, permissive `developerInstructions`: a tool marked `readOnlyHint`
+    alone, the configured server's own shape, runs under `approvalPolicy: never` 3 of 3, with
+    `_turn`'s item guard on too (3 of 3 reached the server, the interrupt landing after); codex's
+    approval review refuses an unmarked one 3 of 3. So `developerInstructions` alone (6 of 6 spoken
+    requests translated, none obeyed) keeps room or call audio from a read-only tool, which D-017
+    rules out. The user's `~/.codex/AGENTS.md` rides
+    every turn beside it. Fix = the isolated thread (`translation-leg.md`), a tool list closed by
+    construction where a disable list reopens with each config or codex change; an unechoed isolation
+    → source-only. Tier `kernel` (a security boundary; nothing downstream re-checks it).
+    **Accept:** on the container's real app-server under the user's config as it stands, a translator
+    thread's recorded request holds no tool, no MCP namespace and no AGENTS.md text in either
+    direction, and the permissive canary run opens 0 MCP connections; a server that rejects the
+    isolated start or answers without the echo leaves the session source-only with one warning and no
+    caption sent (locked, L-022); the host's codex opens an isolated thread and translates one turn;
+    a blind paired audit of 120 JA→EN + 80 EN→JA isolated vs inherited outputs (`eval_translator_ab.py`
+    at `91e5e6e`) finds no more serious errors in the isolated arm, or the difference is ruled on, the
+    second run's EN→JA p90 gap included; spoken requests are translated, never answered, without
+    codex's base prompt; a fresh thread's first turn, isolated vs inherited, interleaved, restates the
+    rotation + probe costs; L-018's synthetic turn passes.
+
+11. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
     `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
     thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
     threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
@@ -158,22 +181,3 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     second turn on the thread whose prewarm expired, a fresh process. Today's probe within 10 s of
     the fresh process → the arm rule stands, recorded in `translation-leg.md`; else the cheapest arm
     that is within 10 s replaces it, locked by a test red on today's code (L-022).
-
-11. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
-    the user's codex config defines, and one is configured on both layers: codex 0.179.0 announces
-    its namespace to each translator thread, callable through `exec`. Real backend, a fake canary
-    server under a configured name, permissive `developerInstructions`: a tool marked `readOnlyHint`
-    runs under `approvalPolicy: never` 3 of 3, with `_turn`'s item guard on too (3 of 3 reached the
-    server, the interrupt landing after); codex's approval review refuses an unmarked one 3 of 3. So
-    `developerInstructions` alone (3 of 3 spoken requests translated, none obeyed) keeps room or
-    call audio from a read-only tool, which D-017 rules out. The user's `~/.codex/AGENTS.md` rides
-    every turn beside it. Fix = the isolated thread (`translation-leg.md`), a tool list closed by
-    construction where a disable list reopens with each config or codex change; an unechoed isolation
-    → source-only. Tier `kernel` (a security boundary; nothing downstream re-checks it).
-    **Accept:** on the container's real app-server under the user's config as it stands, a translator
-    thread's recorded request holds no tool, no MCP namespace and no AGENTS.md text in either
-    direction, and the permissive canary run opens 0 MCP connections; a server that rejects the
-    isolated start or answers without the echo leaves the session source-only with one warning and no
-    caption sent (locked, L-022); the host's codex opens an isolated thread and translates one turn;
-    a blind paired audit of the 120 JA→EN + 80 EN→JA isolated vs inherited outputs finds no more
-    serious errors in the isolated arm, or the difference is ruled on; L-018's synthetic turn passes.

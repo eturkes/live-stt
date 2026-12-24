@@ -325,13 +325,13 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **9** Driver-farm pointers name the OpenVINO doc
   - Nine pointers send a reader to the user-level instruction file for facts the OpenVINO doc it
     links holds; accept → `.agent/deferred.md` → *Driver-farm pointers name the OpenVINO doc*.
-- [ ] **10** Probe arm on a process whose connects stall
+- [ ] **10** Translator thread reaches the user's codex tools
+  - Every translator thread inherits the MCP servers of the user's codex config, whose read-only
+    tools run unasked; accept → `.agent/deferred.md` → *Translator thread reaches the user's codex tools*.
+- [ ] **11** Probe arm on a process whose connects stall
   - Live 12-24: two probes on one app-server stalled at the websocket connect and a restart
     translated at once; accept → `.agent/deferred.md` → *Probe arm on a process whose connects
     stall*.
-- [ ] **11** Translator thread reaches the user's codex tools
-  - Every translator thread inherits the MCP servers of the user's codex config, whose read-only
-    tools run unasked; accept → `.agent/deferred.md` → *Translator thread reaches the user's codex tools*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 
