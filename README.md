@@ -231,7 +231,7 @@ Degradation, in order:
 - A caption that repeats one short unit for 40 characters or more → not translated, and no failure is counted.
 - A turn exceeds 15 s → it is aborted and skipped. After 3 consecutive failures, translation stops. The next caption probes a fresh thread on the same app-server.
 - The app-server exits or its output pipe fails → the next caption closes it and starts a new one.
-- A successful probe or new-server handshake costs that caption about 2 to 6 s. Closing an unresponsive server can add 5 s before it is killed. A failed attempt doubles the wait before the next one. They share a budget of 5 attempts for the session. Once translation is off and no attempt remains, the session stays source-only. If `codex` cannot be started at all, recovery ends at once.
+- A successful probe or new-server handshake costs that caption about 2 to 6 s. Closing an unresponsive server can add 5 s before it is killed. A failed attempt doubles the wait before the next one, up to 60 s. live-stt keeps trying for the whole session, so the translation returns by itself after a network outage of any length. If `codex` cannot be started at all, recovery ends at once and the session stays source-only.
 - Backlog over 50 utterances → oldest dropped.
 - The thread is rotated every 100 turns to keep the cached prompt prefix small.
 
@@ -433,8 +433,8 @@ Defined at the top of `live_stt.py` (the config surface, no config files by desi
 | `TRANSLATE_SERVICE_TIER` | `priority` | Codex "Fast" tier, requested per thread (`"default"` for the standard tier) |
 | `TRANSLATE_TIMEOUT_S` | 15 s | Per-turn cap before abort |
 | `TRANSLATE_MAX_FAILURES` | 3 | Consecutive failures → source-only |
-| `TRANSLATE_MAX_RECOVERIES` | 5 | Recoveries of a disabled translation leg per session, by respawn or by a new probe turn |
-| `TRANSLATE_RECOVERY_WAIT_S` | 5 s | Wait after a failed recovery; doubles each time |
+| `TRANSLATE_RECOVERY_WAIT_S` | 5 s | Wait after a failed recovery of the translation; doubles each time |
+| `TRANSLATE_RECOVERY_WAIT_MAX_S` | 60 s | Longest wait between two recovery attempts |
 | `TRANSLATE_ROTATE_TURNS` | 100 | Fresh thread cadence |
 | `TRANSLATE_QUEUE_MAX` | 50 | Translation backlog cap (drop-oldest) |
 | `CAPTION_REPEAT_MAX_CHARS` | 40 | Repetition span that drops a caption before it is published |

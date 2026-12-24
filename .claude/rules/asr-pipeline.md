@@ -693,7 +693,8 @@ Char | kana CER, GPU unless named:
   bullet above). Re-open only on a new model release or a genai release that changes one of these.
 - **Re-open sweep to 11-05** (researcher-2; MAIN re-read each deciding anchor at its source): Granite
   Speech 5.0 2B (10-20) lists Japanese yet documents no timestamps and no OpenVINO architecture
-  (4.1 port FLEURS-ja 6.30 %) → no route; Qwen-Audio-3.1-ASR ships no public weights.- **English: large-v3's whole-clip gain does not survive the live path.** FLEURS-en 150 whole
+  (4.1 port FLEURS-ja 6.30 %) → no route; Qwen-Audio-3.1-ASR ships no public weights.
+- **English: large-v3's whole-clip gain does not survive the live path.** FLEURS-en 150 whole
   clip, char CER: large-v3 0.0211 (0.73 s p50) · turbo 0.0247 (0.30 s) · Qwen 0.0198 (no
   timestamps) · 1.5B 0.0261 · Cohere 0.0292. Through the VAC path (`--arms envac`, same 150
   clips): large-v3 capped at 224 tokens **0.0900** (update p50 0.514 / max 1.46 s) vs turbo

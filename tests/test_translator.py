@@ -1159,33 +1159,30 @@ def test_a_stale_wake_sentinel_cannot_fail_the_respawn(monkeypatch):
     asyncio.run(scenario())
 
 
-def test_a_dead_codex_costs_a_bounded_number_of_respawns(monkeypatch):
-    # M14.2(c). A codex that can be spawned but never completes its handshake
-    # must not be retried forever: the budget is per session, so a leg that keeps
-    # dying stops costing captions their latency once it is plainly gone. submit()
-    # stops queueing at the same moment, which is what keeps the backlog -- and
-    # the tdrop= counter that means real backpressure -- clear of a dead leg.
+def test_a_codex_that_keeps_failing_is_still_respawned(monkeypatch):
+    # User ruling 12-24: a leg is retried for the whole session, since the outage that
+    # keeps it down has no known length. Ten dead handshakes in a row, then a good one.
     async def scenario():
         codex = _Codex()
         monkeypatch.setattr(live_stt.asyncio, "create_subprocess_exec", codex.exec)
         t = live_stt.CodexTranslator()
         await _kill(t, await _live_leg(t, codex))
 
-        for attempt in range(1, live_stt.TRANSLATE_MAX_RECOVERIES + 1):
+        for attempt in range(1, 11):
             t._recover_at = 0.0  # the backoff itself is locked separately
             respawn = asyncio.create_task(t._recover())
             await _serve_start(t, await _await_spawn(codex, attempt + 1), warmup=False)
             assert await asyncio.wait_for(respawn, timeout=3.0) is False
-            assert t.enabled is False
+            assert t._recoverable() is True
 
-        assert t._recoverable() is False
+        t.submit(1, "こんにちは。")  # captions still queue: they are what drives the retry
+        assert t.queue.qsize() == 1
+
         t._recover_at = 0.0
-        assert await t._recover() is False  # budget spent: no further spawn
-        assert len(codex.procs) == live_stt.TRANSLATE_MAX_RECOVERIES + 1
-
-        t.submit(1, "こんにちは。")  # and captions stop entering the queue
-        assert t.queue.empty()
-        assert t.dropped_translations == 0
+        respawn = asyncio.create_task(t._recover())
+        await _serve_start(t, await _await_spawn(codex, 12))
+        assert await asyncio.wait_for(respawn, timeout=3.0) is True
+        assert t.enabled is True
 
     asyncio.run(scenario())
 
@@ -1210,15 +1207,15 @@ def test_a_failed_respawn_backs_off_before_the_next(monkeypatch):
         assert t._recover_wait == live_stt.TRANSLATE_RECOVERY_WAIT_S * 2
         assert await t._recover() is False  # inside the cooldown
         assert len(codex.procs) == 2  # and it spawned nothing
-        assert t._recoveries == 1  # a skipped attempt does not spend budget
+        assert t._recoveries == 1  # a skipped attempt is no attempt
 
     asyncio.run(scenario())
 
 
 def test_a_missing_codex_binary_ends_recovery_after_one_attempt(monkeypatch, caplog):
     # M14.2(d). codex uninstalled or upgraded out from under a live session is not
-    # a transient: there is nothing to come back to, so it must not spend the whole
-    # respawn budget rediscovering that. start() assigns _proc only once the exec
+    # a transient: there is nothing to come back to, so it must not be rediscovered
+    # every minute of the session. start() assigns _proc only once the exec
     # succeeds, which is what separates a missing binary from a failed handshake.
     async def scenario():
         codex = _Codex(missing=True)
@@ -1227,7 +1224,7 @@ def test_a_missing_codex_binary_ends_recovery_after_one_attempt(monkeypatch, cap
         t._proc = _FakeProc(asyncio.StreamReader())  # type: ignore[assignment]
         with caplog.at_level(logging.ERROR, logger="live_stt"):
             assert await t._recover() is False
-            assert t._recoverable() is False  # permanent, not one of the budget
+            assert t._recoverable() is False  # permanent, unlike every other failure
             t._recover_at = 0.0
             assert await t._recover() is False
 
@@ -1379,7 +1376,7 @@ def test_a_three_strike_disable_is_probed_on_the_surviving_server(tmp_path, monk
 def test_recovery_routes_on_the_surviving_process_not_on_the_trigger(monkeypatch):
     # M14.3(b). One entry point, two arms, and _alive() is the whole
     # discriminator -- which is what keeps the second trigger from growing a
-    # second mechanism with its own budget, backoff and markers to keep in step.
+    # second mechanism with its own backoff and markers to keep in step.
     # Preserve the usable pair on the probe arm. An unusable pair must be retired
     # before respawn replaces either handle; abandoning a reader lets its later
     # EOF disable the replacement leg.
@@ -1404,7 +1401,7 @@ def test_recovery_routes_on_the_surviving_process_not_on_the_trigger(monkeypatch
         assert await asyncio.wait_for(respawn, timeout=3.0) is True
         assert len(codex.procs) == 2  # dead -> respawned
 
-        assert t._recoveries == 2  # and both arms spend the one budget
+        assert t._recoveries == 2  # and both arms count on one attempt number
 
     asyncio.run(scenario())
 
@@ -1465,18 +1462,14 @@ def test_a_failed_probe_backs_off_before_the_next(monkeypatch):
         assert t._recover_wait == live_stt.TRANSLATE_RECOVERY_WAIT_S * 2
         assert await t._recover() is False  # inside the cooldown
         assert len(_sent(proc, "thread/start")) == 2  # and it opened no thread
-        assert t._recoveries == 1  # a skipped attempt does not spend budget
+        assert t._recoveries == 1  # a skipped attempt is no attempt
 
     asyncio.run(scenario())
 
 
-def test_a_wedged_app_server_costs_a_bounded_number_of_probes(monkeypatch):
-    # M14.3(c). A server that stays alive and stays broken is the case a probe
-    # cannot distinguish from a transient one, so the budget is what ends it --
-    # shared with the respawn arm, so a leg that dies both ways cannot spend
-    # twice. submit() stops queueing at the same moment, keeping a permanently
-    # dead leg clear of the backlog and of the tdrop= counter that means real
-    # backpressure.
+def test_a_server_that_keeps_failing_is_still_probed(monkeypatch):
+    # The other arm of the same ruling: a network outage looks exactly like a wedged server
+    # from here, and the first probe after the uplink returns translates (translation-leg.md).
     async def scenario():
         codex = _Codex()
         monkeypatch.setattr(live_stt.asyncio, "create_subprocess_exec", codex.exec)
@@ -1484,22 +1477,53 @@ def test_a_wedged_app_server_costs_a_bounded_number_of_probes(monkeypatch):
         proc = await _live_leg(t, codex)
         await _strike_out(t, proc)
 
-        for _ in range(live_stt.TRANSLATE_MAX_RECOVERIES):
+        for _ in range(10):
             t._recover_at = 0.0  # the backoff itself is locked separately
             probe = asyncio.create_task(t._recover())
             await _serve_probe(t, proc, healthy=False)
             assert await asyncio.wait_for(probe, timeout=3.0) is False
+            assert t._recoverable() is True
 
-        assert t._recoverable() is False
         t._recover_at = 0.0
-        assert await t._recover() is False  # budget spent: no further probe
-        assert len(_sent(proc, "thread/start")) == 1 + live_stt.TRANSLATE_MAX_RECOVERIES
-
-        t.submit(1, "こんにちは。")  # and captions stop entering the queue
-        assert t.queue.empty()
-        assert t.dropped_translations == 0
+        probe = asyncio.create_task(t._recover())
+        await _serve_probe(t, proc)
+        assert await asyncio.wait_for(probe, timeout=3.0) is True
+        assert t.enabled is True and len(codex.procs) == 1
 
     asyncio.run(scenario())
+
+
+def test_the_recovery_wait_doubles_to_a_minute_and_restarts_after_a_recovery(monkeypatch):
+    # Over any run of outcomes: the n-th failure in a row waits min(5 * 2**(n - 1), 60) s, so an
+    # outage of any length is retried within a minute of ending, and a recovery starts over.
+    async def scenario(rng: random.Random):
+        t = live_stt.CodexTranslator()
+        now = 1000.0
+        monkeypatch.setattr(live_stt.time, "monotonic", lambda: now)
+        outcomes: list[bool] = []
+
+        async def attempt(_source=None):
+            return outcomes[-1]
+
+        monkeypatch.setattr(t, "_probe", attempt)
+        monkeypatch.setattr(t, "_respawn", attempt)
+        failed_in_a_row = 0
+        for _ in range(40):
+            outcomes.append(rng.random() < 0.2)
+            assert await t._recover() is outcomes[-1]
+            if outcomes[-1]:
+                failed_in_a_row = 0  # the clock stands still: the next attempt owes no wait
+                continue
+            failed_in_a_row += 1
+            wait = min(5.0 * 2 ** (failed_in_a_row - 1), 60.0)
+            now += wait - 0.01
+            before = t._recoveries
+            assert await t._recover() is False
+            assert t._recoveries == before  # still inside the wait
+            now += 0.02
+
+    for seed in range(20):
+        asyncio.run(scenario(random.Random(seed)))  # noqa: S311  (a generator, not a secret)
 
 
 def test_the_probed_leg_starts_with_a_clean_strike_count(monkeypatch):

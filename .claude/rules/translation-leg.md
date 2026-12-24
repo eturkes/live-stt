@@ -239,8 +239,7 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   `TranscriptFile`'s lazy creation. A per-block failure stays stderr-only and names its exception
   TYPE, because `TimeoutError` stringifies to `''` and `%s` alone logged `translation failed ()`.
 - **Recovery is `_recover()`, driven inline from `run()` on the caption that finds the leg down, and
-  `_alive()` picks its arm (M14.2, M14.3).** Both degrades share one gate, budget, backoff and marker
-  pair. Liveness = a running process WITH a working reader, not OS survival alone.
+  `_alive()` picks its arm (M14.2, M14.3).** Both degrades share one gate, backoff and marker pair. Liveness = a running process WITH a working reader, not OS survival alone.
   - **EOF / broken or oversized stdout → `_respawn`.** The transport is unusable even if its process
     survives. `_end_proc` cancels/joins the old reader, closes stdin, waits, then kills/reaps if needed
     BEFORE `_respawn` clears `_proc` or `start()` replaces either handle. **3.4 s** p50 measured for an EOF
@@ -285,12 +284,16 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   - `submit` queues while the leg is down but still recoverable, because `run()` is parked on that
     queue and nothing else wakes it; a caption arriving inside the backoff is discarded in `run()`,
     which keeps a degrade out of the backlog and out of `tdrop=`.
-  - Bounds, shared by both arms so a leg that dies two ways cannot spend twice:
-    `TRANSLATE_MAX_RECOVERIES`=5 per session, never refunded, and `TRANSLATE_RECOVERY_WAIT_S`=5
-    doubling per failure. `start()` assigns `_proc` only once the exec succeeds → `_proc is None`
-    after a failed respawn means the BINARY is gone (uninstalled mid-session) and recovery ends there
-    rather than spending the budget rediscovering it. A wedged-but-alive server is re-probed until
-    the budget runs out; if it exits under a probe, the next attempt routes itself to `_respawn`.
+  - **Recovery never gives up (user ruling 12-24)**: one wait for both arms,
+    `TRANSLATE_RECOVERY_WAIT_S`=5 doubling per failure to `TRANSLATE_RECOVERY_WAIT_MAX_S`=60, back to 5
+    after a recovery. An outage has no known length, a leg that is down is source-only either way, and
+    the first attempt after the uplink returns succeeds (table above) → the ceiling is what an ended
+    outage costs. The old 5-attempt session budget ran out ~3.5 min into one outage. A leg down for good
+    (quota spent, login expired) costs one attempt a minute, inside `run()` alone. `start()` assigns
+    `_proc` only once the exec succeeds → `_proc is None` after a failed respawn means the BINARY is
+    gone (uninstalled mid-session): the one failure that ends recovery (`_gone`). A server that exits
+    under a probe routes the next attempt to `_respawn`. `(attempt N)` counts over the session, so
+    `session_report.py` keeps matching markers to log lines one for one.
   - **Shutdown latches recovery off at both ends**, `submit_sentinel` and `close()`, each with its own
     lock: the drain window between them is the one place `run()` is alive with recovery armed, and a
     respawn there would spend a handshake on a session that is ending. `start()`'s own failure path

@@ -202,7 +202,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   loops the penalty cannot brake; the editor is then Antigravity CLI (`agy`) on Gemini models (user
   ruling 12-09). Evidence + the method's record → `asr-pipeline.md`.
 - EN-leg recovery = **respawn (app-server EOF) + cooldown re-probe (3-strike disable)**, one
-  mechanism, arm picked by `_alive()`, 5-attempt budget, doubling cooldown, marked in the transcript.
+  mechanism, arm picked by `_alive()`, for the whole session: a wait doubling from 5 to 60 s, reset by a
+  recovery (user ruling 12-24), marked in the transcript; a missing codex binary alone ends it.
 - A queued caption whose translation would land long after it was spoken is **published
   source-only**: `TRANSLATE_MAX_STALENESS_S`=15.0, read at DEQUEUE and only AFTER the recovery block,
   since `run()` alone drives `_recover()` and an earlier check would strand a down leg behind a stale
@@ -320,11 +321,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - The subscription's gpt-6.3-astra hears the user's meetings far better, ~2 s later; waits on the
     user's ruling on the shape; accept → `.agent/deferred.md` → *Cloud hearing beside the local
     recogniser*.
-- [ ] **7** Recovery budget against a long network outage
-  - Five probes per session, never refunded → an outage past ~3.5 min ends translation for good; the
-    user ruled 12-24: keep trying; accept → `.agent/deferred.md` → *Recovery budget against a long
-    network outage*.
-- [ ] **8** Beam search on the GPU
+- [ ] **7** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; accept → `.agent/deferred.md` → *Beam
     search on the GPU*.
 

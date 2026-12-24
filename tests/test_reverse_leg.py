@@ -29,7 +29,7 @@ Contract, in the order the cases sit below:
 - **Degrade scope follows ownership.** An app-server EOF disables BOTH directions and a
   respawn reopens the arriving direction, the other reopening lazily on its next turn;
   a poisoned or stalled turn replaces ONLY its own direction's thread. `enabled`, the failure
-  count, the recovery budget and the backoff stay session-scoped: one app-server owns both.
+  count and the recovery backoff stay session-scoped: one app-server owns both.
   On any failure the
   transcript stays source-only -- no `TGT` line is published for a turn that did not return.
 

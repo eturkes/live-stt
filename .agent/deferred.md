@@ -87,19 +87,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    network-namespace recipe) loses no `SRC` line and falls back within one turn timeout; every
    failure path locked by a red-first test; README + `live-smoke.md` name the flag.
 
-7. **Recovery budget against a long network outage** — `TRANSLATE_MAX_RECOVERIES`=5 is per session and
-   never refunded, so an outage past ~3.5 min (45 s of strikes, 5 probes of 16 s, waits 5 + 10 + 20 +
-   40 s: arithmetic, not a run) or a few short ones switch translation off until live-stt restarts,
-   although the first probe after the uplink returns recovers in under 3 s
-   (`translation-leg.md`, 48 of 48). The live session of 12-24 met such an outage and spent 2 of its 5
-   in ~50 s. **User ruling 12-24:** keep trying for the whole session, the wait doubling up to a 60 s ceiling
-   and back to 5 s after a recovery, a missing codex binary still final. Tier `kernel` (degrade contract).
-   **Accept:** red-first tests: a leg failing more than 5 times recovers once a turn succeeds; the wait
-   never passes the ceiling and resets on recovery; the missing-binary and shutdown latches hold; on
-   the real app-server in the network-namespace recipe a 5 min outage → a `TGT` within 65 s of the
-   uplink's return; README's two constants + `translation-leg.md` + the `Decisions` line say the same.
-
-8. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
+7. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
    beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
    Tier `data` (a screen; shipping it = the same row's verdict).

@@ -238,8 +238,8 @@ TRANSLATE_SERVICE_TIER = "priority"
 TRANSLATE_TIMEOUT_S = 15.0
 CODEX_CONTROL_TIMEOUT_S = 10  # initialize + thread/start; turns use TRANSLATE_TIMEOUT_S
 TRANSLATE_MAX_FAILURES = 3  # consecutive failures -> disable, then bounded recovery
-TRANSLATE_MAX_RECOVERIES = 5  # bounded revivals of a disabled leg, per session
 TRANSLATE_RECOVERY_WAIT_S = 5.0  # cooldown after a failed recovery; doubles each time
+TRANSLATE_RECOVERY_WAIT_MAX_S = 60.0  # its ceiling: how long an ended outage can go unnoticed
 TRANSLATE_ROTATE_TURNS = 100  # fresh thread cadence (history grows ~30 tok/turn)
 TRANSLATE_QUEUE_MAX = 50  # backlog cap; overflow drops the oldest (stalest) block
 # A 15 s bound drops 8/696 in the second live session, all inside captions
@@ -1484,7 +1484,8 @@ class CodexTranslator:
         self.stale_translations = 0  # captions past TRANSLATE_MAX_STALENESS_S (meter tstale=)
         self.degenerate_captions = 0  # captions declined as repetition (M13.1 tskip=)
         self.enabled = False
-        self._recoveries = 0  # spent recovery budget, never refunded (M14.2)
+        self._recoveries = 0  # attempts this session; numbers the restore markers (M14.2)
+        self._gone = False  # the codex binary is missing: the one failure no wait outlasts
         self._recover_at = 0.0  # monotonic deadline; 0 = attempt on the next caption
         self._recover_wait = TRANSLATE_RECOVERY_WAIT_S
         self._closing = False  # shutdown latch: a recovery must not outlive the session
@@ -1611,17 +1612,22 @@ class CodexTranslator:
         emit_note(f"translation restored: {reason}", self.output_file)
 
     def _recoverable(self) -> bool:
-        """Is a recovery still on the table at all? Bounds budget and shutdown."""
-        return not self._closing and self._recoveries < TRANSLATE_MAX_RECOVERIES
+        """Is a recovery still on the table at all?
+
+        Any other failure is retried for the whole session (user ruling 12-24): a network
+        outage has no known length, a leg that is down publishes source-only either way, and
+        the first probe after the uplink returns translates within 3 s (translation-leg.md).
+        """
+        return not self._closing and not self._gone
 
     async def _recover(self, source: str | None = None) -> bool:
         """Bring a disabled leg back, on one bounded backoff (M14.2, M14.3).
 
-        Both disable paths share one gate, budget and backoff. An unusable
+        Both disable paths share one gate and one backoff. An unusable
         process/reader pair is retired then replaced (~3.4 s measured on EOF);
         a usable server is requalified on a fresh thread instead of thrown away
-        (~5.5 s after three strikes). A leg that stays broken eventually stops
-        costing arriving captions another recovery's latency.
+        (~5.5 s after three strikes). A leg that stays broken costs one attempt per
+        TRANSLATE_RECOVERY_WAIT_MAX_S at most, for as long as the session lasts.
         """
         if not self._recoverable() or time.monotonic() < self._recover_at:
             return False
@@ -1653,9 +1659,10 @@ class CodexTranslator:
             self._poisoned_source = None
             kind = "probed" if live else "respawned"
             self._restore(f"codex app-server {kind} (attempt {self._recoveries})")
+            self._recover_wait = TRANSLATE_RECOVERY_WAIT_S
             return True
         self._recover_at = time.monotonic() + self._recover_wait
-        self._recover_wait *= 2
+        self._recover_wait = min(self._recover_wait * 2, TRANSLATE_RECOVERY_WAIT_MAX_S)
         return False
 
     async def _probe(self, source: str | None = None) -> bool:
@@ -1670,8 +1677,8 @@ class CodexTranslator:
         Keep a usable process and its reader together: abandoning a reader lets
         its later EOF disable a replacement leg and enqueue a spurious sentinel.
         _respawn retires an unusable pair before replacing its handles. A wedge
-        that survives the fresh thread costs one turn per attempt inside the
-        shared budget; reader failure hands the next attempt back to _respawn.
+        that survives the fresh thread costs one turn per attempt; reader failure
+        hands the next attempt back to _respawn.
         """
         try:
             await self._handshake(source)
@@ -1704,7 +1711,7 @@ class CodexTranslator:
         if self._proc is None:
             # codex was uninstalled or upgraded out from under the session, so
             # there is nothing to come back to and retrying only costs captions.
-            self._recoveries = TRANSLATE_MAX_RECOVERIES
+            self._gone = True
             logger.error("codex cannot be started; translation stays off for the session")
         return False
 

@@ -133,7 +133,6 @@ def test_a_server_that_does_not_isolate_leaves_the_session_source_only(monkeypat
 def test_every_caption_rides_an_isolated_thread(monkeypatch):
     """Whatever opens a thread, and whatever the server answers there."""
     monkeypatch.setattr(live_stt, "TRANSLATE_RECOVERY_WAIT_S", 0.0)
-    monkeypatch.setattr(live_stt, "TRANSLATE_MAX_RECOVERIES", 10**6)
     answers: list[str] = []
     servers = _spawning(monkeypatch, answers)
     opened: Counter[tuple[str, bool]] = Counter()
