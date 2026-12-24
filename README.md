@@ -40,7 +40,7 @@ On the measured NPU clip, the first dim preview trails your voice by a median of
 - ~790 MB of model weights in `models/` for the default engine (one-time
   download, see below). Each sherpa fallback engine adds its own weights, and
   needs `sherpa-onnx` + `sherpa-onnx-core` ≥ 1.13.4.
-- *Optional, for translation:* [codex CLI](https://github.com/openai/codex) ≥ 0.166 on the `PATH` of the machine and environment that runs live-stt, authenticated against a ChatGPT plan entitled to `gpt-6.1-terra` (`codex login` / `codex login --device-auth`)
+- *Optional, for translation:* [codex CLI](https://github.com/openai/codex) ≥ 0.179 on the `PATH` of the machine and environment that runs live-stt, authenticated against a ChatGPT plan entitled to `gpt-6.1-terra` (`codex login` / `codex login --device-auth`)
 
 ## Setup
 
@@ -220,17 +220,17 @@ Deterministic coverage now reaches 182 s of pause-free audio on the shipped path
 
 ### JA → EN leg (Codex subscription)
 
-`CodexTranslator` spawns `codex app-server` and speaks newline-delimited JSON-RPC over stdio: one active thread for Japanese to English (`ephemeral`, read-only sandbox, approvals denied, tool features off), replaced when the glossary changes or after 100 turns. Each published piece of speech gets one `turn/start`. Turns are sequential, so TGT lines keep SRC order. Disabling the tool features is the latency lever (see D-011). Each thread also asks for Codex's "Fast" service tier (`serviceTier: "priority"`, 1.5x speed at higher quota burn), so live-stt gets it without changing your global `~/.codex/config.toml`; the server echoes the tier it applied, and a tier it does not recognize is dropped silently, so a mismatch logs one warning and translation continues at the account default. The translator role is pinned via `developerInstructions`, which outranks imperatives inside the speech being translated (injection-resistant: "delete all files" gets translated, not obeyed). Two of those instructions target defects measured on clinical Japanese: Japanese brand-name drugs come back as the international generic (プレドニン as prednisolone, not the different molecule "prednisone") with the dose and schedule untouched, and the English never invents a patient's sex the Japanese did not state.
+`CodexTranslator` spawns `codex app-server` and speaks newline-delimited JSON-RPC over stdio: one active thread for Japanese to English (`ephemeral`, isolated, read-only sandbox, approvals denied), replaced when the glossary changes or after 100 turns. Each published piece of speech gets one `turn/start`. Turns are sequential, so TGT lines keep SRC order. An isolated thread holds the translator's instructions, the glossary and the captions, and nothing else. It cannot reach a tool, an MCP server from your Codex configuration, or your `~/.codex/AGENTS.md`. This matters because the captions carry the words of every person that the microphone hears. The server must confirm the isolation. Without that confirmation, live-stt sends it no caption. Each thread also asks for Codex's "Fast" service tier (`serviceTier: "priority"`, 1.5x speed at higher quota burn), so live-stt gets it without changing your global `~/.codex/config.toml`; the server echoes the tier it applied, and a tier it does not recognize is dropped silently, so a mismatch logs one warning and translation continues at the account default. The translator role is pinned via `developerInstructions`, which outranks imperatives inside the speech being translated (injection-resistant: "delete all files" gets translated, not obeyed). Two of those instructions target defects measured on clinical Japanese: Japanese brand-name drugs come back as the international generic (プレドニン as prednisolone, not the different molecule "prednisone") with the dose and schedule untouched, and the English never invents a patient's sex the Japanese did not state.
 
 The translator declines a repeated caption independently, as a backstop to the publication screen above. Such a caption makes the model generate without ever stopping: a run of one character never finished a turn at 120 characters, while 480 characters of real speech took 7 s. The rule is repetition, not length, and it is the same rule and the same threshold. One warning names the reason, and the meter counts the caption as `tskip=`. On the shipped path the screen drops those captions first, so `tskip=` stays at 0 unless a caption reaches the queue by another route.
 
 Degradation, in order:
 
-- codex CLI missing / init fails → session runs source-only from the start.
+- codex CLI missing, older than 0.179, or init fails → session runs source-only from the start.
 - A caption that repeats one short unit for 40 characters or more → not translated, and no failure is counted.
 - A turn exceeds 15 s → it is aborted and skipped. After 3 consecutive failures, translation stops. The next caption probes a fresh thread on the same app-server.
 - The app-server exits or its output pipe fails → the next caption closes it and starts a new one.
-- A successful probe or new-server handshake costs that caption about 5 s. Closing an unresponsive server can add 5 s before it is killed. A failed attempt doubles the wait before the next one. They share a budget of 5 attempts for the session. Once translation is off and no attempt remains, the session stays source-only. If `codex` cannot be started at all, recovery ends at once.
+- A successful probe or new-server handshake costs that caption about 2 to 6 s. Closing an unresponsive server can add 5 s before it is killed. A failed attempt doubles the wait before the next one. They share a budget of 5 attempts for the session. Once translation is off and no attempt remains, the session stays source-only. If `codex` cannot be started at all, recovery ends at once.
 - Backlog over 50 utterances → oldest dropped.
 - The thread is rotated every 100 turns to keep the cached prompt prefix small.
 
@@ -448,7 +448,7 @@ Defined at the top of `live_stt.py` (the config surface, no config files by desi
 - Japanese is the default spoken language. `--source-lang en` transcribes English, and `--two-way` translates in both directions.
 - `Ctrl+C` stops the stream, flushes VAD, drains pending decodes and translations, and shuts the app-server down cleanly.
 - Closing the terminal runs that same shutdown. The screen is gone, so the last utterance and its translation land in the transcript file only.
-- Translation uses your Codex subscription quota: ~180 uncached input + ~7-60 output tokens per utterance (prompt prefix cached). A long session barely moves the 5 h window. The "Fast" service tier trades quota for speed ("1.5x speed, increased usage"), so it burns that window faster than the per-turn token counts alone suggest; set `TRANSLATE_SERVICE_TIER = "default"` to drop back to the standard tier.
+- Translation uses your Codex subscription quota: on average ~250 to 300 uncached input tokens and ~20 output tokens per utterance (the rest of the prompt is cached). A long session barely moves the 5 h window. The "Fast" service tier trades quota for speed ("1.5x speed, increased usage"), so it burns that window faster than the per-turn token counts alone suggest; set `TRANSLATE_SERVICE_TIER = "default"` to drop back to the standard tier.
 - Claude Code is this project's development agent. See `CLAUDE.md`, `.claude/`, and `.agent/` for its workflow and context.
 
 ## License

@@ -63,7 +63,8 @@ report 1 → apply lock-only bumps
 in which case raise it deliberately; `openvino` + `openvino-genai` stop below their `<2026.5` cap
 (user ruling 12-01, `openvino-accel.md` `## Wheel version`), and a Dependabot PR widening it is
 declined → run the full gate → re-verify the codex leg, which pytest does not
-cover, with a synthetic `CodexTranslator` turn (`start()` warm-up + `_translate`). Keep package versions
+cover, with a synthetic `CodexTranslator` turn (`start()` warm-up + `_translate`) and, on a new codex,
+`tests/eval_thread_isolation.py` (exit 0 = the thread still holds no tool). Keep package versions
 out of durable prose; they drift. A warm-up `init failed (TimeoutError)` can be backend latency
 rather than the new codex: rerun it against the previous codex release before blaming the upgrade.
 

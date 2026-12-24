@@ -338,7 +338,8 @@ _LEG_INSTRUCTIONS = {
 # approvalPolicy "never" the model ran `cat` through the shell without asking. Each
 # removes its tool from the request codex sends (shell_tool: exec_command +
 # write_stdin; goals; sleep_tool: clock.sleep); unified_exec and multi_agent remove
-# nothing on 0.164.0, so they are absent (translation-leg.md).
+# nothing on 0.164.0, so they are absent (translation-leg.md). `_ISOLATED_THREAD`
+# closes the whole list; these hold should a later codex narrow what isolation means.
 _CODEX_CONFIG = {
     "web_search": '"disabled"',
     "features.image_generation": "false",
@@ -351,10 +352,19 @@ _CODEX_CONFIG = {
     "features.goals": "false",
     "features.sleep_tool": "false",
 }
-# The item kinds a translation turn produces. The model catalog, not config, keeps
-# apply_patch, the MCP readers and multi-agent spawning in every thread, so a turn
-# that starts any other item is speech steering the model into a tool: it fails
-# before its text can publish.
+# What opens a thread with no tool at all: none of codex's, none of the MCP servers
+# the user's own codex config defines, and no AGENTS.md. Config cannot say that -- the
+# model catalog and that config each add tools, one marked read-only runs unasked
+# under approvalPolicy "never", and a disable list reopens with every codex release.
+# `_new_thread` refuses a server that does not echo the first field.
+_ISOLATED_THREAD = {
+    "isolatedDynamicTools": True,
+    "environments": [],
+    "baseInstructions": "",
+}
+# The item kinds a translation turn produces. The second lock behind the isolated
+# thread: a turn that starts any other item is speech steering the model into a tool,
+# and it fails before its text can publish.
 _TURN_ITEMS = frozenset({"userMessage", "agentMessage", "reasoning"})
 
 # ANSI: carriage-return + erase-line. Lets block output overwrite the status line.
@@ -1511,7 +1521,11 @@ class CodexTranslator:
             await asyncio.wait_for(
                 self._request(
                     "initialize",
-                    {"clientInfo": {"name": "live-stt", "title": "live-stt", "version": "1.0"}},
+                    {
+                        "clientInfo": {"name": "live-stt", "title": "live-stt", "version": "1.0"},
+                        # What admits `_ISOLATED_THREAD`'s first two fields.
+                        "capabilities": {"experimentalApi": True},
+                    },
                 ),
                 CODEX_CONTROL_TIMEOUT_S,
             )
@@ -1604,7 +1618,7 @@ class CodexTranslator:
         """Bring a disabled leg back, on one bounded backoff (M14.2, M14.3).
 
         Both disable paths share one gate, budget and backoff. An unusable
-        process/reader pair is retired then replaced (~4.8 s measured on EOF);
+        process/reader pair is retired then replaced (~3.4 s measured on EOF);
         a usable server is requalified on a fresh thread instead of thrown away
         (~5.5 s after three strikes). A leg that stays broken eventually stops
         costing arriving captions another recovery's latency.
@@ -1675,7 +1689,7 @@ class CodexTranslator:
 
         start() re-runs the whole handshake, which is also what carries the
         CURRENT glossary into the new thread's developerInstructions. Measured
-        against a real codex, a successful respawn costs 4.8 s and the next turn
+        against a real codex, a successful respawn costs 3.4 s and the next turn
         runs at normal cadence -- one caption's EN arrives late where the whole
         rest of the session used to arrive not at all.
         """
@@ -1722,8 +1736,14 @@ class CodexTranslator:
                 "personality": "none",
                 "developerInstructions": self._instructions(leg, brief=brief),
                 "serviceTier": TRANSLATE_SERVICE_TIER,
+                **_ISOLATED_THREAD,
             },
         )
+        # A server that does not know the field ignores it and opens a thread holding
+        # the user's tools. Refusing here, the one place threads open, sends no caption
+        # to such a thread from start, rotation, probe, respawn or the reverse leg.
+        if resp.get("isolatedDynamicTools") is not True:
+            raise RuntimeError("codex did not confirm an isolated thread; before 0.179 it cannot")
         # thread/start echoes the tier it actually applied; an unrecognized one
         # comes back null and every turn quietly runs at the account default.
         tier = resp.get("serviceTier")

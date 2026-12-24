@@ -125,6 +125,7 @@ class _ScriptedServer:
                 {
                     "thread": {"id": thread_id},
                     "serviceTier": live_stt.TRANSLATE_SERVICE_TIER,
+                    "isolatedDynamicTools": True,
                 },
             )
         elif method == "turn/start":
@@ -293,7 +294,7 @@ def test_failed_glossary_rotation_retries_the_unapplied_brief(
                 if failure == "rpc":
                     server._feed({"id": message["id"], "error": {"message": "temporary"}})
                 elif failure == "missing-id":
-                    server._result(message["id"], {"thread": {}})
+                    server._result(message["id"], {"thread": {}, "isolatedDynamicTools": True})
                 else:
                     unanswered.set()
             else:

@@ -89,6 +89,7 @@ async def _answer_turn(
             result = {
                 "thread": {"id": f"fresh-thread-{rid}"},
                 "serviceTier": live_stt.TRANSLATE_SERVICE_TIER,
+                "isolatedDynamicTools": True,
             }
             after = await _answer(t, proc, result, after)
             continue
@@ -481,6 +482,7 @@ def test_an_interrupt_names_the_turn_on_its_own_thread(source, monkeypatch: pyte
             fresh = {
                 "thread": {"id": "fresh-thread"},
                 "serviceTier": live_stt.TRANSLATE_SERVICE_TIER,
+                "isolatedDynamicTools": True,
             }
             thread_request = await _answer(t, proc, fresh, rid)
             await _await_pending(t, thread_request + 1)  # turn/start deliberately unanswered

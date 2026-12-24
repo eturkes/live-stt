@@ -79,6 +79,7 @@ def _capture_rpc(source):
             return {
                 "thread": {"id": "thread-" + source},
                 "serviceTier": live_stt.TRANSLATE_SERVICE_TIER,
+                "isolatedDynamicTools": True,
             }
 
         translator._request = request  # type: ignore[method-assign]
@@ -108,6 +109,9 @@ def _assert_rpc_policy(captured, instructions, source):
             "personality": "none",
             "developerInstructions": instructions,
             "serviceTier": live_stt.TRANSLATE_SERVICE_TIER,
+            "isolatedDynamicTools": True,
+            "environments": [],
+            "baseInstructions": "",
         },
         "turn/start": {
             "threadId": "thread-" + source,
@@ -145,6 +149,9 @@ def test_each_direction_sends_the_configured_model_effort_and_thread_policy(monk
             "personality",
             "developerInstructions",
             "serviceTier",
+            "isolatedDynamicTools",
+            "environments",
+            "baseInstructions",
         )
     ]
     + [("turn/start", key) for key in ("threadId", "input", "effort", "summary")],

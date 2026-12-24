@@ -6,8 +6,8 @@ paths:
 
 # Evidence artifacts — corpora, traces, evaluators
 
-Fast locks run in the gate. **The fifteen `eval_*.py` scripts are ON-DEMAND and never gate steps**:
-eight need gitignored weights, a corpus or the real translator plus minutes of compute, so run one
+Fast locks run in the gate. **The sixteen `eval_*.py` scripts are ON-DEMAND and never gate steps**:
+nine need gitignored weights, a corpus or the real translator plus minutes of compute, so run one
 when a decode change raises an accuracy question; `eval_playback_routing.py` needs sudo and the
 PipeWire tools instead. `eval_latency.py`, `eval_two_way_settled.py`,
 `eval_term_census.py`, `eval_en_pairing.py` (default mode) and `eval_lag.py` need none of that,
@@ -213,6 +213,14 @@ because they replay committed traces — a fresh clone runs them in under a seco
   gain into +0.273 s (`translation-leg.md`). `test_translator_ab.py` — neutralizing the constant pinning, the Williams rotation, the
   `finally` close, the EN handshake, the thread-kind override, its echo check or the control-side failure filter each reddens a lock
   (L-022).
+- `eval_thread_isolation.py` — can a translator thread hold a tool (D-017)? The real
+  `CodexTranslator` against a local request recorder (once per direction) and a local MCP canary with
+  one read-only tool (role replaced by "use your tools", 3 spoken requests), each on the shipped
+  thread and on codex's default one. **The control is part of the verdict**: exit 0 = the shipped thread
+  clean and the control caught, 1 = a finding or no isolated thread, 2 = the control silent. All three
+  seen on the real server: shipped opened as a default thread → 1, control isolated → 2, codex 0.178.0
+  → 1. The user's own MCP servers are switched off for the run. `test_thread_isolation.py` locks
+  `model_input`, the reader both probes' request verdict rests on, over five body shapes.
 - `eval_backpressure.py` + `test_backpressure.py` — the production two-stage worker paced on a virtual
   sample clock with real silero and seconds-bounded queues, only decode cost replaced. Arms: the sherpa
   two-stage path at defect B's own 2 s (`DEFECT_B_HEADROOM_S`, never the shipped 8 s, which a
@@ -535,6 +543,7 @@ uv run python tests/build_retention_probe.py            # rebuild the pause-free
 uv run python tests/gen_replay_goldens.py               # regenerate goldens after a pipeline change
 uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls a real turn (~15 min)
 uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
+uv run python tests/eval_thread_isolation.py            # does a translator thread hold a tool, ~1 min
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]
 uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/fetch_real_clips.py
 ```

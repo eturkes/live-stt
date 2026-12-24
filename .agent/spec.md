@@ -53,12 +53,13 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   row per `backlog peak:` drop increase. `uv run python session_report.py [--log F] [--json]
   [--source-lang L | --two-way]`. Smoke: a bare run → rc 0, `N sessions, … captions` over the
   saved transcripts.
-- `tests/` — fast locks (`uv run pytest -q`) + fifteen on-demand evaluators, inventory and per-file
+- `tests/` — fast locks (`uv run pytest -q`) + sixteen on-demand evaluators, inventory and per-file
   contract in `evidence-artifacts.md`: `eval_cer.py`, `eval_long_form.py`, `eval_backpressure.py`,
   `eval_retention.py`, `eval_asr_screen.py` (the GPU-mode recogniser screen),
   `eval_playback_silence.py` (playback's digital-silence arms), `eval_translate_repeat.py`,
-  `eval_translator_ab.py` (the translation leg's model × effort latency screen) need weights, a
-  corpus or the real translator; `eval_playback_routing.py` drives `--playback` against a private
+  `eval_translator_ab.py` (the translation leg's model × effort latency screen),
+  `eval_thread_isolation.py` (what a translator thread can reach) need weights, a corpus or the
+  real translator; `eval_playback_routing.py` drives `--playback` against a private
   PipeWire graph (sudo + PipeWire tools, no audio hardware), `--e2e two-way --asr-device GPU
   --translate` included;
   `eval_latency.py`, `eval_two_way_settled.py`, `eval_term_census.py`, `eval_en_pairing.py` and
@@ -133,8 +134,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
   `secrets` step run offline in the gate; `pip-audit` + a `gitleaks` history scan stay in the L-018
   recipe. Update automation = `.github/dependabot.yml` (`uv`, weekly, grouped), the only
   `.github/` file — CI stays REJECTED. The CI ruling, scan scoping + its coverage limit →
-  `toolchain.md`. Room audio is the untrusted input: a translator thread holds no tool that reads
-  the machine and a turn starting any tool item fails (`translation-leg.md`), and no C0/DEL/C1
+  `toolchain.md`. Room audio is the untrusted input: every translator thread is isolated (no tool,
+  no MCP server or AGENTS.md of the user's codex config), a codex that does not confirm it gets no
+  caption, and a turn starting any tool item fails (`translation-leg.md`); no C0/DEL/C1
   control in recogniser or translator text reaches the terminal or the transcript
   (`asr-pipeline.md`).
 - **The published line grammar is `SRC n:` / `TGT n:`, in every mode** (user ruling) — `SRC` names
@@ -315,10 +317,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** OpenVINO past 2026.4 re-qualified
   - 2026.5.0 decoded slower on the NPU at equal accuracy, so the wheels stay capped below it (user
     ruling 12-01); accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
-- [ ] **7** Translator thread reaches the user's codex tools
-  - Every translator thread inherits the MCP servers of the user's codex config, whose read-only
-    tools run unasked; accept → `.agent/deferred.md` → *Translator thread reaches the user's codex tools*.
-- [ ] **8** Probe arm on a process whose connects stall
+- [ ] **7** Probe arm on a process whose connects stall
   - Live 12-24: two probes on one app-server stalled at the websocket connect and a restart
     translated at once; accept → `.agent/deferred.md` → *Probe arm on a process whose connects
     stall*.

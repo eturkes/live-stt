@@ -64,9 +64,7 @@ SEED = 20261105
 BOOTSTRAP = 10_000
 BLOCKS = (4, 8)
 MIN_GAIN_S = 0.2  # a JA win smaller than this is no reason to swap a user-ruled model
-# thread/start fields that keep codex's own prompt, its tools, the user's AGENTS.md and MCP
-# servers off a thread (codex 0.179.0, behind `experimentalApi`); the response echoes the first.
-ISOLATED = {"isolatedDynamicTools": True, "environments": [], "baseInstructions": ""}
+ISOLATED = live_stt._ISOLATED_THREAD  # `inherited` strips them; the response echoes the first
 THREADS = ("isolated", "inherited")
 
 
@@ -228,8 +226,6 @@ def _wiretap(arm: Arm) -> None:
     async def request(method: str, params: Any = None) -> Any:
         if method == "turn/start":
             arm.wire.append(("turn", params.get("effort")))
-        if method == "initialize" and arm.thread == "isolated":
-            params = {**params, "capabilities": {"experimentalApi": True}}
         if method == "thread/start" and arm.thread:
             params = {k: v for k, v in params.items() if k not in ISOLATED}
             params |= ISOLATED if arm.thread == "isolated" else {}
@@ -239,6 +235,8 @@ def _wiretap(arm: Arm) -> None:
             sent, applied = params.get("serviceTier"), echo.get("serviceTier")
             kind = THREADS[not echo.get("isolatedDynamicTools")]
             arm.wire.append(("thread", params["model"], sent, applied, kind))
+            if arm.thread == "inherited":  # production refuses such a thread; this arm wants it
+                result = {**echo, "isolatedDynamicTools": True}
         return result
 
     arm.translator._request = request

@@ -42,6 +42,10 @@ class _FakeStdin:
         self.closed = True
 
 
+# A server that isolated the thread says so; anything else opens no thread for a caption.
+_ISOLATED = {"isolatedDynamicTools": True}
+
+
 class _FakeProc:
     """Minimal asyncio.subprocess.Process stand-in: a real StreamReader stdout
     feeds `_read_loop`; `wait`/`kill` let `close()` run its shutdown path."""
@@ -416,6 +420,7 @@ def test_failed_control_requests_release_their_pending_slots(monkeypatch, failur
                     {
                         "thread": {"id": "fresh"},
                         "serviceTier": live_stt.TRANSLATE_SERVICE_TIER,
+                        "isolatedDynamicTools": True,
                     },
                 )
             )
@@ -664,7 +669,7 @@ def test_start_refuses_dead_server_after_warmup(monkeypatch):
             await _await_pending(t, 1)  # initialize
             reader.feed_data(_rpc_result(1, {}))
             await _await_pending(t, 2)  # thread/start
-            reader.feed_data(_rpc_result(2, {"thread": {"id": "th-1"}}))
+            reader.feed_data(_rpc_result(2, {"thread": {"id": "th-1"}, **_ISOLATED}))
             await _await_pending(t, 3)  # warm-up turn/start
             # Complete the warm-up turn, then die -- all buffered before the read
             # loop drains, so EOF is processed before start() reaches the guard.
@@ -698,7 +703,7 @@ def test_new_thread_requests_service_tier_and_warns_when_not_applied(caplog):
         async def open_thread(rid: int, echo: dict) -> str:
             async def feeder():
                 await _await_pending(t, rid)
-                reader.feed_data(_rpc_result(rid, {"thread": {"id": "th-1"}, **echo}))
+                reader.feed_data(_rpc_result(rid, {"thread": {"id": "th-1"}, **_ISOLATED, **echo}))
 
             feeder_task = asyncio.create_task(feeder())
             tid = await asyncio.wait_for(t._new_thread(), timeout=3.0)
@@ -1008,7 +1013,8 @@ async def _serve_start(t: live_stt.CodexTranslator, proc: _FakeProc, warmup: boo
     reader = proc.stdout
     rid = await _answer(t, reader, {}, 0)  # initialize
     tier = live_stt.TRANSLATE_SERVICE_TIER
-    rid = await _answer(t, reader, {"thread": {"id": f"th-{rid}"}, "serviceTier": tier}, rid)
+    thread = {"thread": {"id": f"th-{rid}"}, "serviceTier": tier, **_ISOLATED}
+    rid = await _answer(t, reader, thread, rid)
     rid = await _answer(t, reader, {}, rid)  # warm-up turn/start
     reader.feed_data(_rpc_note("turn/completed" if warmup else "error", _COMPLETED))
     return rid
@@ -1035,7 +1041,7 @@ def test_cancelling_start_reaps_its_detached_process(monkeypatch, cancel_at):
             proc.stdout.feed_data(_rpc_result(1, {}))
             await _await_pending(t, 2)
         if cancel_at == 3:
-            proc.stdout.feed_data(_rpc_result(2, {"thread": {"id": "thread-1"}}))
+            proc.stdout.feed_data(_rpc_result(2, {"thread": {"id": "thread-1"}, **_ISOLATED}))
             await _await_pending(t, 3)
         starter.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -1326,7 +1332,7 @@ async def _strike_out(t: live_stt.CodexTranslator, proc: _FakeProc):
 async def _serve_probe(t: live_stt.CodexTranslator, proc: _FakeProc, healthy: bool = True) -> int:
     """Answer the two requests a probe issues; `healthy=False` fails its turn."""
     tier = live_stt.TRANSLATE_SERVICE_TIER
-    thread = {"thread": {"id": "th-probe"}, "serviceTier": tier}
+    thread = {"thread": {"id": "th-probe"}, "serviceTier": tier, **_ISOLATED}
     rid = await _answer(t, proc.stdout, thread, 0)  # nothing else is pending
     rid = await _answer(t, proc.stdout, {}, rid)  # the probe turn/start
     proc.stdout.feed_data(_rpc_note("turn/completed" if healthy else "error", _COMPLETED))
@@ -1593,7 +1599,7 @@ def test_a_server_that_dies_between_the_probe_turn_and_the_enable_stays_off(monk
 
         probe = asyncio.create_task(t._recover())
         tier = live_stt.TRANSLATE_SERVICE_TIER
-        thread = {"thread": {"id": "th-probe"}, "serviceTier": tier}
+        thread = {"thread": {"id": "th-probe"}, "serviceTier": tier, **_ISOLATED}
         rid = await _answer(t, proc.stdout, thread, 0)
         rid = await _answer(t, proc.stdout, {}, rid)
         # One synchronous burst, so _read_loop has certainly processed the EOF
