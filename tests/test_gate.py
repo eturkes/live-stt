@@ -148,21 +148,27 @@ def test_the_format_step_reaches_a_markdown_code_block(tmp_path):
 
 
 def test_the_upstream_files_stay_out_of_the_format_step(tmp_path):
-    """CLAUDE.md is refreshed byte-for-byte, so a block it carries may not redden the gate.
+    """A template copy is refreshed byte-for-byte, so a block it carries may not redden the gate.
 
     Production's own `extend-exclude` is what is under test, so the tree copies
-    the real pyproject.toml. The doc.md twin is the positive control: an exclusion
-    that had swallowed every .md would pass the first half alone.
+    the real pyproject.toml. The two doc.md twins are the positive control: an exclusion
+    that had swallowed every .md, or all of `.claude/`, would pass the first half alone.
     """
     block = "# Doc\n\n```python\nx   =    1\n```\n"
     (tmp_path / "pyproject.toml").write_text((ROOT / "pyproject.toml").read_text())
-    (tmp_path / "CLAUDE.md").write_text(block)
-    (tmp_path / "CLAUDE.local.md").write_text(block)
-    assert gate(tmp_path, "--only", "ruff-format").returncode == 0
-    (tmp_path / "doc.md").write_text(block)
-    done = gate(tmp_path, "--only", "ruff-format")
-    assert done.returncode != 0, done.stdout + done.stderr
-    assert "gate FAILED: ruff-format" in done.stdout
+    copies = ("CLAUDE.md", "CLAUDE.local.md", ".agent/law/late.md", ".claude/agents/reviewer.md")
+    for name in copies:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(block)
+    clean = gate(tmp_path, "--only", "ruff-format")
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    for name in ("doc.md", ".claude/rules/doc.md"):  # repo-owned prose stays covered
+        twin = tmp_path / name
+        twin.parent.mkdir(parents=True, exist_ok=True)
+        twin.write_text(block)
+        done = gate(tmp_path, "--only", "ruff-format")
+        assert "gate FAILED: ruff-format" in done.stdout, name + done.stdout + done.stderr
+        twin.unlink()
 
 
 def test_secret_scan_reaches_the_real_tree(monkeypatch):

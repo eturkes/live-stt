@@ -102,10 +102,11 @@ exclude = ["spike", ".venv", ".venv-host", ".direnv", "models", "**/__pycache__"
 line-length = 100
 target-version = "py311"
 # ruff 0.16 formats python blocks inside Markdown, which pulled every repo .md
-# into the `ruff-format` step on a bare version bump (39 -> 62 files). CLAUDE.md
-# is a template copy each refresh overwrites whole (`orientation.md`), so a block
-# it carries must never redden a gate the repo is forbidden to fix.
-extend-exclude = ["CLAUDE.md", "CLAUDE.local.md"]
+# into the `ruff-format` step on a bare version bump (39 -> 62 files). CLAUDE.md,
+# the phase law and the agent roles are template copies each refresh overwrites
+# whole (`orientation.md`), so a block one carries must never redden a gate the
+# repo is forbidden to fix.
+extend-exclude = ["CLAUDE.md", "CLAUDE.local.md", ".agent/law/*.md", ".claude/agents/*.md"]
 
 [tool.ruff.lint]
 select = [

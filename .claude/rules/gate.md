@@ -58,8 +58,9 @@ ambiguous there.
 Two locks own the `ruff-format` Markdown scope: `test_the_format_step_reaches_a_markdown_code_block`
 seeds a misformatted block and demands `gate FAILED: ruff-format`, and
 `test_the_upstream_files_stay_out_of_the_format_step` copies production's own `pyproject.toml` into
-the tree, so the carve-out under test is the shipped one, with a `doc.md` twin as the positive
-control against an exclusion that swallowed every `.md`.
+the tree, so the carve-out under test is the shipped one: a misformatted block in one file of each
+template copy passes, `doc.md` + `.claude/rules/doc.md` twins redden. Neutralized: either new pattern
+dropped, every `.md` excluded, all of `.claude/` excluded → each red.
 
 **The step ledger** (`toolchain.md` owns the law). `Ledger.append` writes one row per step run
 under an exclusive `flock`, the header once on an empty file, so the fast gate's parallel `--only`

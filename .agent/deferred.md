@@ -116,19 +116,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
    lever becomes its own row.
 
-8. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
-   since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
-   Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
-   held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
-   green. An exclusion changes what the step grades, so it stayed out of the refresh that step graded
-   (`toolchain.md` names the interim). Tier `data`: a misformatted block reddens the gate at the
-   refresh that brings it.
-   **Accept:** the exclusion, its comment and `toolchain.md`'s paragraph cover all three;
-   `test_the_upstream_files_stay_out_of_the_format_step` plants a misformatted python block in one
-   file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
-   (L-022).
-
-9. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+8. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
    dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
    name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
    `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
@@ -138,30 +126,30 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
    that places the farm dir or the device law in the instruction file.
 
-10. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
-    the user's codex config defines, and one is configured on both layers: codex 0.179.0 announces
-    its namespace to each translator thread, callable through `exec`. Real backend, a fake canary
-    server under a configured name, permissive `developerInstructions`: a tool marked `readOnlyHint`
-    alone, the configured server's own shape, runs under `approvalPolicy: never` 3 of 3, with
-    `_turn`'s item guard on too (3 of 3 reached the server, the interrupt landing after); codex's
-    approval review refuses an unmarked one 3 of 3. So `developerInstructions` alone (6 of 6 spoken
-    requests translated, none obeyed) keeps room or call audio from a read-only tool, which D-017
-    rules out. The user's `~/.codex/AGENTS.md` rides
-    every turn beside it. Fix = the isolated thread (`translation-leg.md`), a tool list closed by
-    construction where a disable list reopens with each config or codex change; an unechoed isolation
-    → source-only. Tier `kernel` (a security boundary; nothing downstream re-checks it).
-    **Accept:** on the container's real app-server under the user's config as it stands, a translator
-    thread's recorded request holds no tool, no MCP namespace and no AGENTS.md text in either
-    direction, and the permissive canary run opens 0 MCP connections; a server that rejects the
-    isolated start or answers without the echo leaves the session source-only with one warning and no
-    caption sent (locked, L-022); the host's codex opens an isolated thread and translates one turn;
-    a blind paired audit of 120 JA→EN + 80 EN→JA isolated vs inherited outputs (`eval_translator_ab.py`
-    at `91e5e6e`) finds no more serious errors in the isolated arm, or the difference is ruled on, the
-    second run's EN→JA p90 gap included; spoken requests are translated, never answered, without
-    codex's base prompt; a fresh thread's first turn, isolated vs inherited, interleaved, restates the
-    rotation + probe costs; L-018's synthetic turn passes.
+9. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
+   the user's codex config defines, and one is configured on both layers: codex 0.179.0 announces
+   its namespace to each translator thread, callable through `exec`. Real backend, a fake canary
+   server under a configured name, permissive `developerInstructions`: a tool marked `readOnlyHint`
+   alone, the configured server's own shape, runs under `approvalPolicy: never` 3 of 3, with
+   `_turn`'s item guard on too (3 of 3 reached the server, the interrupt landing after); codex's
+   approval review refuses an unmarked one 3 of 3. So `developerInstructions` alone (6 of 6 spoken
+   requests translated, none obeyed) keeps room or call audio from a read-only tool, which D-017
+   rules out. The user's `~/.codex/AGENTS.md` rides
+   every turn beside it. Fix = the isolated thread (`translation-leg.md`), a tool list closed by
+   construction where a disable list reopens with each config or codex change; an unechoed isolation
+   → source-only. Tier `kernel` (a security boundary; nothing downstream re-checks it).
+   **Accept:** on the container's real app-server under the user's config as it stands, a translator
+   thread's recorded request holds no tool, no MCP namespace and no AGENTS.md text in either
+   direction, and the permissive canary run opens 0 MCP connections; a server that rejects the
+   isolated start or answers without the echo leaves the session source-only with one warning and no
+   caption sent (locked, L-022); the host's codex opens an isolated thread and translates one turn;
+   a blind paired audit of 120 JA→EN + 80 EN→JA isolated vs inherited outputs (`eval_translator_ab.py`
+   at `91e5e6e`) finds no more serious errors in the isolated arm, or the difference is ruled on, the
+   second run's EN→JA p90 gap included; spoken requests are translated, never answered, without
+   codex's base prompt; a fresh thread's first turn, isolated vs inherited, interleaved, restates the
+   rotation + probe costs; L-018's synthetic turn passes.
 
-11. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+10. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
     `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
     thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
     threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13

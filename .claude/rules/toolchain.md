@@ -67,13 +67,12 @@ while any new skip rode green.
 **Every step ships the input that fires it, and the gate runs those inputs on itself** (`gate.md`).
 Feature locks prove themselves by neutralization instead (L-022), never by seeding.
 
-**`ruff-format` governs Markdown too, and `CLAUDE.md` is carved out of it.** ruff 0.16 formats
-python blocks inside `.md`, so a bare version bump moved the step from 39 files to 62 — every repo
-`.md`, `CLAUDE.md` included, a template copy the repo never edits (`orientation.md`). `[tool.ruff]
-extend-exclude` in `pyproject.toml` carves out `CLAUDE.md` + `CLAUDE.local.md`; repo-owned prose
-keeps the coverage. The other template copies, `.agent/law/` + `.claude/agents/`, ride the step
-until `.agent/deferred.md` → *Template copies leave the format step* lands. **A `python`-tagged
-block in repo prose is now gate-governed** — write it formatted, or tag it `sh`.
+**`ruff-format` governs Markdown too, and the template copies are carved out of it.** ruff 0.16
+formats python blocks inside `.md`, so a bare version bump moved the step from 39 files to 62 — every
+repo `.md`, the copies the repo never edits (`orientation.md`) included. `[tool.ruff] extend-exclude`
+in `pyproject.toml` carves out `CLAUDE.md`, `CLAUDE.local.md`, `.agent/law/*.md` and
+`.claude/agents/*.md`; repo-owned prose keeps the coverage. **A `python`-tagged block in repo prose is
+gate-governed** — write it formatted, or tag it `sh`.
 
 `tests/test_law_consistency.py` rides the pytest step: five law-reference locks + one repository-surface
 lock. Three reference locks are the deferral queue's: `.agent/spec.md`'s `Tasks` pairs every `.agent/deferred.md`
