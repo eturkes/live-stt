@@ -7,11 +7,15 @@ speak (partials on the meter status line); one settled piece of speech = one num
 one translation turn, `TGT n:` ~1 s later; a long utterance publishes piece by piece as its segments
 settle; every run saves a transcript.
 
-- STT stays fully local, no API keys, no cloud fallback ever: silero VAD → VAC controller → whisper
-  int8 on the Intel NPU via OpenVINO — whisper-ja-760M for Japanese, large-v3-turbo for English.
-  The NPU setup stays the default and the multitasking mode; `--asr-device GPU` switches to the most
-  powerful, performant and accurate setup this machine supports, for sessions where live-stt has the
-  machine to itself and may use nearly all of its memory.
+- **Three levels of hearing and translation, chosen per run**; only Local exists today. **Local**,
+  the default. **Medium** = a medium-cost cloud transcription, with the translation model Local
+  uses. **Best** = the most accurate transcription and the best translation model, at high cost, for
+  when I really need this tool performing the best it possibly can.
+- Local hearing stays fully local, no API keys, no cloud fallback ever: silero VAD → VAC controller
+  → whisper int8 on the Intel NPU via OpenVINO — whisper-ja-760M for Japanese, large-v3-turbo for
+  English. The NPU setup stays the default and the multitasking mode; `--asr-device GPU` switches to
+  the most powerful, performant and accurate setup this machine supports, for sessions where
+  live-stt has the machine to itself and may use nearly all of its memory.
 - Translation rides my ChatGPT/Codex subscription through a persistent `codex app-server` (zero
   marginal cost). Absent or failing codex degrades to JA-only — a hard requirement.
 - The CLI's UX is settled and approved. Remaining work = make the shipped path as robust and as
@@ -84,11 +88,18 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
 
 Detail → `.claude/rules/`, which each `D-###` names.
 
-- **D-009** STT fully local, no API keys — for latency + reliability, never privacy: audio may leave
-  the machine, and the cloud opens for this step if a stronger model turns out to be needed (user ruling
-  12-24). It is (`asr-pipeline.md` `## Cloud hearing`): the shape waits on the user = a queue row. Codex absent or failing → source-only degrade, never a
-  cloud STT fallback. **D-011** translation = persistent `codex app-server`, `gpt-6.1-terra` at `low` (user ruling
-  11-05: JA→EN quality edge, speed unresolved; `translation-leg.md`).
+- **D-009** Three levels, chosen per run (user ruling 12-24); **only Local is built**, Medium + Best
+  = a queue row. **Local**, the default = hearing on this machine, no API key, for latency +
+  reliability, never privacy: audio may leave the machine. **Medium** = a medium-cost cloud
+  recogniser, translation as at Local. **Best** = the most accurate measured recogniser + the best
+  measured translator, `gpt-6.3-astra` for both until a measurement says otherwise. Bounds (user
+  rulings 12-24): `gpt-6.3-astra` is too costly below Best; a cheaper GPT model is welcome; no
+  further subscription; API prices at Best alone; Gemini Carbon never (slow, not worth its cost);
+  Google's terms bind → Antigravity never serves as a recogniser backend; a free Gemini API key
+  hears public audio alone. Codex absent or failing → source-only degrade; Local never falls back to
+  the cloud. Evidence → `asr-pipeline.md` `## Cloud hearing`. **D-011** translation at Local +
+  Medium = persistent `codex app-server`, `gpt-6.1-terra` at `low` (user ruling 11-05: JA→EN quality
+  edge, speed unresolved; `translation-leg.md`).
 - **D-016** Whisper int8 on OpenVINO **NPU** is the shipped recogniser — whisper-ja-760M for
   Japanese, large-v3-turbo for English (user ruling after the checkpoint re-open). The recogniser
   takes no term list and the channel is deleted: the NPU rejects `hotwords`, and on the GPU term
@@ -315,15 +326,15 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
 - [ ] **5** Haas-ja-v1.0 judged on the user's own recordings
-  - Refused on the narration leg alone; real meetings are what no leg holds; accept →
-    `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own recordings*.
+  - Behind whisper-ja-760M on the stand-in referee; owes the row's own referee, Cohere Transcribe, over
+    the kept spans; accept → `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own
+    recordings*.
 - [ ] **6** Cloud hearing beside the local recogniser
-  - The subscription's gpt-6.3-astra hears the user's meetings far better, ~2 s later; waits on the
-    user's ruling on the shape; accept → `.agent/deferred.md` → *Cloud hearing beside the local
-    recogniser*.
+  - The Medium + Best levels (D-009): Best's shape is settled, Medium's hearer is open; accept →
+    `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **7** Beam search on the GPU
-  - Decodes there since openvino-genai 2026.5.0, unmeasured; accept → `.agent/deferred.md` → *Beam
-    search on the GPU*.
+  - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
+    accept → `.agent/deferred.md` → *Beam search on the GPU*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

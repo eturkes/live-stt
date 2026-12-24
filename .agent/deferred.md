@@ -62,8 +62,14 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    a 1930s children's story read by one voice → the refusal rests on the leg furthest from use. v1.0
    over v1.5: the one that keeps the retention probe through the shipped VAC path. Tier `data` (a
    screen; integration = its own row behind the user's ruling).
+   **State:** both ran through the shipped GPU path, Haas on 9 of the 11 recordings before the user stopped
+   the load; under 60 min kept on Haas's side. With astra's transcripts as a stand-in referee over the
+   7 scored recordings, reading-level distance 760M 0.2761 · Haas 0.2994, nearer on 2 of 7 → (2) reads as
+   lost. **Owes:** the named referee, Cohere Transcribe 2.0, over every kept span (Google Colab, no
+   local load; it holds 1 recording: 760M 0.3859 · Haas 0.4759 against astra) + Haas on the last
+   2; (2) lost there too → refused, (1) + (3) unneeded since all three must hold.
    **Accept:** at least 60 min of Japanese speech from at least 3 of the user's `--save-audio`
-   recordings, nothing leaving the machine but the text a judge reads, no recording's words in git;
+   recordings, no recording's words in git;
    both models run on the GPU through the shipped VAC path on the same spans, rule fixed before the
    first run: (1) blind reading of a seeded sample of at least 100 reading-level disagreements, sides
    shuffled, context shown → which side is the likelier speech, or a tie; sign test; (2) distance of
@@ -72,25 +78,36 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    most recordings and drops no more speech → the integration row + the adoption question to the user;
    else the refusal stands with these numbers.
 
-6. **Cloud hearing beside the local recogniser** — the user's own meetings show whisper-ja-760M
-   mishearing the content words that gpt-6.3-astra hears through the ChatGPT subscription
-   (`asr-pipeline.md` `## Cloud hearing`: blind 47 to 3, half the FLEURS errors), at ~2 s more per
-   translated piece and no partials. **Owed by the user:** the shape, since it changes the product:
-   stay local | local captions as today with each settled piece's audio sent to one astra turn
-   that returns the heard Japanese + its English, local text + today's text turn on any failure
-   (recommended) | a keyed streaming API. `.agent/spec.md` `Intent` still reads `no cloud fallback
-   ever` → the ruling rewrites that line with it. Tier `kernel` (decides what is published).
-   **Accept (the recommended shape):** a default-off flag; with it off the process is byte-identical
-   in behaviour (replay goldens + suite); on, over the long-form sections through the real worker
-   and app-server: a `TGT` per `SRC`, reading-level CER of the heard Japanese within 0.005 of the clip
-   record (0.0412), piece settled → `TGT` p50 <= 4 s, p90 <= 6 s; a cut uplink (`translation-leg.md`'s
-   network-namespace recipe) loses no `SRC` line and falls back within one turn timeout; every
-   failure path locked by a red-first test; README + `live-smoke.md` name the flag.
+6. **Cloud hearing beside the local recogniser** — the Medium + Best levels of D-009, unbuilt; evidence =
+   `asr-pipeline.md` `## Cloud hearing`. Shape for both, told to the user: the local recogniser keeps the
+   live partials + takes over on any cloud failure; each settled piece's audio goes to the level's hearer.
+   **Best** = `gpt-6.3-astra` hears + translates (one turn returns both lines), Japanese and English in
+   one session. **Medium's hearer is open:** Cohere Transcribe 2.0 on this machine (free, no cloud; 28 %
+   nearer to astra than 760M on the one recording run; needs an OpenVINO port) | astra at the standard
+   service tier (half of `priority`'s usage; the user holds astra to Best → his pick alone) | a paid
+   Gemini key (loses continuous speech to 760M, API prices → weak). Tier `kernel` (decides what is
+   published).
+   **Owed checks, in order:** (a) `gemini-4-live-translate`, speech in → English out, against terra on
+   public audio: quality, delay, price (user request); (b) whether codex's realtime voice over WebRTC
+   (`thread/realtime/start`) runs on a ChatGPT login (user request); (c) astra's delay at the standard
+   tier, 10-20 public clips; (d) Cohere Transcribe 2.0 on Google Colab over FLEURS-ja 150, retention,
+   long-form + the user's kept spans; (e) astra against terra on translation, blind; (f) astra on English
+   speech. Then the user picks Medium's hearer.
+   **Accept, per level built:** a default-off flag; with it off the process is byte-identical in behaviour
+   (replay goldens + suite); on, over the long-form sections through the real worker and app-server: a
+   `TGT` per `SRC`, reading-level CER of the heard Japanese within 0.005 of that hearer's clip record
+   (astra 0.0412), piece settled → `TGT` p50 <= 4 s, p90 <= 6 s; English under `--two-way` heard no worse
+   than turbo (FLEURS-en 0.0247 whole clip); a cut uplink (`translation-leg.md`'s network-namespace
+   recipe) loses no `SRC` line and falls back within one turn timeout; every failure path locked by a
+   red-first test; README + `live-smoke.md` name the flag, a rehearsal on the real mic + room included.
+   Medium ships only where its hearer beats 760M at reading level on both continuous legs, or stands at
+   least 25 % nearer to astra's transcripts over the user's kept spans.
 
 7. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
    beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
-   Tier `data` (a screen; shipping it = the same row's verdict).
+   Loads the GPU → at a time
+   the user names. Tier `data` (a screen; shipping it = the same row's verdict).
    **Accept:** `tests/eval_asr_screen.py`'s Japanese legs + `envac` on the GPU with `num_beams` 2 and 4
    against greedy, whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no

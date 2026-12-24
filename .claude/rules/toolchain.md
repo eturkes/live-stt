@@ -212,6 +212,10 @@ re-imports an unguarded script as `__mp_main__` in every `multiprocessing` child
 under two PIDs. Telemetry is opted out on both homes, a machine state; guard every script that
 compiles regardless.
 
+**The user works on this machine, and a model sweep on its GPU, NPU or CPU makes it near unusable** (user
+report 12-24) → sweeps run on Google Colab or at a time the user names, `nice -n 19` with few threads;
+network-bound tests + the gate run any time.
+
 `sounddevice` dlopens system PortAudio on the live and device entry paths; without it they fail
 `OSError: PortAudio library not found` → `sudo apt-get install libportaudio2` (Debian). Offline
 import, pytest and evaluator paths avoid the binding on purpose. Confirm a native lib by importing

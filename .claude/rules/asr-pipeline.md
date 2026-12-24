@@ -720,7 +720,8 @@ Char | kana CER, GPU unless named:
 
 **User ruling 12-24:** the recogniser is local for latency + reliability, on the assumption that no
 stronger cloud model is needed, never for privacy: audio may leave the machine, and a failed
-assumption opens the cloud for this step. **The accuracy half fails.** Route inside the user's ChatGPT
+assumption opens the cloud for this step. **The accuracy half fails** → three levels (D-009; build +
+open checks → `.agent/deferred.md` → *Cloud hearing beside the local recogniser*). Route inside the user's ChatGPT
 subscription, no API key: codex app-server `turn/start` with `{type: localAudio, path}` on
 `gpt-6.3-astra`, the one model of codex 0.179 whose `input_modalities` hold `audio`; effort `low`,
 `_ISOLATED_THREAD`, a verbatim-transcript role, one thread per clip. Char / reading CER on the GPU
@@ -730,6 +731,7 @@ screen's inputs, whole VAD cuts on the continuous legs:
 | --- | --- | --- | --- |
 | gpt-6.3-astra | 0.0230 / 0.0167 | 0.0412 / 0.0059 | 0.1715 / 0.0412 |
 | 760M, GPU | 0.0471 / 0.0336 | 0.0523 / 0.0137 | 0.2203 / 0.0500 |
+| gemini-transcribe-live-1, one paced session per clip | 0.0378 / 0.0261 | 0.1407 / 0.0879 | 0.2391 / 0.0612 |
 
 - **On the user's own meetings** (66 min of Japanese speech from 9 `--save-audio` recordings, a rule
   fixed before the runs, 120 of 1,883 reading-level disagreements judged blind, sides shuffled, from the
@@ -741,8 +743,27 @@ screen's inputs, whole VAD cuts on the continuous legs:
 - **Reliability**: 0 failed turns in ~1,000; a network outage takes it down with the translation, and
   today it leaves the Japanese captions running (`translation-leg.md`). Quota: ~2 h of audio moved the
   weekly window by 1 point.
-- Codex's realtime audio websocket "build[s] auth from an API key" → no streaming cloud recogniser
-  inside the subscription. Keyed APIs are unmeasured; published CER strict, weighted over
+- **Every astra number here ran at `serviceTier` `priority`** (2× usage); the standard tier is
+  unmeasured. At list prices one hour of audio ~ 115 K input + 14.6 K output tokens ~ $1.5 standard.
+- **No other model of the subscription hears**: the same clip counts ~117 input tokens against astra's
+  276, `gpt-6.1-terra` answers that it cannot hear audio, and `gpt-6.1-sol` INVENTS a paragraph → a
+  hearer is checked by its token count, never by a fluent reply.
+- **Gemini Transcribe Live beats 760M on read clips alone** (Live API, public audio, 153 sessions, 0
+  failed): it loses both continuous legs, 118 deletions on the pause-free probe, whose 182 s came back as
+  ONE final. Fast: a clip's last final lands at most 0.35 s after the clip ends. Unmeasured on the user's
+  meetings: the free tier's terms bar confidential audio.
+- **Terra repairing local text is REFUSED**: reading-level distance to astra's transcripts over 7 of the
+  user's recordings: 760M 0.2761 · Haas-ja-v1.0 0.2994 · terra rewriting 760M's text 0.2605 · terra fusing
+  760M + Haas 0.2414 = −13 %, against a bar of −25 % fixed before the run.
+- **Cohere Transcribe 2.0** (open weights, 2B, Apache-2.0, word timestamps + a CTC aligner, unlike the
+  03-2026 model above) = the strongest free candidate, on ONE recording: distance to astra 0.2775 against
+  760M's 0.3859 and Haas's 0.4759. CPU run; no OpenVINO port, no CER leg yet.
+- **Antigravity (`agy`) is never a hearer**: its terms forbid "repurposing the Antigravity harness to act
+  as a raw model proxy for an external agent loop or inference backend" (antigravity.google/terms §6) at
+  the price of the account's access, its hidden dictation stream included; the Google AI plan serves
+  Google's listed apps alone → Gemini reaches live-stt through an API key only.
+- Codex's realtime audio websocket "build[s] auth from an API key" → no streaming cloud recogniser there
+  inside the subscription; the WebRTC route is unchecked. Other keyed APIs are unmeasured; published CER strict, weighted over
   asr-ja-bench v2.0 (Haas's own table): MAI-Transcribe 2.5 4.59 · Scribe v3 4.96 · Haas v1.5 5.11 ·
   Gemini 3.1 Pro 5.47 · Cohere Transcribe 2.0 5.84 · GPT-Transcribe 6.07 · Whisper large-v3 7.12 ·
   large-v3-turbo 8.79; neither 760M nor astra is in it.

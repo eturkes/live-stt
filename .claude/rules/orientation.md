@@ -1,6 +1,6 @@
 # Orientation
 
-Real-time Japanese STT + English translation. STT is fully local, no API keys (D-009; the cloud is an open question, `asr-pipeline.md`). Personal
+Real-time Japanese STT + English translation. STT is fully local, no API keys: the one level built of three (D-009; `asr-pipeline.md` `## Cloud hearing`). Personal
 single-user tool at 0.1.0: performance is the bar — skip robustness and flexibility aimed at
 unpredictable users or use-cases. One developer (agent), one user.
 
