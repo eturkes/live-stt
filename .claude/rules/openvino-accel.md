@@ -143,23 +143,29 @@ library, accelerator prelude or model loads inside this check.
 
 ## The power cut — a hot laptop stalls every decode
 
-**The firmware answers heat by cutting the whole chip from 20 W to 6 W for ~110 s, and nothing in live-stt
-escapes it.** With other programs on all 8 cores (load 10-20, AC, `performance` profile) the long-term limit
-(MMIO RAPL, `POWER_LIMIT_FILE`) falls when the board sensor SEN1 (`thermal_zone1`) reads 73-75 °C, the
-package 94-97 °C, and returns at 61-62 °C: 77-83 s of full power, 109-118 s of cut, over and over. Inside a
-cut: cores 400 MHz, package 6 W, NPU 650 MHz and 100 % busy, decoder step 4 → 199 ms, encoder 0.6 → 34.6 s.
+**The firmware answers heat by cutting the whole chip from 20 W to 6 W for ~110 s.** On AC in the `performance`
+profile (the user's `power-toggle` services hold it there) the long-term limit (MMIO RAPL, `POWER_LIMIT_FILE`)
+falls when the board sensor SEN1 (`thermal_zone1`) reads 72-75 °C, the package 90-97 °C, and returns at 61-62 °C:
+75-127 s of full power, 108-119 s of cut, over and over while other programs work. **A low load is enough**:
+one onset came at load 2.3, one busy process beside a live-stt session. Inside a cut: cores 400 MHz, package
+6 W, NPU 650 MHz and 100 % busy, decoder step 4 → 199 ms, encoder 0.6 → 34.6 s.
 `tests/eval_power_cut.py` over 420 s of it: 176 decodes at full power p50 0.88 | max 1.80 s, 10 inside a cut
 p50 25 | max 46 s, no slow decode outside one.
 
 - **The firmware does it, no program**: 4 SMIs at each change against 0 in any other 0.2 s, no kernel call of
   `rapl_mmio_write_raw` | `set_power_limit` in 330 s, and it runs without live-stt. Refuted on the way: a
   starved host thread, NPU contention, memory bandwidth, a driver reset (0), swap (0 pressure).
-- The `log` line = the whole mitigation: `meter` reads the limit each tick (`_log_power_cut`). A decode
-  outlasts any queue (8 s), the GPU + the CPU engines share the 6 W (their decode in a cut is unmeasured), and `--level best` loses pieces too: the ones it
-  left to local text sat in a cut or in a real outage of the uplink, all 17 of them.
-- At load ~1 the real worker ran 614 s of audio in 366 s with no cut. The load between is unmeasured: a hog
-  ladder (`--hogs N`) heats the user's laptop, and heat, not a core count, is the trigger.
-- Before reading a slow or dropping run as a defect, read `POWER_LIMIT_FILE` + the log for the cut.
+- The log line = the whole mitigation: `meter` reads the limit each tick (`_log_power_cut`). A decode
+  outlasts any queue (8 s), and `--level best` loses pieces too: the ones it left to local text sat in a cut or
+  in a real outage of the uplink, all 17 of them. The GPU + the CPU engines share the 6 W, so they stall as well
+  (inference: no decode of theirs was timed in a cut).
+- **A run that hits a cut is void, never a missed bar**: read SEN1 before a timed run (start it under 63 °C) and
+  the limit beside it, the CER last. `eval_levels.py` over 22 min with 7 cuts: 1,792 blocks lost.
+- 6 W is the one value seen in a cut. The `low-power` profile's own limit is unread (the services put
+  `performance` back at once): were it <= 6 W, a battery session would warn for nothing; the 09-24
+  `low-power` session decoded at 950 MHz in 0.6-1.4 s, no cut's pace (`live-smoke.md` item 2).
+- Untested: a lower sustained limit (14 W on AC) should keep SEN1 under the trip at about the same average power
+  (20 W and 6 W in turn = ~12 W) → the user's machine setting, his to try.
 
 ## Wheel version
 

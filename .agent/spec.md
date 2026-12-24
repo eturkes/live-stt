@@ -230,10 +230,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
   ruling): an update due while more than `VAC_BACKLOG_S`=0.5 s of capture is queued waits for the
   drain, so the cadence stretches to the decode. That pair is the mechanism + fix measured on the
   09-24 capture's drops; shapes, numbers and the `live` backpressure arm → `asr-pipeline.md`.
-- **A hot laptop stalls every level, and live-stt says so**: with other programs on all cores the firmware
-  cuts the chip from 20 W to 6 W for ~110 s, one NPU decode then takes 10-46 s and captured audio is lost.
-  No device, engine or level escapes it → the meter logs the cut and its end, nothing more
-  (`openvino-accel.md`).
+- **A hot laptop stalls every level, and live-stt says so**: beside other programs, a light load
+  included, the firmware cuts the chip from 20 W to 6 W for ~110 s, one NPU decode then takes 10-46 s and
+  captured audio is lost, at Best too → the meter logs the cut and its end, nothing more (`openvino-accel.md`).
 - **`--playback` captions what the computer plays** (user request: a Zoom call), default OFF:
   PortAudio's exact-name `pipewire` input (PipeWire's ALSA plugin) under
   `PIPEWIRE_ALSA='{ stream.capture.sink=true }'`, no target → WirePlumber links the default
@@ -336,10 +335,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
   user's later rulings verbatim + the resume checklist (order, commands, final-message list, cleanup) =
   `.scratch/tasks.md`, its last block = authoritative
   - Next: `tests/eval_levels.py` both legs on a cool, quiet machine = Best's owed acceptance; the
-    user's answer on Medium + a GPU time → Medium, beam search.
+    user's word on a GPU time → Medium's device check, beam search.
 - [ ] **5** Cloud hearing beside the local recogniser
-  - Best is built behind `--level best`, its real-session run owed; Medium over the same slot = the user's
-    pick of a hearer, Cohere Transcribe 2.0 on the GPU recommended; accept →
+  - Best is built behind `--level best`, its real-session run owed; Medium = Cohere Transcribe 2.0 on this
+    laptop's GPU (user ruling 12-25), its device check at a time the user names; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;

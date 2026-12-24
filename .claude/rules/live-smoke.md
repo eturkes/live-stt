@@ -41,7 +41,7 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    `low-power`) `q=` may climb past 2 s during a long utterance or a runaway caption and must
    clear once it ends, partial captions updating less often meanwhile. A `too hot and cut its processor
    power` warning in the log explains stalls + drops: the laptop's firmware, not a defect
-   (`openvino-accel.md`). **The log captures the whole
+   (`openvino-accel.md`). On battery in the `low-power` profile that warning must stay absent. **The log captures the whole
    timeline
    without hiding the status line** — the peak log gates on the stream PAIR (L-006,
    `asr-pipeline.md`), so the status line stays on screen while `backlog peak:` and

@@ -316,7 +316,7 @@ Runtime warnings/errors go to stderr via Python `logging`. On a terminal each me
 
 ### A laptop that gets too hot
 
-When other programs use all processor cores, the laptop can get too hot. Its firmware then cuts the power of the whole processor from 20 W to 6 W for about 2 minutes. Every program becomes slow. One decode takes 10 to 46 seconds instead of 1, so the captions stop and live-stt loses speech. The GPU is part of the same processor, so GPU mode does not avoid this, and `--level best` does not either.
+When other programs work hard, the laptop can get too hot. Its firmware then cuts the power of the whole processor from 20 W to 6 W for about 2 minutes. Every program becomes slow. One decode takes 10 to 46 seconds instead of 1, so the captions stop and live-stt loses speech. The GPU is part of the same processor, so GPU mode does not avoid this, and `--level best` does not either.
 
 live-stt cannot prevent the cut. It prints a warning when the cut starts and a message when it ends. If you see the warning, close the other heavy programs. Before an important session, close them first. `--save-audio` keeps all the audio, also the part that the captions lost.
 

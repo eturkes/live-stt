@@ -56,15 +56,15 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    re-export ruling for the user with the D-016 JA legs re-measured.
 
 5. **Cloud hearing beside the local recogniser** — Medium of D-009 is unbuilt, Best is built
-   (`--level best`, `levels.md`) with one check owed. **Medium's hearer = the user's pick, recommended: Cohere
-   Transcribe 2.0 on this machine's GPU**, then terra (2 serious errors on 24 meeting pieces against 9
+   (`--level best`, `levels.md`) with one check owed. **Medium's hearer = Cohere Transcribe 2.0 on this
+   machine's GPU** (user ruling 12-25), then terra (2 serious errors on 24 meeting pieces against 9
    today, −33 % distance to astra's text; free, no account, no uplink), over the same `SecondHearer` slot, its
-   backend returning the source line alone. Its latency + load here are unmeasured → at a time the user
-   names; the hosted model (~$0.09 per hour of audio, API key) spares the GPU. Tier `kernel`.
+   backend returning the source line alone. Its latency + load here are unmeasured → the user says when
+   (12-25: "I will tell you when"); everything but that check is agent-side. Tier `kernel`.
    **Accept, Best:** `tests/eval_levels.py` exits 0 on a quiet machine (both legs: `drop` 0, a `TGT` per `SRC`, reading
    CER within 0.005 of astra's clip record — narration 0.0412, FLEURS-ja 0.0167 — English no worse than
-   turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s). Measured so far under a foreign load of 11-13 on
-   8 cores: latency 2.66 | 3.39 s, 71 of 71 pieces, the CER void (audio lost to the row below).
+   turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s). Two runs void so far, the audio lost to the
+   laptop's power cut (`openvino-accel.md`): start under 63 °C with no other heavy job, latency there 2.66 | 3.39 s.
    **Accept, Medium:** a `--level medium`; with Local + Best byte-identical; on, over the same legs: a `TGT` per
    `SRC`, reading CER within 0.005 of Cohere's clip record (0.0651), p50 <= 4 s, p90 <= 6 s, the GPU decode
    keeping up beside whisper on the NPU; a hearer that dies or lags → the local text inside the deadline;
@@ -73,8 +73,8 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
 6. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
    beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
-   Loads the GPU → at a time
-   the user names. Tier `data` (a screen; shipping it = the same row's verdict).
+   Loads the GPU → the user says when
+   (12-25: "I will tell you when"). Tier `data` (a screen; shipping it = the same row's verdict).
    **Accept:** `tests/eval_asr_screen.py`'s Japanese legs + `envac` on the GPU with `num_beams` 2 and 4
    against greedy, whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
