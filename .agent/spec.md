@@ -316,11 +316,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **5** OpenVINO past 2026.4 re-qualified
   - 2026.5.1 passes every cell; owes the user's `chmod u+w models/openvino/cache/NPU`, then the blob
     refresh + the wheel move; accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
-- [ ] **6** Probe arm on a process whose connects stall
-  - Live 12-24: two probes on one app-server stalled at the websocket connect and a restart
-    translated at once; accept → `.agent/deferred.md` → *Probe arm on a process whose connects
-    stall*.
-- [ ] **7** Haas-ja-v1.0 judged on the user's own recordings
+- [ ] **6** Haas-ja-v1.0 judged on the user's own recordings
   - Refused on the narration leg alone; real meetings are what no leg holds; accept →
     `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own recordings*.
 

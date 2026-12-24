@@ -73,28 +73,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    the GPU beam-search lever (`asr-pipeline.md`: `num_beams=2` decodes there from genai 2026.5.0)
    becomes its own row. A newer wheel by then → 2026.5.1 still moves; the newer one = a new row.
 
-6. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
-   `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
-   thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
-   threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
-   captions source-only, until the user restarted live-stt: the new process translated its first
-   caption at 14:19:41. The journal shows no network event on the host. Undecided, three causes: (a) an
-   outage that ended by itself, which any arm rides out; (b) HTTP state wedged inside the process,
-   where only `_respawn` helps and `_probe` spends the 5-attempt budget; (c) codex's websocket
-   prewarm: the first turn on a fresh thread waits for it 15.0 s (14:17:42.17 → 14:17:57.16,
-   14:18:30.24 → 14:18:45.24: `startup websocket prewarm timed out before the first turn could use
-   it`) = `TRANSLATE_TIMEOUT_S`, so the interrupt lands as codex gives up, and only a later turn on
-   that thread connects directly (failing in 5 s) → a probe, always a fresh thread, may never
-   outlast a stalled prewarm. Tier `kernel` (the degrade contract is a hard requirement).
-   **Accept:** a real app-server (record its version: 0.179.0 in the host log of that day) in a network
-   namespace loses its uplink across a thread rotation for 60 s and gets it back; the time from
-   restored uplink to a translated turn is measured over 3 runs per arm, packets dropped and
-   connections refused both: today's probe on the same process, a probe turn allowed past 15 s, a
-   second turn on the thread whose prewarm expired, a fresh process. Today's probe within 10 s of
-   the fresh process → the arm rule stands, recorded in `translation-leg.md`; else the cheapest arm
-   that is within 10 s replaces it, locked by a test red on today's code (L-022).
-
-7. **Haas-ja-v1.0 judged on the user's own recordings** — Haas lost GPU mode's screen on the
+6. **Haas-ja-v1.0 judged on the user's own recordings** — Haas lost GPU mode's screen on the
    long-form narration alone (0.0739 vs 760M's 0.0500 reading level, one character's name carrying a
    third of the gap) while it won FLEURS, CV8 and the retention probe (`asr-pipeline.md` `## GPU
    mode`). No scored leg holds what the tool is used for, live Japanese meetings, and the narration is

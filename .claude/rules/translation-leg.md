@@ -249,6 +249,24 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   - **3 strikes with usable transport → `_probe`**: a fresh thread plus one turn on the SAME process.
     Measured after three genuine 15 s stalls: probe **5.5 s**, the turns behind it 1.6-2.3 s; on a
     healthy server 1.9 s p50 (1.6-2.2 s, n 6).
+    **A network outage never makes a fresh process the better arm.** Real codex 0.179.0 in a private
+    network namespace, uplink cut across a thread rotation for 67 s: 3 strikes + 1 probe spent inside the
+    outage, uplink back → first translated turn, 3 runs per cell, every one on its first attempt:
+
+    | outage | today's probe | probe turn allowed 60 s | second turn on the expired thread | fresh process |
+    | --- | --- | --- | --- | --- |
+    | all packets dropped | 1.6-1.7 s | 1.9-3.4 | 1.6-1.8 | 3.3-4.9 |
+    | all refused | 1.5-1.7 | 2.1-2.7 | 1.8-3.5 | 2.8-4.6 |
+    | TCP dropped, DNS alive | 1.6-2.3 | 1.5-2.0 | 1.6-2.2 | 2.7-7.8 |
+    | TCP refused, DNS alive | 2.0-2.8 | 1.8-1.9 | 1.2-2.0 | 2.8-3.1 |
+
+    codex waits up to 15 s (`websocket_connect_timeout_ms`) for a new thread's websocket prewarm, so a
+    probe INSIDE an outage always spends its whole `TRANSLATE_TIMEOUT_S`; the next one opens its own
+    connection and owes the stalled one nothing. Live signature of an outage in codex's own log: `startup
+    websocket prewarm timed out` = lookups answer (cached), packets vanish; `failed to connect` exactly
+    5.0 s after `connecting` = DNS silent. The one live case that read as a wedged process (12-24, 2 probes
+    failed, a restart worked) carries both → an outage that ended between the last probe and the restart
+    (inference: nothing recorded the uplink).
     Abandoning a live reader is WRONG: its eventual EOF can disable the replacement leg and enqueue
     a wake sentinel into its notes. Preserve a usable pair; retire an unusable pair before replacing
     either handle. Lock: `test_replacing_an_unreadable_server_reaps_it_before_spawning`.
