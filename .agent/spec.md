@@ -102,7 +102,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   NPU's models — whisper-ja-760M, turbo for English — on the GPU, recogniser unbiased, cadence
   unchanged. The screen behind it found no larger model better on the live path — Japanese:
   whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B, Cohere Transcribe (wins short read clips, loses
-  continuous speech; no timestamps), fp16 weights; English: large-v3 (whole-clip gain gone through
+  continuous speech; no timestamps), Haas-ja v1.0 + v1.5 (win every read clip, lose the narration;
+  v1.0's case on real meetings = a queue row), fp16 weights; English: large-v3 (whole-clip gain gone through
   the VAC path, 0.0900 vs turbo 0.0882) — and refused beam search (not implemented on GPU at the capped wheels), a 0.5 s
   cadence and term biasing on measured losses (`asr-pipeline.md` `## GPU mode`). What the GPU buys is
   speed at equal accuracy: decode 0.667 → 0.293 s p50, first glimpse 1.237 → 0.822 s, settled
@@ -312,16 +313,16 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **4** Export recipe at the latest transformers
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
-- [ ] **5** Haas-ja-v1.0 screened on the GPU
-  - A post-screen Japanese transducer, CUDA-only today, unproven against 760M; queued (user ruling
-    11-05); accept → `.agent/deferred.md` → *Haas-ja-v1.0 screened on the GPU*.
-- [ ] **6** OpenVINO past 2026.4 re-qualified
+- [ ] **5** OpenVINO past 2026.4 re-qualified
   - 2026.5.1 passes every cell; owes the user's `chmod u+w models/openvino/cache/NPU`, then the blob
     refresh + the wheel move; accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
-- [ ] **7** Probe arm on a process whose connects stall
+- [ ] **6** Probe arm on a process whose connects stall
   - Live 12-24: two probes on one app-server stalled at the websocket connect and a restart
     translated at once; accept → `.agent/deferred.md` → *Probe arm on a process whose connects
     stall*.
+- [ ] **7** Haas-ja-v1.0 judged on the user's own recordings
+  - Refused on the narration leg alone; real meetings are what no leg holds; accept →
+    `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own recordings*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

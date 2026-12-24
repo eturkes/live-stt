@@ -57,25 +57,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
-   (`asr-pipeline.md` `## GPU mode`): third-intelligence/Haas-ja-v1.0, 615.8M NeMo transducer
-   (encoder 608.9M, prediction network 3.9M), Apache-2.0, native token timing; its card reports
-   the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
-   business dialogue and TEDxJP talks beside read speech, ahead of Whisper large-v3 — no
-   whisper-ja-760M comparison. Its official runtime needs Triton + CUDA (flash-linear-attention
-   in the prediction network) → no Intel path today. Trained partly on Common Voice 26 → the CV
-   arm may overlap its training data. Tier `data` (a screen; integrating a winner = its own row).
-   **Re-open (user ruling 11-05: queue for later):** the user funds it, or an OpenVINO / ONNX port
-   of Haas appears.
-   **Accept:** Haas runs on the Arc 140V through OpenVINO (exported encoder + a Triton-free
-   prediction network), reproducing the card's FLEURS subset CER within 0.3 points through its
-   `examples/evaluate_asr_ja_bench.py`; then scored with `tests/eval_asr_screen.py`'s inputs and
-   metrics (fleurs, retention, long_form, cv; char + reading-level CER) against whisper-ja-760M
-   on the GPU, decode cost per update and forced-runaway span recorded; verdict = adopt for GPU
-   mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
-   the 8 s capture headroom, else refused with its numbers.
-
-6. **OpenVINO past 2026.4 re-qualified** — 2026.5.1 passes every cell of the check that lifts the
+5. **OpenVINO past 2026.4 re-qualified** — 2026.5.1 passes every cell of the check that lifts the
    `<2026.5` cap (user ruling 12-01): both models on NPU + GPU on both layers with the compiler pin,
    NPU hypotheses byte-identical, 0.063 s | 0.116 s faster per 12 s | 25 s update
    (`openvino-accel.md` `## Wheel version`). **Owed by the user:** `chmod u+w
@@ -91,7 +73,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    the GPU beam-search lever (`asr-pipeline.md`: `num_beams=2` decodes there from genai 2026.5.0)
    becomes its own row. A newer wheel by then → 2026.5.1 still moves; the newer one = a new row.
 
-7. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+6. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
    `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
    thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
    threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
@@ -111,3 +93,20 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    second turn on the thread whose prewarm expired, a fresh process. Today's probe within 10 s of
    the fresh process → the arm rule stands, recorded in `translation-leg.md`; else the cheapest arm
    that is within 10 s replaces it, locked by a test red on today's code (L-022).
+
+7. **Haas-ja-v1.0 judged on the user's own recordings** — Haas lost GPU mode's screen on the
+   long-form narration alone (0.0739 vs 760M's 0.0500 reading level, one character's name carrying a
+   third of the gap) while it won FLEURS, CV8 and the retention probe (`asr-pipeline.md` `## GPU
+   mode`). No scored leg holds what the tool is used for, live Japanese meetings, and the narration is
+   a 1930s children's story read by one voice → the refusal rests on the leg furthest from use. v1.0
+   over v1.5: the one that keeps the retention probe through the shipped VAC path. Tier `data` (a
+   screen; integration = its own row behind the user's ruling).
+   **Accept:** at least 60 min of Japanese speech from at least 3 of the user's `--save-audio`
+   recordings, nothing leaving the machine but the text a judge reads, no recording's words in git;
+   both models run on the GPU through the shipped VAC path on the same spans, rule fixed before the
+   first run: (1) blind reading of a seeded sample of at least 100 reading-level disagreements, sides
+   shuffled, context shown → which side is the likelier speech, or a tie; sign test; (2) distance of
+   each side to a recogniser of neither family (Cohere Transcribe) over whole VAD cuts, per
+   recording; (3) speech one side drops whole, counted per side. Haas wins (1) at p < 0.05, wins (2) on
+   most recordings and drops no more speech → the integration row + the adoption question to the user;
+   else the refusal stands with these numbers.

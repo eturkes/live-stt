@@ -652,6 +652,8 @@ Char | kana CER, GPU unless named:
 | large-v3 int8 | 0.0482 / 0.0337 | 0.0669 / 0.0104 | 0.2468 / 0.0743 | 0.0963 / 0.0465 |
 | Qwen3-ASR-1.7B int8 (`ASRPipeline`) | 0.0676 / 0.0462 | no timestamps | — | — |
 | Cohere Transcribe 03-2026 fp16 IR | 0.0437 / 0.0289 | no timestamps | — | 0.0553 / 0.0280 |
+| Haas-ja-v1.0 fp32 (TDT) | 0.0399 / 0.0288 | 0.0540 / 0.0020 | 0.2144 / 0.0739 | 0.0310 / 0.0182 (VAC 0.0588 / 0.0351) |
+| Haas-ja-v1.5 fp16 (TDT) | 0.0395 / 0.0286 | 0.0849 / 0.0371 | 0.2231 / 0.0739 | 0.0330 / 0.0176 (VAC 0.0519 / 0.0283) |
 
 - **760M is device-neutral**: GPU ≡ NPU at reading level on every shared leg; 2.3× faster decode.
 - **whisper-ja-1.5B buys nothing measurable at 2.8× decode**: its long-form char win is
@@ -667,6 +669,22 @@ Char | kana CER, GPU unless named:
   text on 5/5 clips. No timestamps → a VAC port needs an aligner as well. **Refused; no route.**
   Qwen3-ASR-1.7B: worse everywhere measured, no timestamps, 1.24 s per 11 s buffer. Both refusals
   stand on these numbers as records; porting their harnesses stays unqueued (user ruling).
+- **Haas-ja (third-intelligence FastConformer-TDT, ~620M, Apache-2.0) wins every read-speech leg and
+  loses the narration → refused** by its row's bar, a reading-level win on both continuous legs (a
+  record, no committed harness; v1.0 = oboroge0's ONNX port `2c2133a`, v1.5 = the official ONNX build
+  `c456bae`; encoder on OpenVINO GPU, NumPy or ONNX Runtime greedy TDT decode). The port is faithful:
+  asr-ja-bench FLEURS 650 CER strict 3.67 | 3.31 % vs the cards' 3.69 | 3.34 %, text identical to the
+  official ONNX Runtime runner on 12/12 clips. Common Voice 26 is in v1.0's training data → its CV8 cells
+  may flatter it. **Long-form is the model, not the harness**: v1.5 decoded in 30 s pieces with no VAC
+  reads 0.0679. One name carries 35 % (v1.0) | 59 % (v1.5) of that gap: Haas writes 兵十 as 兵獣, which
+  pykakasi reads へいけもの; the name unified on both sides → 760M 0.0448 · v1.0 0.0603 · v1.5 0.0547,
+  still a loss. **Token times are the trim anchor**: v1.0's best cut = 0.16 s before the next
+  sentence's first token; v1.5's = 0.32 s, and no cut or silent lead-in got its retention below 0.0371
+  (direct decode 0.0000), because two successive buffers can both skip a short sentence. v1.5's own streaming mode (chunk 2,
+  right 8 = 0.8 s) drops far more: retention 0.1974, long-form 0.0883. Cost: update decode p50 0.187 s
+  (v1.0) | 0.129 s (v1.5) vs 760M's 0.319 s that day; a forced runaway (10 labels per frame, 11 s
+  buffer) 0.85 | 1.35 s; the first decode of a new buffer length compiles for up to 0.75 s, so an
+  adopter buckets lengths.
 - **Refused levers, measured:** beam search on the GPU raises `iremote_tensor.hpp:32 Not
   Implemented` (timestamps on or off; 2026.4.1 = the capped wheel; `repetition_penalty` is also
   forbidden with beams); `VAC_CHUNK_S`=0.5 (`--vac-chunk 0.5`) costs reading-level CER on long-form 0.0500 → 0.0608 and
@@ -679,10 +697,6 @@ Char | kana CER, GPU unless named:
   **openvino-genai 2026.5.0 decodes `num_beams=2` on the GPU, timestamps on and off**
   (invocation alone; quality + latency unmeasured; the NPU still raises) — the beam lever's re-open
   condition fired, held behind the wheel cap (`openvino-accel.md` `## Wheel version`).
-  **Haas-ja-v1.0** (third-intelligence, weights 10-22, 615.8M NeMo transducer, Apache-2.0) claims
-  the best open-model CER on asr-ja-bench, SpeechBSD business dialogue included, ahead of Whisper
-  large-v3, with no whisper-ja-760M row, and its runtime "needs Triton and CUDA" → queued, user
-  ruling 11-05 (`.agent/deferred.md` → *Haas-ja-v1.0 screened on the GPU*).
 - **English: large-v3's whole-clip gain does not survive the live path.** FLEURS-en 150 whole
   clip, char CER: large-v3 0.0211 (0.73 s p50) · turbo 0.0247 (0.30 s) · Qwen 0.0198 (no
   timestamps) · 1.5B 0.0261 · Cohere 0.0292. Through the VAC path (`--arms envac`, same 150
