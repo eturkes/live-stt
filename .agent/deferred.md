@@ -61,20 +61,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
-   two-way --asr-device GPU --translate` puts the first utterance, played 3 s after `Listening`,
-   behind a blocking span of `q=4.79-5.03s` (2 runs) where the same session without translation
-   reads 1.52-1.75 s (2 runs) and a 30 s quiet lead-in reads 2.09 s (1 run): something codex does
-   right after its start-up warm-up turn contends with the first GPU decodes. Inside the 8 s
-   headroom, no `drop=`, start-up only on these runs; root cause unattributed (codex's own CPU, a
-   shared core with the LID or OpenCL, or the warm-up turn's tail). Tier `data` (a measurement; a
-   fix it motivates = its own row).
-   **Accept:** the stall attributed by a discriminating run (e.g. the app-server's CPU over the
-   first 10 s, or the warm-up moved before the GPU compile), then either a change that brings the
-   first-play peak within 0.5 s of the no-translation run's on the same harness, or the cause
-   recorded unremovable with its reason.
-
-6. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
+5. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
    (`asr-pipeline.md` `## GPU mode`): third-intelligence/Haas-ja-v1.0, 615.8M NeMo transducer
    (encoder 608.9M, prediction network 3.9M), Apache-2.0, native token timing; its card reports
    the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
@@ -92,7 +79,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
    the 8 s capture headroom, else refused with its numbers.
 
-7. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
+6. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
    `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
    at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
    (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
@@ -116,7 +103,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
    lever becomes its own row.
 
-8. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+7. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
    dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
    name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
    `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
@@ -126,7 +113,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
    that places the farm dir or the device law in the instruction file.
 
-9. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
+8. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
    the user's codex config defines, and one is configured on both layers: codex 0.179.0 announces
    its namespace to each translator thread, callable through `exec`. Real backend, a fake canary
    server under a configured name, permissive `developerInstructions`: a tool marked `readOnlyHint`
@@ -149,23 +136,23 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    codex's base prompt; a fresh thread's first turn, isolated vs inherited, interleaved, restates the
    rotation + probe costs; L-018's synthetic turn passes.
 
-10. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
-    `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
-    thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
-    threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
-    captions source-only, until the user restarted live-stt: the new process translated its first
-    caption at 14:19:41. The journal shows no network event on the host. Undecided, three causes: (a) an
-    outage that ended by itself, which any arm rides out; (b) HTTP state wedged inside the process,
-    where only `_respawn` helps and `_probe` spends the 5-attempt budget; (c) codex's websocket
-    prewarm: the first turn on a fresh thread waits for it 15.0 s (14:17:42.17 → 14:17:57.16,
-    14:18:30.24 → 14:18:45.24: `startup websocket prewarm timed out before the first turn could use
-    it`) = `TRANSLATE_TIMEOUT_S`, so the interrupt lands as codex gives up, and only a later turn on
-    that thread connects directly (failing in 5 s) → a probe, always a fresh thread, may never
-    outlast a stalled prewarm. Tier `kernel` (the degrade contract is a hard requirement).
-    **Accept:** a real app-server (record its version: 0.179.0 in the host log of that day) in a network
-    namespace loses its uplink across a thread rotation for 60 s and gets it back; the time from
-    restored uplink to a translated turn is measured over 3 runs per arm, packets dropped and
-    connections refused both: today's probe on the same process, a probe turn allowed past 15 s, a
-    second turn on the thread whose prewarm expired, a fresh process. Today's probe within 10 s of
-    the fresh process → the arm rule stands, recorded in `translation-leg.md`; else the cheapest arm
-    that is within 10 s replaces it, locked by a test red on today's code (L-022).
+9. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+   `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
+   thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
+   threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
+   captions source-only, until the user restarted live-stt: the new process translated its first
+   caption at 14:19:41. The journal shows no network event on the host. Undecided, three causes: (a) an
+   outage that ended by itself, which any arm rides out; (b) HTTP state wedged inside the process,
+   where only `_respawn` helps and `_probe` spends the 5-attempt budget; (c) codex's websocket
+   prewarm: the first turn on a fresh thread waits for it 15.0 s (14:17:42.17 → 14:17:57.16,
+   14:18:30.24 → 14:18:45.24: `startup websocket prewarm timed out before the first turn could use
+   it`) = `TRANSLATE_TIMEOUT_S`, so the interrupt lands as codex gives up, and only a later turn on
+   that thread connects directly (failing in 5 s) → a probe, always a fresh thread, may never
+   outlast a stalled prewarm. Tier `kernel` (the degrade contract is a hard requirement).
+   **Accept:** a real app-server (record its version: 0.179.0 in the host log of that day) in a network
+   namespace loses its uplink across a thread rotation for 60 s and gets it back; the time from
+   restored uplink to a translated turn is measured over 3 runs per arm, packets dropped and
+   connections refused both: today's probe on the same process, a probe turn allowed past 15 s, a
+   second turn on the thread whose prewarm expired, a fresh process. Today's probe within 10 s of
+   the fresh process → the arm rule stands, recorded in `translation-leg.md`; else the cheapest arm
+   that is within 10 s replaces it, locked by a test red on today's code (L-022).
