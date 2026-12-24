@@ -88,9 +88,11 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   shipped disable removes its tools — `features.shell_tool` (`exec_command` + `write_stdin`),
   `features.view_image`, `features.goals`, `features.sleep_tool` (`clock.sleep`) — while
   `features.unified_exec`, `multi_agent(_v2)`, `code_mode*`, `plugins`, `skill_search` and
-  `tool_suggest` removed nothing, so they stay out. **Config cannot reach the rest**:
+  `tool_suggest` removed nothing, so they stay out (`agents.enabled=false` removes `collaboration.*`
+  on 0.179.0). **Config cannot reach the rest**:
   `apply_patch_tool_type` and `multi_agent_version` live in the model catalog, so `apply_patch`, the
-  MCP-resource readers (no MCP server configured → nothing to read), `request_user_input` (a server
+  MCP-resource readers, **every MCP server the user's codex config defines**
+  (`.agent/deferred.md` → *Translator thread reaches the user's codex tools*), `request_user_input` (a server
   request `_read_loop` denies) and `collaboration.*` stay; a permissive `apply_patch` write was
   rejected by the `read-only` + `never` policy 2 of 2, nothing written. On 0.166.0 a
   `gpt-6.1-terra` thread's requests carry tools arrays byte-identical to `gpt-6-luna`'s (SHA-256 of
@@ -118,12 +120,30 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   patient's sex the Japanese did not state (12.3 % → **0.9 %** of turns). **The gender line is what
   fixes gender**: the drug-only arm's rise was noise, so shipping the drug line alone would have left
   the defect — attribute a fix to the line that causes it by running one cumulative arm per candidate.
-- Marginal cost ~180 in + 7-60 out tokens/turn — the caption alone: the whole turn sends ~10.5K
-  input tokens, ~97 % cached (luna:low JA p50 10,533 in / 10,240 cached), unattributed
-  (`.agent/deferred.md` → *Translator prompt payload accounted*). The leg bills the shared `codex`
-  bucket, so translation competes with ordinary Codex usage (measured on 5.6-luna, ~1,300 turns ~ 1
-  pp of the weekly window). Thread grows ~30 tok/turn → rotate every ~100 turns, costing one ~2.7 s
-  uncached turn.
+- **A turn's input = 9,069 tokens on a fresh thread, 204 of them ours**, ~99 % cached once warm, +
+  ~43/turn of history (codex 0.179.0, terra:low; server-counted, one component removed at a time). Its trace no longer
+  prints the request → body = a local recorder at `-c openai_base_url="http://127.0.0.1:PORT/v1"`,
+  426 on the websocket upgrade, then codex POSTs the same body, zstd:
+  codex's base prompt 3,410 · `exec` + `wait` + `request_user_input_async` schemas ~2,400 ·
+  multi-agent tools + prompt 1,405 · the user's `~/.codex/AGENTS.md` 1,331 (o200k) · environment 122 ·
+  skills 112 · permissions 63 · MCP namespace line 23 · role 192 + caption + framing 12. Removable
+  one by one: `baseInstructions` (thread/start), `agents.enabled`, `skills.include_instructions`,
+  `include_permissions_instructions`, `include_environment_context`, `mcp_servers.<name>.enabled`;
+  the `exec` family + AGENTS.md by thread isolation alone (below), which removes everything → 204.
+  **No latency effect resolved**: isolated − inherited, paired median, JA→EN −0.086 s
+  `[-0.843, +0.270]` then +0.088 `[-0.333, +0.257]`, EN→JA −0.074 `[-0.302, +0.239]` then +0.049
+  `[-0.425, +0.619]` (`eval_translator_ab.py`, two fresh-process runs on disjoint inputs, 200/200 ok
+  per arm; one EN→JA p90 gap, +1.476 s `[+0.039, +2.610]`, absent from the first run). The turn is the
+  backend's: codex puts the request on the wire 8 ms after `turn/start`, `response.created` comes
+  back 1.16-1.48 s in, the text at 2.0-3.0 s (3 warm turns, `RUST_LOG=trace`).
+- The leg bills the shared `codex` bucket, so translation competes with ordinary Codex usage
+  (measured on 5.6-luna, ~1,300 turns ~ 1 pp of the weekly window). Rotation every ~100 turns bounds
+  the history and costs one ~2.7 s uncached turn.
+- **Isolation = `thread/start` with `isolatedDynamicTools: true`, `environments: []`,
+  `baseInstructions: ""`** behind `initialize`'s `capabilities.experimentalApi` (codex 0.179.0): the
+  request holds the role, the glossary and the captions, no tool, no MCP server, no AGENTS.md. The
+  response echoes `isolatedDynamicTools: true`; an older server may ignore the field, so the echo is
+  the proof. Not shipped: `.agent/deferred.md` → *Translator thread reaches the user's codex tools*.
 - Codex auth is external state (`~/.codex/auth.json` — check existence only, never read). `codex` must
   be on the PATH of the machine RUNNING live-stt; installs and logins are per-machine and user-only, and
   a container login does not carry over.

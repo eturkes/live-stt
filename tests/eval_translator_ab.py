@@ -5,8 +5,10 @@ On-demand, never a gate step: it needs a logged-in `codex app-server` and spends
 real turns on the shared Codex bucket (~2 s each). Inputs are committed traces, so
 it reruns from a clean clone with no gitignored artifact and no accelerator.
 
-Each arm = MODEL:EFFORT on its own real `CodexTranslator` — own app-server, the
-shipped argv, instructions and serviceTier — so the pair is the only difference.
+Each arm = MODEL:EFFORT[:THREAD] on its own real `CodexTranslator` — own app-server,
+the shipped argv, instructions and serviceTier — so the arm's name is the only
+difference. THREAD = `isolated` (no prompt, tool, MCP server or AGENTS.md but ours) or
+`inherited` (all of codex's); without it the arm opens the thread as shipped.
 The pair lives in module constants read at call time (`_new_thread`, `_turn`), so
 `pinned` sets them around each of the arm's calls, and a wiretap on `_request`
 records what actually went out and what thread/start echoed back. Both legs take
@@ -24,7 +26,7 @@ difference. A failed or no-attempt turn drops its item from the pairs and makes
 its arm ineligible. One process per arm = one session per arm: a winner here is
 a screen result, confirmed by a fresh-client finalist-vs-control rerun.
 
-    uv run python tests/eval_translator_ab.py [--arms M:E ...] [--ja N] [--en N]
+    uv run python tests/eval_translator_ab.py [--arms M:E[:T] ...] [--ja N] [--en N]
                                               [--seed S] [--start I] [--json F]
 """
 
@@ -62,13 +64,17 @@ SEED = 20261105
 BOOTSTRAP = 10_000
 BLOCKS = (4, 8)
 MIN_GAIN_S = 0.2  # a JA win smaller than this is no reason to swap a user-ruled model
+# thread/start fields that keep codex's own prompt, its tools, the user's AGENTS.md and MCP
+# servers off a thread (codex 0.179.0, behind `experimentalApi`); the response echoes the first.
+ISOLATED = {"isolatedDynamicTools": True, "environments": [], "baseInstructions": ""}
+THREADS = ("isolated", "inherited")
 
 
-def parse_arm(text: str) -> tuple[str, str]:
-    model, sep, effort = text.rpartition(":")
-    if not (sep and model and effort):
-        raise argparse.ArgumentTypeError(f"arm {text!r} is not MODEL:EFFORT")
-    return model, effort
+def parse_arm(text: str) -> tuple[str, str, str]:
+    model, *rest = parts = text.split(":")
+    if not all(parts) or len(rest) not in (1, 2) or rest[1:] not in ([], *([t] for t in THREADS)):
+        raise argparse.ArgumentTypeError(f"arm {text!r} is not MODEL:EFFORT[:{'|'.join(THREADS)}]")
+    return model, rest[0], "".join(rest[1:])
 
 
 def items(ja: int, en: int, start: int = START) -> list[tuple[str, str]]:
@@ -198,17 +204,20 @@ class Arm:
     name: str
     model: str
     effort: str
+    thread: str = ""
     translator: Any = None
     log: list[str] = field(default_factory=list)
     wire: list[tuple] = field(default_factory=list)
 
     def on_wire(self) -> bool:
-        """Every request this arm sent carried its own pair, and the server applied the tier."""
+        """Every request this arm sent carried its own pair, and the server applied the tier
+        and the thread kind."""
         threads = [w for w in self.wire if w[0] == "thread"]
         turns = [w for w in self.wire if w[0] == "turn"]
         return (
             bool(threads and turns)
             and all(w[1] == self.model and w[2] == w[3] for w in threads)
+            and all(self.thread in ("", w[4]) for w in threads)
             and all(w[1] == self.effort for w in turns)
         )
 
@@ -219,10 +228,17 @@ def _wiretap(arm: Arm) -> None:
     async def request(method: str, params: Any = None) -> Any:
         if method == "turn/start":
             arm.wire.append(("turn", params.get("effort")))
+        if method == "initialize" and arm.thread == "isolated":
+            params = {**params, "capabilities": {"experimentalApi": True}}
+        if method == "thread/start" and arm.thread:
+            params = {k: v for k, v in params.items() if k not in ISOLATED}
+            params |= ISOLATED if arm.thread == "isolated" else {}
         result = await real(method, params)
         if method == "thread/start":
-            tier = (result or {}).get("serviceTier")
-            arm.wire.append(("thread", params["model"], params.get("serviceTier"), tier))
+            echo = result or {}
+            sent, applied = params.get("serviceTier"), echo.get("serviceTier")
+            kind = THREADS[not echo.get("isolatedDynamicTools")]
+            arm.wire.append(("thread", params["model"], sent, applied, kind))
         return result
 
     arm.translator._request = request
@@ -345,7 +361,8 @@ def summarize(arms: list[Arm], rows: list[dict[str, Any]], reps: int = BOOTSTRAP
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("--arms", nargs="+", default=list(ARMS), help="MODEL:EFFORT, control first")
+    arms_help = "MODEL:EFFORT[:THREAD], control first"
+    parser.add_argument("--arms", nargs="+", default=list(ARMS), help=arms_help)
     parser.add_argument("--ja", type=int, default=60, help="JA→EN items (default 60, primary)")
     parser.add_argument("--en", type=int, default=40, help="EN→JA items (default 40, guardrail)")
     parser.add_argument("--seed", type=int, default=SEED, help="order + startup design seed")

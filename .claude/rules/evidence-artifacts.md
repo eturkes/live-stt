@@ -206,11 +206,12 @@ because they replay committed traces — a fresh clone runs them in under a seco
   warmed by `_handshake`, a wiretap on `_request` proving each arm's model/effort/tier reached the
   wire and the tier echoed, per-turn token usage, failed vs no-attempt turns, paired median + p90
   difference with iid, Bonferroni and moving-block (4, 8) bootstrap CIs, and `verdict()` = the
-  rule frozen before its first run. **One process per arm = one session per arm**: a `faster`
+  rule frozen before its first run. An arm's optional `:isolated` | `:inherited` sets the thread kind
+  whatever production opens (`translation-leg.md`), the echo checked on the wire. **One process per arm = one session per arm**: a `faster`
   verdict is a screen; a swap needs a fresh-client finalist-vs-control rerun (`--seed`, `--start`
   for disjoint inputs) + a blind quality audit — the first such rerun turned a −0.186 s screen
   gain into +0.273 s (`translation-leg.md`). `test_translator_ab.py` — neutralizing the constant pinning, the Williams rotation, the
-  `finally` close, the EN handshake or the control-side failure filter each reddens a lock
+  `finally` close, the EN handshake, the thread-kind override, its echo check or the control-side failure filter each reddens a lock
   (L-022).
 - `eval_backpressure.py` + `test_backpressure.py` — the production two-stage worker paced on a virtual
   sample clock with real silero and seconds-bounded queues, only decode cost replaced. Arms: the sherpa
@@ -533,7 +534,7 @@ uv run python tests/build_caption_trace.py              # raw utterances over al
 uv run python tests/build_retention_probe.py            # rebuild the pause-free retention probe
 uv run python tests/gen_replay_goldens.py               # regenerate goldens after a pipeline change
 uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls a real turn (~15 min)
-uv run python tests/eval_translator_ab.py [--arms M:E ..] [--json F]  # model × effort latency (~20 min)
+uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]
 uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/fetch_real_clips.py
 ```

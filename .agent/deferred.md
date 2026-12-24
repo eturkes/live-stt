@@ -61,20 +61,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
-   (`tests/eval_translator_ab.py` screen, luna:low JA→EN p50 10,533 in / 10,240 cached; terra
-   ~10.9K), where `translation-leg.md` prices a turn at ~180 in, the caption alone. Suspects: codex's
-   base instructions and the catalog-owned tool schemas config cannot remove (`apply_patch`, the MCP
-   readers, `collaboration.*`). The ~5.4 s fresh-thread bare-turn residual and the ~1.5 s warm turn
-   stay unattributed, and a prompt the server must still read is the one untested lever on both.
-   Tier `data` (a measurement; a config change it motivates = its own row).
-   **Accept:** one turn's request under `RUST_LOG=trace` accounted to the token by component (base
-   instructions, tool schemas, `developerInstructions`, history, caption), the ~180 figure restated
-   against it, and each component a config or thread option can remove measured for latency
-   through `tests/eval_translator_ab.py` (control vs trimmed arm), or recorded unremovable with
-   its reason.
-
-6. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
+5. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
    two-way --asr-device GPU --translate` puts the first utterance, played 3 s after `Listening`,
    behind a blocking span of `q=4.79-5.03s` (2 runs) where the same session without translation
    reads 1.52-1.75 s (2 runs) and a 30 s quiet lead-in reads 2.09 s (1 run): something codex does
@@ -87,7 +74,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    first-play peak within 0.5 s of the no-translation run's on the same harness, or the cause
    recorded unremovable with its reason.
 
-7. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
+6. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
    (`asr-pipeline.md` `## GPU mode`): third-intelligence/Haas-ja-v1.0, 615.8M NeMo transducer
    (encoder 608.9M, prediction network 3.9M), Apache-2.0, native token timing; its card reports
    the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
@@ -105,7 +92,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
    the 8 s capture headroom, else refused with its numbers.
 
-8. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
+7. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
    `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
    at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
    (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
@@ -129,7 +116,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
    lever becomes its own row.
 
-9. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
+8. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
    since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
    Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
    held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
@@ -141,17 +128,17 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
    (L-022).
 
-10. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
-    dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
-    name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
-    `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
-    `tests/eval_asr_screen.py`, `tests/eval_retention.py`, `tests/build_vac_trace.py` and
-    `tests/build_caption_trace.py`. Tier `docs` (a reader reaches the doc one hop later).
-    **Accept:** each of the nine names the user-level OpenVINO doc, by scope and never by path
-    (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
-    that places the farm dir or the device law in the instruction file.
+9. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+   dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
+   name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
+   `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
+   `tests/eval_asr_screen.py`, `tests/eval_retention.py`, `tests/build_vac_trace.py` and
+   `tests/build_caption_trace.py`. Tier `docs` (a reader reaches the doc one hop later).
+   **Accept:** each of the nine names the user-level OpenVINO doc, by scope and never by path
+   (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
+   that places the farm dir or the device law in the instruction file.
 
-11. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+10. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
     `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
     thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
     threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
@@ -171,3 +158,22 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     second turn on the thread whose prewarm expired, a fresh process. Today's probe within 10 s of
     the fresh process → the arm rule stands, recorded in `translation-leg.md`; else the cheapest arm
     that is within 10 s replaces it, locked by a test red on today's code (L-022).
+
+11. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
+    the user's codex config defines, and one is configured on both layers: codex 0.179.0 announces
+    its namespace to each translator thread, callable through `exec`. Real backend, a fake canary
+    server under a configured name, permissive `developerInstructions`: a tool marked `readOnlyHint`
+    runs under `approvalPolicy: never` 3 of 3, with `_turn`'s item guard on too (3 of 3 reached the
+    server, the interrupt landing after); codex's approval review refuses an unmarked one 3 of 3. So
+    `developerInstructions` alone (3 of 3 spoken requests translated, none obeyed) keeps room or
+    call audio from a read-only tool, which D-017 rules out. The user's `~/.codex/AGENTS.md` rides
+    every turn beside it. Fix = the isolated thread (`translation-leg.md`), a tool list closed by
+    construction where a disable list reopens with each config or codex change; an unechoed isolation
+    → source-only. Tier `kernel` (a security boundary; nothing downstream re-checks it).
+    **Accept:** on the container's real app-server under the user's config as it stands, a translator
+    thread's recorded request holds no tool, no MCP namespace and no AGENTS.md text in either
+    direction, and the permissive canary run opens 0 MCP connections; a server that rejects the
+    isolated start or answers without the echo leaves the session source-only with one warning and no
+    caption sent (locked, L-022); the host's codex opens an isolated thread and translates one turn;
+    a blind paired audit of the 120 JA→EN + 80 EN→JA isolated vs inherited outputs finds no more
+    serious errors in the isolated arm, or the difference is ruled on; L-018's synthetic turn passes.

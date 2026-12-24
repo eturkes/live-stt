@@ -18,8 +18,17 @@ pytestmark = pytest.mark.usefixtures("hermetic_evaluator")
 REPS = 300  # bootstrap reps for contract cases; the screen runs ab.BOOTSTRAP
 
 
-def _fake_translators(monkeypatch, *, fail_start: str | None = None, fail_text: str = "FAIL"):
-    """A CodexTranslator stand-in that, like the real one, reads the constants per request."""
+def _fake_translators(
+    monkeypatch,
+    *,
+    fail_start: str | None = None,
+    fail_text: str = "FAIL",
+    thread: dict | None = None,
+):
+    """A CodexTranslator stand-in that, like the real one, reads the constants per request.
+
+    `thread` = what production's own thread/start carries beyond the pair.
+    """
     made: list = []
 
     class Translator:
@@ -34,13 +43,14 @@ def _fake_translators(monkeypatch, *, fail_start: str | None = None, fail_text: 
         async def _request(self, method, params: dict):
             self.sent.append((method, params))
             if method == "thread/start":
-                return {"serviceTier": params["serviceTier"]}
+                echo = {k: params[k] for k in ("isolatedDynamicTools",) if k in params}
+                return {"serviceTier": params["serviceTier"], **echo}
             return {}
 
         async def _handshake(self, source):
             await self._request(
                 "thread/start",
-                {"model": ab.live_stt.TRANSLATE_MODEL, "serviceTier": "priority"},
+                {"model": ab.live_stt.TRANSLATE_MODEL, "serviceTier": "priority", **(thread or {})},
             )
             await self._request("turn/start", {"effort": ab.live_stt.TRANSLATE_EFFORT})
 
@@ -94,16 +104,34 @@ def test_every_request_carries_its_own_arms_pair_and_the_constants_come_back(mon
 
 def test_the_wire_check_fails_an_arm_whose_request_carried_another_pair():
     arm = ab.Arm("m:low", "m", "low")
-    arm.wire = [("thread", "m", "priority", "priority"), ("turn", "low")]
+    arm.wire = [("thread", "m", "priority", "priority", "inherited"), ("turn", "low")]
     assert arm.on_wire()
+    assert ab.Arm("m:low:inherited", "m", "low", "inherited", wire=arm.wire).on_wire()
+    # an older server ignores the field and opens an inherited thread
+    assert not ab.Arm("m:low:isolated", "m", "low", "isolated", wire=arm.wire).on_wire()
     for bad in (
-        [("thread", "other", "priority", "priority"), ("turn", "low")],
-        [("thread", "m", "priority", None), ("turn", "low")],  # tier dropped silently
-        [("thread", "m", "priority", "priority"), ("turn", "none")],
-        [("thread", "m", "priority", "priority")],
+        [("thread", "other", "priority", "priority", "inherited"), ("turn", "low")],
+        [("thread", "m", "priority", None, "inherited"), ("turn", "low")],  # tier dropped silently
+        [("thread", "m", "priority", "priority", "inherited"), ("turn", "none")],
+        [("thread", "m", "priority", "priority", "inherited")],
     ):
         arm.wire = bad
         assert not arm.on_wire(), bad
+
+
+@pytest.mark.parametrize("shipped_thread", [{}, ab.ISOLATED])
+def test_an_arms_thread_kind_reaches_every_thread_it_opens(monkeypatch, shipped_thread):
+    """Whatever kind production opens, `isolated` and `inherited` each override it."""
+    made = _fake_translators(monkeypatch, thread=shipped_thread)
+    arms = _arms("m:low:inherited", "m:low:isolated", "m:none")
+    asyncio.run(ab.run(arms, [("ja", "一")]))
+    assert all(arm.on_wire() for arm in arms)
+    by_arm = {id(t): [p for m, p in t.sent if m == "thread/start"] for t in made}
+    inherited, isolated, shipped = (by_arm[id(a.translator)] for a in arms)
+    assert len(inherited) == len(isolated) == len(shipped) == 2
+    assert all(ab.ISOLATED.items() <= p.items() for p in isolated)
+    assert not any(ab.ISOLATED.keys() & p.keys() for p in inherited)
+    assert all((ab.ISOLATED.items() <= p.items()) == bool(shipped_thread) for p in shipped)
 
 
 def test_a_failed_start_still_closes_every_translator_it_made(monkeypatch):
@@ -209,8 +237,9 @@ def test_the_frozen_rule(ja, en, clean, want):
 
 
 def test_an_arm_names_a_model_and_an_effort():
-    assert ab.parse_arm("gpt-6.1-terra:none") == ("gpt-6.1-terra", "none")
-    for bad in ("gpt-6-luna", ":low", "gpt-6-luna:"):
+    assert ab.parse_arm("gpt-6.1-terra:none") == ("gpt-6.1-terra", "none", "")
+    assert ab.parse_arm("gpt-6.1-terra:low:isolated") == ("gpt-6.1-terra", "low", "isolated")
+    for bad in ("gpt-6-luna", ":low", "gpt-6-luna:", "m:low:", "m:low:bare", "m:low:isolated:x"):
         with pytest.raises(argparse.ArgumentTypeError):
             ab.parse_arm(bad)
 
