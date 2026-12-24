@@ -1,0 +1,134 @@
+"""Cohere Transcribe 2.0 on OpenVINO: 16 kHz samples + a language -> text.
+
+openvino.genai has no pipeline for this architecture, so its log-mel front end, greedy loop and
+detokeniser live here. One-way boundary (D-002): no app config, no session state, no terminal.
+"""
+
+import json
+import math
+import re
+from pathlib import Path
+
+import numpy as np
+
+SAMPLE_RATE = 16_000
+MAX_SECONDS = 35.0  # what the encoder was trained on
+HOP = 160
+FFT = 512
+MELS = 128
+PREEMPHASIS = 0.97
+# The encoder's input is padded to whole steps of this many 10 ms frames: every new length costs
+# the GPU plugin a kernel build.
+FRAME_STEP = 400
+# A decode loop would otherwise run to the model's 512 positions.
+TOKENS_PER_S = 16
+TOKENS_FLOOR = 32
+
+
+def _mel_filters() -> np.ndarray:
+    """Slaney-scale, area-normalised triangles over 0-8000 Hz, [FFT bins, MELS]."""
+    log_step = math.log(6.4) / 27  # the scale is linear to 1000 Hz = mel 15, then logarithmic
+    top = 15 + math.log(SAMPLE_RATE / 2 / 1000) / log_step
+    mels = np.linspace(0, top, MELS + 2)
+    edges = np.where(mels < 15, mels * 200 / 3, 1000 * np.exp(log_step * (mels - 15)))
+    low, centre, high = edges[:-2], edges[1:-1], edges[2:]
+    hz = np.linspace(0, SAMPLE_RATE / 2, FFT // 2 + 1)[:, None]
+    triangles = np.minimum((hz - low) / (centre - low), (high - hz) / (high - centre))
+    return np.maximum(0, triangles) * (2 / (high - low))
+
+
+_FILTERS = _mel_filters()
+_WINDOW = np.pad(np.hanning(400), (FFT - 400) // 2)
+
+
+def log_mel(samples: np.ndarray) -> np.ndarray:
+    """The model's input frames, [len(samples) // HOP, MELS], each bin normalised over the clip.
+
+    The reference first adds seeded torch noise of 1e-5, which numpy cannot draw. Left out: a
+    mel bin holds ~1e-9 of it, 18 dB under the 2^-24 the logarithm starts from.
+    """
+    x = np.append(samples[:1], samples[1:] - PREEMPHASIS * samples[:-1])
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(x, FFT // 2), FFT)[::HOP]
+    power = np.abs(np.fft.rfft(frames[: len(samples) // HOP] * _WINDOW)) ** 2
+    mel = np.log(power @ _FILTERS + 2.0**-24)
+    return ((mel - mel.mean(axis=0)) / (mel.std(axis=0, ddof=1) + 1e-5)).astype(np.float32)
+
+
+class CohereTranscriber:
+    """The int8 encoder + the stateful decoder, one clip at a time; not thread-safe."""
+
+    def __init__(self, model_dir: Path, device: str, cache_dir: Path | None = None):
+        import openvino  # noqa: PLC0415  -- only the level that uses it pays the import
+
+        spec = json.loads((model_dir / "tokenizer.json").read_text(encoding="utf-8"))
+        vocab: dict[str, int] = spec["model"]["vocab"]
+        special = {t["id"] for t in spec["added_tokens"] if t["special"]}
+        self._pieces = [b""] * len(vocab)
+        for piece, token in vocab.items():
+            if token in special:
+                continue
+            byte = re.fullmatch(r"<0x([0-9A-F]{2})>", piece)
+            text = piece.replace("▁", " ").encode()
+            self._pieces[token] = bytes.fromhex(byte[1]) if byte else text
+        self._prompts = {
+            language: [
+                vocab[piece]
+                for piece in (
+                    "▁",
+                    "<|startofcontext|>",
+                    "<|startoftranscript|>",
+                    "<|pnc|>",
+                    "<|verbatim|>",
+                    f"<|{language}|>",
+                )
+            ]
+            for language in ("ja", "en")
+        }
+        self._end = vocab["<|endoftext|>"]
+        core = openvino.Core()
+        config = {} if cache_dir is None else {"CACHE_DIR": str(cache_dir)}
+        self._encoder, self._decoder = (
+            core.compile_model(
+                model_dir / f"openvino_{part}_model.xml", device, config
+            ).create_infer_request()
+            for part in ("encoder", "decoder")
+        )
+        ports = self._decoder.get_compiled_model().inputs
+        names = [port.get_any_name() for port in ports]
+        self._cross = [name for name in names if name.startswith("cross_")]
+
+    def transcribe(self, samples: np.ndarray, language: str) -> str:
+        """The clip's text; "" where the model hears no speech."""
+        seconds = len(samples) / SAMPLE_RATE
+        if seconds > MAX_SECONDS:
+            raise ValueError(f"a clip of {seconds:.1f} s is longer than {MAX_SECONDS:.0f} s")
+        if len(samples) < 2 * HOP:
+            return ""  # the features are normalised over the clip: one frame has no spread
+        mel = log_mel(samples)
+        # The reference carries one masked frame past the clip's end, so the padding never is zero.
+        length = (len(mel) // FRAME_STEP + 1) * FRAME_STEP
+        padded = np.zeros((1, length, MELS), dtype=np.float32)
+        padded[0, : len(mel)] = mel
+        mask = np.zeros((1, length), dtype=np.int64)
+        mask[0, : len(mel)] = 1
+        self._encoder.infer({"input_features": padded, "attention_mask": mask})
+        for name in ("encoder_mask", *self._cross):
+            self._decoder.set_tensor(name, self._encoder.get_tensor(name))
+        self._decoder.reset_state()
+        step, heard, position = self._prompts[language], [], 0
+        while len(heard) < TOKENS_FLOOR + TOKENS_PER_S * seconds:
+            self._decoder.infer(
+                {
+                    "input_ids": np.array([step], dtype=np.int64),
+                    "position_ids": np.arange(position, position + len(step))[None],
+                    "beam_idx": np.zeros(1, dtype=np.int32),
+                }
+            )
+            token = int(self._decoder.get_tensor("logits").data[0, -1].argmax())
+            if token == self._end:
+                break
+            heard.append(token)
+            position += len(step)
+            step = [token]
+        text = b"".join(self._pieces[token] for token in heard).decode("utf-8", "replace")
+        return text.strip()

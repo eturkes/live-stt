@@ -30,6 +30,7 @@ import time
 import unicodedata
 from collections import deque
 from collections.abc import Mapping, MutableMapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -42,6 +43,7 @@ import sherpa_onnx
 import soundfile
 import soxr
 
+from cohere_asr import CohereTranscriber
 from streaming import Segment, StreamingProcessor
 
 SAMPLE_RATE = 16000  # VAD + recognizer rate; mic native rate is resampled to this
@@ -99,6 +101,8 @@ ENGINE_DIRS = {
     "whisper": MODELS_DIR / "openvino/whisper-ja-760m-int8-ov",
 }
 WHISPER_ENGINES = frozenset({"whisper"})  # OpenVINO-backed; the rest are sherpa-onnx
+COHERE_DIR = MODELS_DIR / "openvino/cohere-transcribe-2-int8-ov"
+COHERE_DEVICE = "GPU"  # the NPU holds whisper's partials
 # NPU is the default accelerator: unconditioned CER ties the GPU (long_form
 # 0.2321 vs 0.2292, retention 0.0686 vs 0.0695) at 1.7-2.1x real-time headroom.
 # The recogniser is never text-conditioned. openvino.genai's NPU pipeline
@@ -257,11 +261,13 @@ TRANSLATE_QUEUE_MAX = 50  # backlog cap; overflow drops the oldest (stalest) blo
 TRANSLATE_MAX_STALENESS_S = 15.0
 
 # Levels (--level): who hears the speech that is published. "local" = whisper alone. At
+# "medium" Cohere Transcribe 2.0 hears each settled piece on this machine's GPU and terra
+# translates it: the published source is a third nearer astra's on real meetings. At
 # "best" gpt-6.3-astra hears the AUDIO of each settled piece and answers with the source
 # line and its translation in one turn: 0 serious errors on 24 meeting pieces against 9
 # for whisper -> terra, because the hearing decides the English, not the translator
 # (levels.md). Whisper keeps the live partials and stands behind every piece.
-LEVELS = ("local", "best")
+LEVELS = ("local", "medium", "best")
 HEAR_MODEL = "gpt-6.3-astra"
 HEAR_STREAMS = 2  # app-servers hearing at once
 # Counted from the moment a piece settles, never from its turn's start: a slow turn then
@@ -895,7 +901,7 @@ class LanguageDetector:
         return lid_accept(*self.score(pcm))
 
 
-def check_models(engine: str, two_way: bool = False) -> str | None:
+def check_models(engine: str, two_way: bool = False, level: str = LEVELS[0]) -> str | None:
     """Check VAD/LID files + recogniser-directory markers; return an error or None.
 
     A recogniser marker does not certify its remaining weights or configuration.
@@ -908,6 +914,8 @@ def check_models(engine: str, two_way: bool = False) -> str | None:
     dirs = [d]
     if engine in WHISPER_ENGINES and (two_way or ASR_LANGUAGE == "en"):
         dirs = [WHISPER_EN_DIR] if ASR_LANGUAGE == "en" else [d, WHISPER_EN_DIR]
+    if level == "medium":
+        dirs.append(COHERE_DIR)
     missing += [path.name + "/" for path in dirs if not (path / marker).exists()]
     if two_way:
         for name in ("voxlingua107.onnx", "lang_map.json"):
@@ -2226,6 +2234,7 @@ class CodexHearer(CodexTranslator):
     role = "hearing"
     model = HEAR_MODEL
     line_limit = 1 << 24  # codex 0.179.0 sends the inline clip back in two item notes
+    banner = f"{HEAR_MODEL} via codex app-server"
 
     def __init__(self, seed: str = "", two_way: bool = False):
         super().__init__()  # no transcript: SecondHearer marks the leg, not each process
@@ -2286,7 +2295,7 @@ class CodexHearer(CodexTranslator):
         wrote = self._last("outputTokens") - self._last("reasoningOutputTokens")
         return self._last("inputTokens") + wrote
 
-    async def hear(self, pcm: np.ndarray) -> tuple[str, str] | None:
+    async def hear(self, pcm: np.ndarray, _language: str = "") -> tuple[str, str] | None:
         """One settled piece → (source line, translation), or None when it holds no speech."""
         leg = self._active_leg
         # A turn the server never named cannot be interrupted, and the next one on its thread
@@ -2308,6 +2317,91 @@ class CodexHearer(CodexTranslator):
         return lines
 
 
+class CohereHearer:
+    """The second hearer of --level medium: a larger recogniser on the GPU → the source line.
+
+    A decode cannot be interrupted, so one that outlives its ask keeps the thread: the same
+    piece asked again waits on for it, and any other piece is refused at once. Strikes,
+    backoff and their constants are the codex legs'.
+    """
+
+    banner = f"Cohere Transcribe 2.0 on OpenVINO {COHERE_DEVICE}"
+
+    def __init__(self):
+        self.enabled = False
+        self._closing = False
+        self._model: CohereTranscriber | None = None
+        self._thread = ThreadPoolExecutor(1, "cohere")
+        self._clip: np.ndarray | None = None  # what the last decode heard
+        self._decode: asyncio.Future[str] | None = None
+        self._failures = 0
+        self._recover_at = 0.0
+        self._recover_wait = TRANSLATE_RECOVERY_WAIT_S
+
+    async def start(self) -> bool:
+        try:
+            await self._transcribe(np.zeros(SAMPLE_RATE, dtype=np.float32), "ja")
+        except Exception as e:
+            logger.warning("no second hearer (%s); local text until it answers", failure_cause(e))
+            return False
+        self.enabled = True
+        return True
+
+    def _load_and_decode(self, pcm: np.ndarray, language: str) -> str:
+        if self._model is None:
+            cache = OPENVINO_CACHE_DIR / COHERE_DEVICE
+            cache.mkdir(parents=True, exist_ok=True)
+            self._model = CohereTranscriber(COHERE_DIR, COHERE_DEVICE, cache)
+        return self._model.transcribe(pcm, language)
+
+    async def _transcribe(self, pcm: np.ndarray, language: str) -> str:
+        if self._decode is None or pcm is not self._clip:
+            if self._decode is not None and not self._decode.done():
+                raise RuntimeError("the decode before this one still runs")
+            self._clip = pcm
+            self._decode = asyncio.get_running_loop().run_in_executor(
+                self._thread, self._load_and_decode, pcm, language
+            )
+        try:
+            # Shielded: a cancelled executor future reads as done while its thread runs on.
+            return await asyncio.shield(self._decode)
+        except Exception:
+            self._clip = None  # asked again, it is decoded again
+            raise
+
+    async def hear(self, pcm: np.ndarray, language: str) -> tuple[str, None] | None:
+        """One settled piece → (source line, None), or None when the local text must stand."""
+        text = await self._transcribe(pcm, language)
+        self._failures = 0
+        self._recover_wait = TRANSLATE_RECOVERY_WAIT_S
+        if defect := caption_defect(text, language):
+            logger.warning("the second hearer's text is refused: %s", defect)
+            return None
+        return (text, None) if _WORD_CHAR.search(text) else None
+
+    async def _strike(self, e: Exception) -> None:
+        self._failures += 1
+        if self._failures >= TRANSLATE_MAX_FAILURES and self.enabled:
+            self.enabled = False
+            logger.error("the second hearer is off: %s", failure_cause(e))
+        else:
+            logger.warning("hearing failed (%s)", failure_cause(e))
+
+    async def _recover(self) -> bool:
+        """One attempt per backoff; only a piece that is heard ends the backoff."""
+        if self._closing or time.monotonic() < self._recover_at:
+            return False
+        self._recover_at = time.monotonic() + self._recover_wait
+        self._recover_wait = min(self._recover_wait * 2, TRANSLATE_RECOVERY_WAIT_MAX_S)
+        self._failures = 0
+        return await self.start()
+
+    async def close(self) -> None:
+        self.enabled = False
+        self._closing = True
+        self._thread.shutdown(wait=False, cancel_futures=True)
+
+
 @dataclass(eq=False)
 class _Piece:
     """One settled piece on its way through the second hearer."""
@@ -2317,7 +2411,8 @@ class _Piece:
     held: bool  # that token was held, not detected
     pcm: np.ndarray
     settled_at: float
-    answer: asyncio.Future  # (source line, translation), or None = the local text stands
+    # (source line, its translation or None = the text leg's), or None = the local text stands
+    answer: asyncio.Future
     asked: int = 0
 
     def left(self) -> float:
@@ -2337,8 +2432,11 @@ class SecondHearer:
     one attempt inside an outage would hold every source line for it.
     """
 
-    def __init__(self, backends, state, output_file, translator=None, context=None):
-        self.backends: list[CodexHearer] = list(backends)
+    def __init__(
+        self, backends, state, output_file, translator=None, context=None, level=LEVELS[-1]
+    ):
+        self.backends: list[CodexHearer | CohereHearer] = list(backends)
+        self.level = level
         self.state = state
         self.output_file = output_file
         self.translator = translator
@@ -2346,8 +2444,8 @@ class SecondHearer:
         self.queue: asyncio.Queue[_Piece | None] = asyncio.Queue()
         self._todo: list[_Piece] = []  # not being heard now, oldest first
         self._waiting: deque[str] = deque()
-        self._busy: dict[CodexHearer, asyncio.Task] = {}
-        self._recovery: dict[CodexHearer, asyncio.Task] = {}
+        self._busy: dict[CodexHearer | CohereHearer, asyncio.Task] = {}
+        self._recovery: dict[CodexHearer | CohereHearer, asyncio.Task] = {}
         self._on = True  # what the transcript's last marker says
         self._closed = False
         self._seq = 0
@@ -2392,20 +2490,21 @@ class SecondHearer:
                 self._settle(self._todo.pop(0), None)
 
     @staticmethod
-    def _settle(piece: _Piece, lines: tuple[str, str] | None) -> None:
+    def _settle(piece: _Piece, lines: tuple[str, str | None] | None) -> None:
         if not piece.answer.done():  # done = its deadline already published the local text
             piece.answer.set_result(lines)
 
-    async def _recover(self, backend: CodexHearer) -> None:
+    async def _recover(self, backend: CodexHearer | CohereHearer) -> None:
         if await backend._recover():
             self._dispatch()
 
-    async def _ask(self, backend: CodexHearer, piece: _Piece) -> None:
+    async def _ask(self, backend: CodexHearer | CohereHearer, piece: _Piece) -> None:
         piece.asked += 1
         failure = None
         try:
             try:
-                lines = await asyncio.wait_for(backend.hear(piece.pcm), HEAR_STALL_S)
+                heard = backend.hear(piece.pcm, piece.language)
+                lines = await asyncio.wait_for(heard, HEAR_STALL_S)
                 self._settle(piece, lines)
             except Exception as e:
                 failure = e
@@ -2434,7 +2533,7 @@ class SecondHearer:
                 self._waiting.popleft()
                 self.state.waiting = "".join(self._waiting)
                 if lines is not None:
-                    self._publish(*lines)
+                    self._publish(piece, *lines)
                 else:
                     self._publish_local(piece)
         except Exception:
@@ -2443,7 +2542,7 @@ class SecondHearer:
 
     def _next(self) -> int:
         if not self._seq:
-            emit_note("level: best", self.output_file)
+            emit_note(f"level: {self.level}", self.output_file)
         on = any(backend.enabled for backend in self.backends)
         if on != self._on:
             self._on = on
@@ -2451,14 +2550,19 @@ class SecondHearer:
         self._seq += 1
         return self._seq
 
-    def _publish(self, source: str, target: str) -> None:
+    def _publish(self, piece: _Piece, source: str, target: str | None) -> None:
         seq = self._next()
-        emit_line("SRC", seq, source, self.output_file)
-        emit_line("TGT", seq, target, self.output_file)
-        # The glossary serves the translator that takes over when this hearer fails.
+        if target is None:
+            to = self.output_file, self.translator
+            publish_source(seq, source, piece.language, piece.held, *to)
+        else:
+            emit_line("SRC", seq, source, self.output_file)
+            emit_line("TGT", seq, target, self.output_file)
+        # The glossary serves the translator: at medium every turn of it, at best those it
+        # takes over. It learns from its own answers by itself.
         if self.context is not None:
             self.context.observe_ja(source)
-            if _script(source) == "ja":
+            if target is not None and _script(source) == "ja":
                 self.context.observe_en(source, target)
 
     def _publish_local(self, piece: _Piece) -> None:
@@ -3398,13 +3502,20 @@ async def run_session(args):
             print("Translation: disabled (--no-translate)")
 
         hearer = None
-        if getattr(args, "level", LEVELS[0]) == "best":
+        level = getattr(args, "level", LEVELS[0])
+        if level != LEVELS[0]:
             two_way = getattr(args, "two_way", False)
-            backends = [CodexHearer(context.seed, two_way) for _ in range(HEAR_STREAMS)]
-            hearer = SecondHearer(backends, state, output_file, translator, context)
+            backends = (
+                [CodexHearer(context.seed, two_way) for _ in range(HEAR_STREAMS)]
+                if level == "best"
+                else [CohereHearer()]
+            )
+            hearer = SecondHearer(backends, state, output_file, translator, context, level)
             cleanup.push_async_callback(hearer.close)
+            if level == "medium":  # a first compile takes minutes, silent without this
+                print("Loading Cohere Transcribe 2.0...")
             if any(await asyncio.gather(*(backend.start() for backend in backends))):
-                print(f"Hearing: {HEAR_MODEL} via codex app-server")
+                print(f"Hearing: {backends[0].banner}")
             else:
                 print("Hearing: unavailable (local text until it answers, see log)")
 
@@ -3558,7 +3669,9 @@ def main():
         default=LEVELS[0],
         help=(
             f"Quality level (default: {LEVELS[0]}). At local, speech recognition runs on this "
-            f"computer alone. At best, {HEAR_MODEL} hears the audio of each settled piece of "
+            "computer's NPU alone. At medium, a larger model on the GPU of this computer hears "
+            "each settled piece of speech again and writes the source line. "
+            f"At best, {HEAR_MODEL} hears the audio of each settled piece of "
             "speech and writes both lines. This uses much more of the ChatGPT plan, and the "
             "lines come later. When the answer is late, the local text is used."
         ),
@@ -3658,9 +3771,11 @@ def main():
         parser.error("--two-way cannot be used with --source-lang")
     if args.two_way and args.engine not in WHISPER_ENGINES:
         parser.error("--two-way requires --engine whisper; sherpa engines are Japanese-only")
-    if args.level != LEVELS[0]:
-        if args.engine not in WHISPER_ENGINES:
-            parser.error(f"--level {args.level} requires --engine whisper")
+    if args.level != LEVELS[0] and args.engine not in WHISPER_ENGINES:
+        parser.error(f"--level {args.level} requires --engine whisper")
+    if args.level == "medium" and args.asr_device == COHERE_DEVICE:
+        parser.error(f"--level medium cannot be used with --asr-device {COHERE_DEVICE}")
+    if args.level == "best":
         if args.source_lang == "en":
             parser.error(
                 f"--level {args.level} cannot be used with --source-lang en; use --two-way"
@@ -3693,14 +3808,17 @@ def _run_cli(args):
             print(sd.query_devices())
         return
 
-    model_error = check_models(args.engine, args.two_way)
-    err = model_error or check_device(args.engine, args.asr_device)
+    level = getattr(args, "level", LEVELS[0])
+    err = check_models(args.engine, args.two_way, level)
+    err = err or check_device(args.engine, args.asr_device)
+    if level == "medium":
+        err = err or check_device(args.engine, COHERE_DEVICE)
     if err:
         print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
 
     backend = f"OpenVINO {args.asr_device}" if args.engine in WHISPER_ENGINES else "sherpa-onnx"
-    if getattr(args, "level", LEVELS[0]) == LEVELS[0]:
+    if level == LEVELS[0]:
         print(f"Engine: {args.engine} (local {backend}; speech recognition runs offline)")
     else:
         print(f"Engine: {args.engine} (local {backend}; partial text and stand-in captions)")

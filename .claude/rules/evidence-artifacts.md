@@ -221,9 +221,9 @@ because they replay committed traces — a fresh clone runs them in under a seco
   seen on the real server: shipped opened as a default thread → 1, control isolated → 2, codex 0.178.0
   → 1. The user's own MCP servers are switched off for the run. `test_thread_isolation.py` locks
   `model_input`, the reader both probes' request verdict rests on, over five body shapes.
-- `eval_levels.py` — `--level best` as a live session (`levels.md`): the real worker on the NPU, two real hearers,
-  the real text leg, audio fed at the speed of speech; legs `long_form` (§01 + §03, one-way) + `bilingual` (30 + 30
-  FLEURS clips in turn, `--two-way`). Exit 1 = a missed bar, printed; `drop` > 0 voids the CER, not the latency:
+- `eval_levels.py` — `--level best|medium` as a live session (`levels.md`): the real worker on the NPU, the level's
+  real hearers (medium: + the GPU, at a time the user names), the real text leg, audio fed at the speed of
+  speech; legs `long_form` (§01 + §03, one-way) + `bilingual` (30 + 30 FLEURS clips in turn, `--two-way`). Exit 1 = a missed bar, printed; `drop` > 0 voids the CER, not the latency:
   the machine lost the audio (`decode_s` max names the span). ~20 min, NPU + network + ChatGPT quota.
 - `eval_power_cut.py` + `test_power_cut.py` — are slow NPU decodes the firmware's power cut
   (`openvino-accel.md`)? One decode per second beside a 0.2 s reading of the limit; `--hogs N` makes the heat,
@@ -553,7 +553,7 @@ uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls
 uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
 uv run python tests/eval_thread_isolation.py            # does a translator thread hold a tool, ~1 min
 uv run python tests/eval_power_cut.py [--hogs N]        # slow decodes = the laptop's power cut?, 5 min
-uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--legs L] [--json F]  # --level best, ~20 min
+uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--level best|medium] [--legs L] [--json F]  # ~20 min
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]
 uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/fetch_real_clips.py
 ```

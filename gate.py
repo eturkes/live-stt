@@ -46,7 +46,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from itertools import takewhile
 
-PROD_FILES = ["live_stt.py", "replay.py", "cer.py", "streaming.py", "session_report.py"]
+PROD_FILES = [
+    "live_stt.py",
+    "replay.py",
+    "cer.py",
+    "streaming.py",
+    "cohere_asr.py",
+    "session_report.py",
+]
 # uvx is self-contained and version-pinned, so pyright needs no install of its own.
 PYRIGHT = ["uvx", "pyright@1.1.414", "--project", "."]
 # `ruff` is not on PATH; the module form works from any environment that has it.

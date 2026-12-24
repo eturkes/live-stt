@@ -1,6 +1,6 @@
 # Orientation
 
-Real-time Japanese STT + English translation. STT is fully local, no API keys, at the default level; `--level best` adds a cloud hearer on the ChatGPT login (D-009; `levels.md`). Personal
+Real-time Japanese STT + English translation. STT is fully local, no API keys, at the default level; `--level medium` adds a larger local hearer on the GPU, `--level best` a cloud hearer on the ChatGPT login (D-009; `levels.md`). Personal
 single-user tool at 0.1.0: performance is the bar — skip robustness and flexibility aimed at
 unpredictable users or use-cases. One developer (agent), one user.
 
@@ -18,6 +18,7 @@ codex degrades to source-only — a hard requirement, never a cloud fallback.
 
 - `live_stt.py` — the whole app; the constants at its top are the config surface.
 - `streaming.py` — model-independent growing-audio buffer + LocalAgreement-2 policy; injected decoder.
+- `cohere_asr.py` — `--level medium`'s recogniser: 16 kHz samples + a language → text on OpenVINO.
 - `gate.py` — the executable quality gate. `replay.py` — WAV → real `worker` replay (D-014).
   `cer.py` — the shared `normalize`/`alignment`/`align` scoring primitive, pure stdlib.
 - `tests/` — fast locks, on-demand `eval_*.py` evaluators, committed corpora + traces.
@@ -77,8 +78,8 @@ rules files, numbering monotonic with gaps where a rule died; keep an id while a
   mature guarded code correctly yields almost nothing — record the rejects in `spec.md` instead of
   manufacturing edits against the pink-elephant pull (L-019).
 - D-002 — one file. A further split needs a cohesive one-way subsystem boundary named out loud;
-  `streaming.py` owns the audio-buffer/agreement policy behind an injected decoder, with no
-  app config, session state or shutdown coupling. Feeder/decoder stages share config, state,
+  `streaming.py` owns the audio-buffer/agreement policy behind an injected decoder, `cohere_asr.py`
+  one model's front end + decode loop, neither with app config, session state or shutdown coupling. Feeder/decoder stages share config, state,
   replay hooks + shutdown order → they stay together. Revisit on an actual navigation failure.
 - A single user preference is state, not an `always` law: record placement and config choices with
   their source, and ask before reversing one (L-008).

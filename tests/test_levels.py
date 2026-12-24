@@ -104,7 +104,7 @@ class _Backend:
         self.strike_s = 0.0
         self.recover: asyncio.Event | None = None
 
-    async def hear(self, pcm: np.ndarray):
+    async def hear(self, pcm: np.ndarray, _language: str):
         self.heard.append(len(pcm))
         answers = self.script[len(pcm)]
         answer = answers.pop(0) if len(answers) > 1 else answers[0]
@@ -144,7 +144,7 @@ class _Translator:
         self.submitted.append((seq, text, source))
 
 
-def _slot(monkeypatch, *backends: _Backend, context=None):
+def _slot(monkeypatch, *backends: Any, context=None):
     lines: list[str] = []
 
     def emit(tag, seq, text, _file, *, held=False) -> None:
@@ -297,7 +297,7 @@ def test_a_server_that_dies_in_a_turn_recovers_after_that_turn_is_wound_up(monke
     events: list[str] = []
 
     class Dying(_Backend):
-        async def hear(self, pcm: np.ndarray):
+        async def hear(self, pcm: np.ndarray, _language: str):
             self.enabled = False
             raise RuntimeError("codex app-server exited")
 
@@ -952,6 +952,7 @@ class _Hearer:
 
     made: list[_Hearer] = []
     starts = True
+    banner = live_stt.CodexHearer.banner
 
     def __init__(self, seed: str = "", two_way: bool = False):
         self.seed, self.two_way, self.enabled = seed, two_way, self.starts
@@ -961,7 +962,7 @@ class _Hearer:
     async def start(self) -> bool:
         return self.starts
 
-    async def hear(self, _pcm) -> tuple[str, str]:
+    async def hear(self, _pcm, _language) -> tuple[str, str]:
         return "聞きました。", "Heard."
 
     async def _recover(self) -> bool:

@@ -1303,7 +1303,7 @@ def run_cli(monkeypatch, *argv):
     seen = {}
     monkeypatch.setattr(sys, "argv", ["live-stt", *argv])
 
-    def check_models(engine, two_way=False):
+    def check_models(engine, two_way=False, _level="local"):
         seen["preflight"] = engine
         return None
 

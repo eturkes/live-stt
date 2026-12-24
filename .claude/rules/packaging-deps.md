@@ -16,7 +16,7 @@ paths:
 # Packaging + dependency maintenance
 
 **Two packaging traps, fixed, never reintroduce.** The wheel `only-include` must list **every**
-production module (`live_stt.py` + `streaming.py`) — a missing one installs cleanly and fails at
+production module (`live_stt.py`, `streaming.py`, `cohere_asr.py`) — a missing one installs cleanly and fails at
 import, which an editable install hides. Every sdist `include` pattern must be **root-anchored with a
 leading `/`**: unanchored `README.md` matched at every depth and pulled third-party copies out of a
 stale `.venv-npu` tree, making the member list depend on local state.

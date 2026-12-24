@@ -7,10 +7,10 @@ speak (partials on the meter status line); one settled piece of speech = one num
 one translation turn, `TGT n:` ~1 s later; a long utterance publishes piece by piece as its segments
 settle; every run saves a transcript.
 
-- **Three levels of hearing and translation, chosen per run**; Local and Best exist today. **Local**,
-  the default. **Medium** = a medium-cost cloud transcription, with the translation model Local
-  uses. **Best** = the most accurate transcription and the best translation model, at high cost, for
-  when I really need this tool performing the best it possibly can.
+- **Three levels of hearing and translation, chosen per run.** **Local**, the default. **Medium** = a
+  larger, more accurate recogniser on this machine's GPU, with the translation model Local uses.
+  **Best** = the most accurate transcription and the best translation model, at high cost, for when I
+  really need this tool performing the best it possibly can.
 - Local hearing stays fully local, no API keys, no cloud fallback ever: silero VAD → VAC controller
   → whisper int8 on the Intel NPU via OpenVINO — whisper-ja-760M for Japanese, large-v3-turbo for
   English. The NPU setup stays the default and the multitasking mode; `--asr-device GPU` switches to
@@ -39,6 +39,7 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   rc 0. Mic + terminal paths → `live-smoke.md` (L-004).
 - `streaming.py` — model-independent growing-audio buffer + LocalAgreement-2 policy; injected
   decoder.
+- `cohere_asr.py` — `--level medium`'s recogniser: 16 kHz samples + a language → text on OpenVINO.
 - `gate.py` — THE gate, 8 blocking steps, hermetic. `uv run --no-sync python gate.py` (`--only NAME`,
   `-v`). Green = 8 pass, the pytest step skipping exactly the 2 whisper replay goldens (NPU + GPU
   mode), which need the accel prelude. Each step run appends a row to the gitignored
@@ -62,7 +63,7 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   `eval_retention.py`, `eval_asr_screen.py` (the GPU-mode recogniser screen),
   `eval_playback_silence.py` (playback's digital-silence arms), `eval_translate_repeat.py`,
   `eval_translator_ab.py` (the translation leg's model × effort latency screen),
-  `eval_thread_isolation.py` (what a translator thread can reach), `eval_levels.py` (`--level best` over
+  `eval_thread_isolation.py` (what a translator thread can reach), `eval_levels.py` (`--level best|medium` over
   two real-time sessions: CER, latency, fallbacks),
   `eval_power_cut.py` (slow NPU decodes against the laptop's power cut) need weights, a corpus or the real translator; `eval_playback_routing.py` drives `--playback` against a private
   PipeWire graph (sudo + PipeWire tools, no audio hardware), `--e2e two-way --asr-device GPU
@@ -89,17 +90,18 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
 
 Detail → `.claude/rules/`, which each `D-###` names.
 
-- **D-009** Three levels, chosen per run (user ruling 12-24); **Local + Best are built** (`--level`),
-  Medium = a queue row. **Local**, the default = hearing on this machine, no API key, for latency +
-  reliability, never privacy: audio may leave the machine. **Medium** = a medium-cost cloud
-  recogniser, translation as at Local. **Best** = the most accurate measured recogniser + the best
+- **D-009** Three levels, chosen per run (user ruling 12-24), all built (`--level`); Best + Medium each
+  owe one run on the live machine (a queue row). **Local**, the default = hearing on this machine, no
+  API key, for latency + reliability, never privacy: audio may leave the machine. **Medium** = Cohere
+  Transcribe 2.0 on this laptop's GPU, whisper's partials staying on the NPU (user ruling 12-25: free,
+  no account, no uplink), translation as at Local. **Best** = the most accurate measured recogniser + the best
   measured translator = `gpt-6.3-astra` for both, one turn from the audio (measured 12-25: the hearing
   decides the English; ChatGPT's and Google's live voice models are refused). Bounds (user
   rulings 12-24): `gpt-6.3-astra` is too costly below Best; a cheaper GPT model is welcome; no
   further subscription; API prices at Best alone; Gemini Carbon never (slow, not worth its cost);
   Google's terms bind → Antigravity never serves as a recogniser backend; a free Gemini API key
   hears public audio alone. Codex absent or failing → source-only degrade; Local never falls back to
-  the cloud, and at Best the local text stands behind every piece within 12 s. Shape + evidence →
+  the cloud, and above it the local text stands behind every piece within 12 s. Shape + evidence →
   `levels.md`. **D-011** translation at Local +
   Medium = persistent `codex app-server`, `gpt-6.1-terra` at `low` (user ruling 11-05: JA→EN quality
   edge, speed unresolved; `translation-leg.md`).
@@ -143,8 +145,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   §01+§03 0.2486 → 0.2153, FLEURS-en 0.0255 → 0.0482, quiet per-update p90 0.761 s. kotoba-v2.0 eliminated
   on every arm (EN 0.9945, retention 0.2238); 1.5B by the first WIN leg (FLEURS-ja 0.0560 > 0.0499),
   its VAC/long-form/jfk arms deliberately not run (whole-clip decode p50 1.751 s vs turbo 0.776 s).
-- **D-002** one file: `live_stt.py` + `streaming.py`. A further split needs a cohesive one-way
-  subsystem boundary named out loud. **D-006** never re-densify `live_stt.py` for "LLM readability".
+- **D-002** one file: `live_stt.py` + `streaming.py` + `cohere_asr.py` (one model's front end + decode
+  loop). A further split needs a cohesive one-way subsystem boundary named out loud. **D-006** never re-densify `live_stt.py` for "LLM readability".
 - **D-014** deterministic WAV replay is the regression harness. **D-015** `observe_en` learns an
   English rendering keyed on the JA string the recogniser produced.
 - **D-007** pre-commit via `.githooks/` + `core.hooksPath`, not the `pre-commit` framework.
@@ -232,7 +234,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   09-24 capture's drops; shapes, numbers and the `live` backpressure arm → `asr-pipeline.md`.
 - **A hot laptop stalls every level, and live-stt says so**: beside other programs, a light load
   included, the firmware cuts the chip from 20 W to 6 W for ~110 s, one NPU decode then takes 10-46 s and
-  captured audio is lost, at Best too → the meter logs the cut and its end, nothing more (`openvino-accel.md`).
+  captured audio is lost, above Local too → the meter logs the cut and its end, nothing more (`openvino-accel.md`).
 - **`--playback` captions what the computer plays** (user request: a Zoom call), default OFF:
   PortAudio's exact-name `pipewire` input (PipeWire's ALSA plugin) under
   `PIPEWIRE_ALSA='{ stream.capture.sink=true }'`, no target → WirePlumber links the default
@@ -320,7 +322,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - Never met a mic: M14's `_respawn` arm, the `-- translation disabled` marker, the SIGHUP shutdown,
     `LeveledVad` on quiet (−44 dBFS) far speech + an empty room, GPU mode, `--playback` on the host.
     Live-validated: `_probe`, `live-smoke.md` items 2, 5 + 6, the publication screen's latin arm,
-    the VAD segment drain and the `--save-log` peak timeline; items 1, 3, 4, 7, 8, 9, 10, 11 + 12 stay
+    the VAD segment drain and the `--save-log` peak timeline; items 1, 3, 4 + 7-13 stay
     the user's to run.
 - [ ] **2** Playback leveling across digital silence
   - Waits on a real call (user ruling): `live-smoke.md` item 11 with `--save-audio` showing
@@ -335,10 +337,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
   user's later rulings verbatim + the resume checklist (order, commands, final-message list, cleanup) =
   `.scratch/tasks.md`, its last block = authoritative
   - Next: `tests/eval_levels.py` both legs on a cool, quiet machine = Best's owed acceptance; the
-    user's word on a GPU time → Medium's device check, beam search.
+    user's word on a GPU time → `tests/eval_levels.py --level medium`, beam search.
 - [ ] **5** Cloud hearing beside the local recogniser
-  - Best is built behind `--level best`, its real-session run owed; Medium = Cohere Transcribe 2.0 on this
-    laptop's GPU (user ruling 12-25), its device check at a time the user names; accept →
+  - Both levels are built; owed = one run each of `tests/eval_levels.py`: Best on a cool, quiet laptop,
+    Medium (`--level medium`, loads the GPU) at a time the user names; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;

@@ -2,15 +2,18 @@
 paths:
   - "live_stt.py"
   - "session_report.py"
+  - "cohere_asr.py"
   - "tests/test_levels.py"
+  - "tests/test_medium_level.py"
+  - "tests/test_cohere_asr.py"
   - "tests/eval_levels.py"
 ---
 
 # Quality levels — `--level` (D-009)
 
-**Local** = whisper alone, the default: nothing below is constructed. **Best** = built, this file's first
-half. **Medium** = unbuilt (`.agent/deferred.md` → *Cloud hearing beside the local recogniser*). Second half =
-the record that chose the hearers.
+**Local** = whisper alone, the default: nothing below is constructed. **Best** + **Medium** = one slot,
+`SecondHearer`, over two backends; each owes a run on the live machine (`.agent/deferred.md` → *Cloud hearing
+beside the local recogniser*). Last part = the record that chose the hearers.
 
 ## Best — the shape
 
@@ -74,6 +77,46 @@ The first line of a run is preceded by `-- level: best`.
 Parse errors: a sherpa engine, `--source-lang en`, `--no-translate`. Locks: `tests/test_levels.py`, each rule red with
 its line neutralized.
 
+## Medium — what differs
+
+One `CohereHearer` = Cohere Transcribe 2.0 on this machine's GPU (user ruling 12-25: free, no account, no
+uplink), whisper's partials staying on the NPU. It returns the source line alone → terra translates it as at
+Local, under the piece's own label + held mark; order, deadline, local floor, markers = the slot's, above.
+
+- **Runtime = `cohere_asr.py`** (D-002's named boundary: 16 kHz samples + a language → text; no app config, no
+  session state): `openvino_genai` has no pipeline for the architecture → numpy log-mel, encoder, greedy loop
+  over the stateful decoder, detokeniser. Weights = Malbit-M's int8 IR, pinned in `models/README.md`. No new
+  dependency. The reference extractor's dither stays out (18 dB under the log floor).
+- **It is the reference, and better on settled pieces than on whole cuts** (Colab, OpenVINO 2026.5.1 CPU against
+  transformers fp32): text identical on 129 of 129 settled pieces, 393 of 406 whole clips. Reading | char CER:
+
+  | hearer | settled, narration | settled, pause-free probe | FLEURS-ja 150 | FLEURS-en 150 char |
+  | --- | --- | --- | --- | --- |
+  | int8, this runtime | **0.0484** / 0.2217 | **0.0039** / 0.0592 | 0.0188 / 0.0257 | 0.0174 |
+  | fp32 reference | 0.0484 / 0.2217 | 0.0039 / 0.0592 | 0.0192 / 0.0255 | 0.0172 |
+  | 760M (turbo for English), live path | 0.0500 / 0.2153 | 0.0143 / 0.0532 | 0.0333 / 0.0469 | 0.0247 |
+
+  The `clean` transcript mode returned the `verbatim` text on all 129; no language token
+  (`<|unklang|>`) reads 0.0468 → unused, the label being settled upstream.
+- **Input padded to whole steps of `FRAME_STEP`=4 s**, one masked frame at least as the reference has: the GPU builds
+  kernels per input length. Padded = unpadded text on 206 of 210 clips, narration 0.0484 | 0.0480. The step is
+  a guess until the GPU has run it.
+- **A decode cannot be interrupted** → one thread, and a decode that outlives its ask (`HEAR_STALL_S`) keeps it: the
+  second ask of the same piece waits on for the same decode, any other piece is refused at once (a strike), so
+  nothing queues behind a hung GPU. Three strikes → off, pieces go local without a wait; one probe (load what is
+  not loaded + 1 s of silence) per backoff, and **only a piece that was heard ends the backoff**: a slow machine
+  answers the probe and fails every piece, which would cost three deadlines per 5 s cycle.
+- **A text the caption screen refuses, an empty one or bare punctuation → the local text, no strike**: English in
+  a one-way session is not the hearer's failure. The latin rule therefore holds here as at Local.
+- Preflight: the weights dir + the GPU, at this level alone. Parse errors: a sherpa engine, `--asr-device GPU` (the
+  chip is Cohere's). `--no-translate` + `--source-lang en` stand: this hearer only hears.
+- **Unmeasured until the user names a GPU time**: decode latency, the first decode of each padded length, whether it
+  keeps up beside whisper on the NPU, a video call or a power cut; GPU f16 against this record's CPU f32. One
+  command: `tests/eval_levels.py --level medium`.
+
+Locks: `tests/test_medium_level.py`, `tests/test_cohere_asr.py` (features against rows of the reference extractor,
+`tests/cohere_features.json`).
+
 ## What hears best — the record
 
 **User ruling 12-24:** the recogniser is local for latency + reliability, on the assumption that no
@@ -112,9 +155,9 @@ over 66 min of Japanese speech from 9 of the user's `--save-audio` recordings (n
 - **Cohere Transcribe 2.0** (rev `e7a14c4`, 2B, Apache-2.0) = the strongest free model: −33 % distance, 0
   whole utterances dropped, T4 fp32 decode p50 0.715 s; it loses the narration at reading level. A CTC
   aligner times each Japanese token (80 ms; 10 ms with its boundary head), which the 03-2026 model of
-  `## GPU mode` lacks. OpenVINO builds exist (Malbit-M/Cohere-Transcribe-2-OpenVINO int8 encoder 2.0 GB;
-  jinhwan000/cohere-transcribe-2.0-engine-ov `single_*` graphs "run on an Intel Arc 130V (integrated, about
-  6 GB of shared GPU memory)"); none has run here.
+  `## GPU mode` lacks. OpenVINO builds: Malbit-M/Cohere-Transcribe-2-OpenVINO (Medium's), and as a fallback
+  jinhwan000/cohere-transcribe-2.0-engine-ov, whose `single_*` graphs "run on an Intel Arc 130V (integrated, about
+  6 GB of shared GPU memory)".
 - **gpt-live is REFUSED as a hearer** — codex's realtime voice (`thread/realtime/start`, `version: v3`,
   `transport: webrtc`, words on the `oai-events` data channel 0.2-0.5 s behind speech) runs on the
   ChatGPT login without a key, ~2.5 h of audio per weekly point, 2 h per call. It is the best of all on

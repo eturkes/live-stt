@@ -122,6 +122,7 @@ def test_production_pyright_file_list():
         "replay.py",
         "cer.py",
         "streaming.py",
+        "cohere_asr.py",
         "session_report.py",
     ]
     argv = {s.name: s.argv for s in steps()}["pyright"]

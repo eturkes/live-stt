@@ -12,7 +12,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
 1. **Live-mic validation pass** — user-only (L-004): M14's `_respawn` arm, the degrade marker and
    the SIGHUP shutdown have never met a mic (`_probe` has); standing debt = `live-smoke.md` items 1,
    3, 4 (latency feel), 7 (Ctrl+C mid-decode), 8 (`-o`), 9 (quiet far speech + empty room), 10 (GPU
-   mode), 11 (`--playback` in a real call), 12 (`--level best` in the room) and a multi-hour soak. No tier applies: the row ships
+   mode), 11 (`--playback` in a real call), 12 + 13 (`--level best`, `--level medium` in the room) and a multi-hour soak. No tier applies: the row ships
    nothing, and a defect it finds becomes its own row with its own tier.
    **Accept:** the user runs `live-smoke.md` and reports; each item lands verified or defective.
 
@@ -55,20 +55,18 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Cloud hearing beside the local recogniser** — Medium of D-009 is unbuilt, Best is built
-   (`--level best`, `levels.md`) with one check owed. **Medium's hearer = Cohere Transcribe 2.0 on this
-   machine's GPU** (user ruling 12-25), then terra (2 serious errors on 24 meeting pieces against 9
-   today, −33 % distance to astra's text; free, no account, no uplink), over the same `SecondHearer` slot, its
-   backend returning the source line alone. Its latency + load here are unmeasured → the user says when
-   (12-25: "I will tell you when"); everything but that check is agent-side. Tier `kernel`.
-   **Accept, Best:** `tests/eval_levels.py` exits 0 on a quiet machine (both legs: `drop` 0, a `TGT` per `SRC`, reading
-   CER within 0.005 of astra's clip record — narration 0.0412, FLEURS-ja 0.0167 — English no worse than
-   turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s). Two runs void so far, the audio lost to the
-   laptop's power cut (`openvino-accel.md`): start under 63 °C with no other heavy job, latency there 2.66 | 3.39 s.
-   **Accept, Medium:** a `--level medium`; with Local + Best byte-identical; on, over the same legs: a `TGT` per
-   `SRC`, reading CER within 0.005 of Cohere's clip record (0.0651), p50 <= 4 s, p90 <= 6 s, the GPU decode
-   keeping up beside whisper on the NPU; a hearer that dies or lags → the local text inside the deadline;
-   red-first tests per failure path; README + `live-smoke.md` name it.
+5. **Cloud hearing beside the local recogniser** — `--level best` (gpt-6.3-astra in the cloud) and
+   `--level medium` (Cohere Transcribe 2.0 on this machine's GPU, user ruling 12-25) are built + locked
+   (`levels.md`); each owes one run of the real thing. Best: two runs void so far, the audio lost to the
+   laptop's power cut (`openvino-accel.md`). Medium: never ran on the GPU; the user says when (12-25: "I
+   will tell you when"). Tier `kernel`.
+   **Accept, Best:** `tests/eval_levels.py` exits 0, started under 63 °C with no other heavy job (both legs: `drop` 0, a
+   `TGT` per `SRC`, reading CER within 0.005 of astra's clip record — narration 0.0412, FLEURS-ja 0.0167 — English
+   no worse than turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s).
+   **Accept, Medium:** `tests/eval_levels.py --level medium` exits 0 under the same conditions, over the same legs, CER
+   within 0.005 of Cohere's record on the same pieces (narration 0.0484, FLEURS-ja 0.0192), whisper's NPU update p90
+   inside its 1 s cadence beside it. A miss on latency → `FRAME_STEP` + a warm-up of each padded length first,
+   then the fallback build `levels.md` names; a miss that stands → the level goes back to the user.
 
 6. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden

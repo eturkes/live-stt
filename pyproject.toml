@@ -72,9 +72,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-# Both production modules: live_stt.py imports streaming, so a wheel without it
+# Every production module: live_stt.py imports the other two, so a wheel without one
 # installs cleanly and then fails at import (an editable install hides this).
-only-include = ["live_stt.py", "streaming.py"]
+only-include = ["live_stt.py", "streaming.py", "cohere_asr.py"]
 
 [tool.hatch.build.targets.sdist]
 # Leading slash anchors each pattern to the project root. Unanchored, a bare
@@ -83,6 +83,7 @@ only-include = ["live_stt.py", "streaming.py"]
 include = [
     "/live_stt.py",
     "/streaming.py",
+    "/cohere_asr.py",
     "/README.md",
     "/models/README.md",
     "/.agent/spec.md",

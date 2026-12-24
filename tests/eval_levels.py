@@ -1,17 +1,18 @@
-"""What --level best publishes, through the real worker, app-servers and recogniser.
+"""What a level above local publishes, through the real worker, hearer, text leg and recogniser.
 
-    uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--legs L] [--json F]
+    uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--level L] [--legs L] [--json F]
 
 Audio arrives at the speed of speech, so every deadline, queue and fallback runs as live.
-Needs the accelerator prelude, a codex login and the network; one session's NPU load.
+Needs the accelerator prelude, a codex login and the network; one session's NPU load, and
+at medium the GPU's.
 
 - `long_form`  「ごん狐」 sections 01 + 03, one-way.
 - `bilingual`  `--clips` FLEURS clips of each language in turn, 1.5 s apart, --two-way.
 
 Reported per leg: SRC and TGT counts, pieces left to the local text, reading-level CER of
 the published source (characters for English), and the settling of a piece → its lines.
-Exit 1 when a leg misses its bar: a TGT per SRC, p50 <= 4 s and p90 <= 6 s, CER at most
-0.005 over the hearer's clip record (Japanese 0.0412 narration, 0.0167 FLEURS; English 0.0247).
+Exit 1 when a leg misses its bar: a TGT per SRC, p50 <= 4 s and p90 <= 6 s, Japanese CER at
+most 0.005 over the hearer's clip record (BARS), English no worse than turbo's 0.0247.
 """
 
 from __future__ import annotations
@@ -38,7 +39,10 @@ import replay  # noqa: E402
 BLOCK = live_stt.SAMPLE_RATE // 10
 GAP_S = 1.5
 MARGIN = 0.005
-BARS = {"long_form": {"ja": 0.0412}, "bilingual": {"ja": 0.0167, "en": 0.0247 - MARGIN}}
+BARS = {
+    "best": {"long_form": {"ja": 0.0412}, "bilingual": {"ja": 0.0167, "en": 0.0247 - MARGIN}},
+    "medium": {"long_form": {"ja": 0.0484}, "bilingual": {"ja": 0.0192, "en": 0.0247 - MARGIN}},
+}
 LATENCY_BAR = (4.0, 6.0)
 
 
@@ -84,7 +88,9 @@ def _silence() -> np.ndarray:
     return np.zeros(int(GAP_S * live_stt.SAMPLE_RATE), dtype=np.float32)
 
 
-async def run_leg(pcm: np.ndarray, two_way: bool, device: str, transcript: Path) -> dict:
+async def run_leg(
+    pcm: np.ndarray, two_way: bool, device: str, transcript: Path, level: str
+) -> dict:
     """One session over `pcm` at the speed of speech → each piece's wait + the machine's load."""
     rec = live_stt.load_recognizer("whisper", device, two_way)
     detector = live_stt.LanguageDetector() if two_way else None
@@ -93,8 +99,12 @@ async def run_leg(pcm: np.ndarray, two_way: bool, device: str, transcript: Path)
     out, context = live_stt.TranscriptFile(transcript), live_stt.SessionContext()
     sources = ("ja", "en") if two_way else None
     translator = live_stt.CodexTranslator(context, out, sources=sources)
-    backends = [live_stt.CodexHearer("", two_way) for _ in range(live_stt.HEAR_STREAMS)]
-    hearer = _Timed(backends, state, out, translator, context)
+    backends = (
+        [live_stt.CohereHearer()]
+        if level == "medium"
+        else [live_stt.CodexHearer("", two_way) for _ in range(live_stt.HEAR_STREAMS)]
+    )
+    hearer = _Timed(backends, state, out, translator, context, level)
     rows: dict[int, dict] = {}
     decodes: list[float] = []
     emit = live_stt.emit_line
@@ -112,7 +122,7 @@ async def run_leg(pcm: np.ndarray, two_way: bool, device: str, transcript: Path)
     try:
         legs = (translator, *backends)
         if not all(await asyncio.gather(*(leg.start() for leg in legs))):
-            raise SystemExit("absent: a codex login that translates and hears")
+            raise SystemExit("absent: a codex login that translates, or the level's hearer")
         work = asyncio.create_task(
             live_stt.worker(
                 rec, vad, window, audio_q, state, out, translator,
@@ -147,7 +157,7 @@ async def run_leg(pcm: np.ndarray, two_way: bool, device: str, transcript: Path)
     }
 
 
-def grade(leg: str, run: dict, transcript: str, refs: dict[str, str], kana) -> dict:
+def grade(level: str, leg: str, run: dict, transcript: str, refs: dict[str, str], kana) -> dict:
     rows = run["rows"]
     body = [line.split("] ", 1)[1] for line in transcript.splitlines()]
     events = [line.split(": ", 1) for line in body if not line.startswith("--")]
@@ -172,7 +182,7 @@ def grade(leg: str, run: dict, transcript: str, refs: dict[str, str], kana) -> d
         heard = " ".join(t for n, t in sources.items() if spoken[n] == lang)
         row = screen.score([(ref, heard)], kana if lang == "ja" else None)
         report["cer"][lang] = row["kana"]["cer"] if lang == "ja" else row["cer"]
-        if report["cer"][lang] > BARS[leg][lang] + MARGIN:
+        if report["cer"][lang] > BARS[level][leg][lang] + MARGIN:
             report["missed"].append(f"CER {lang}")
     if run["drop"]:  # the machine fell behind: the other numbers describe lost audio
         report["missed"].append("audio dropped")
@@ -185,6 +195,7 @@ def grade(leg: str, run: dict, transcript: str, refs: dict[str, str], kana) -> d
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--level", choices=BARS, default="best")
     ap.add_argument("--legs", default="long_form,bilingual")
     ap.add_argument("--clips", type=int, default=30, help="FLEURS clips per language (default: 30)")
     ap.add_argument("--device", default=live_stt.ASR_DEVICE)
@@ -197,9 +208,10 @@ def main() -> None:
             pcm, refs = _long_form() if leg == "long_form" else _bilingual(args.clips)
             with tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "session.txt"
-                run = asyncio.run(run_leg(pcm, leg == "bilingual", args.device, path))
+                two_way = leg == "bilingual"
+                run = asyncio.run(run_leg(pcm, two_way, args.device, path, args.level))
                 transcript = path.read_text("utf-8")
-            report = grade(leg, run, transcript, refs, kana)
+            report = grade(args.level, leg, run, transcript, refs, kana)
             print(leg, json.dumps(report, ensure_ascii=False))
             reports[leg] = {**report, **run, "transcript": transcript}
             if args.json:

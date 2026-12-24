@@ -4,8 +4,9 @@ Local STT model weights. This directory is gitignored, except for this file.
 
 The default engine needs the Japanese Whisper model and the silero VAD, which is
 about 735 MB. English decoding (`--two-way` or `--source-lang en`) adds the
-large-v3-turbo model, about 790 MB. Each sherpa fallback engine adds its own
-directory. Everything together is about 2.9 GB.
+large-v3-turbo model, about 790 MB. `--level medium` adds Cohere Transcribe 2.0,
+about 2.3 GB. Each sherpa fallback engine adds its own directory. Everything
+together is about 5.2 GB.
 
 ```
 models/
@@ -23,6 +24,10 @@ models/
 │   │   ├── openvino_tokenizer.xml / .bin
 │   │   ├── openvino_detokenizer.xml / .bin
 │   │   └── config.json, generation_config.json, tokenizer.json, ...
+│   ├── cohere-transcribe-2-int8-ov/                        # --level medium
+│   │   ├── openvino_encoder_model.xml / .bin
+│   │   ├── openvino_decoder_model.xml / .bin
+│   │   └── tokenizer.json
 │   └── cache/                                              # OpenVINO compile cache (generated)
 ├── lid/
 │   └── d2-ecapa/                                           # --two-way language detection
@@ -96,6 +101,26 @@ cba304e7bad54773b9d2cbccfbc8501117ecf2e3c0f4f5331742a0a3c9feed93  models/openvin
 adfa3d9a2920d0f314121270a960ab331ec0f05838544bb8ecaaa422282a6fd4  models/openvino/whisper-large-v3-turbo-int8-ov/openvino_tokenizer.bin
 6e106a14f14b0771b46b7948a99b1d819ff93b2455b7da8f47761ab9dba9dc56  models/openvino/whisper-large-v3-turbo-int8-ov/openvino_detokenizer.xml
 f2b3c47825a1089525ff65c0c8e49271e1dee69a401a04fc827ac2de5b7766e4  models/openvino/whisper-large-v3-turbo-int8-ov/openvino_detokenizer.bin
+EOF
+```
+
+The larger model of `--level medium` is optional. Download it only if you use
+that level. It adds about 2.3 GB. The revision in the command is pinned.
+
+```sh
+uvx --from huggingface_hub hf download \
+  Malbit-M/Cohere-Transcribe-2-OpenVINO \
+  --revision d51d444bd234afe9e396ddeb44854e8be7512d2e \
+  --include "int8/openvino_encoder*" --include "int8/openvino_decoder*" \
+  --include int8/tokenizer.json --local-dir models/openvino/cohere-download
+mv models/openvino/cohere-download/int8 models/openvino/cohere-transcribe-2-int8-ov
+rm -r models/openvino/cohere-download
+sha256sum --check --strict <<'EOF'
+1af46d90fa81a8dbd407615a1dea021fa200811b0c698a3a9e0c7098c82f7047  models/openvino/cohere-transcribe-2-int8-ov/openvino_encoder_model.xml
+b86f0b2ba01ec665e850ba8727f49bb9a657ddba27b9c291573274cbe5115275  models/openvino/cohere-transcribe-2-int8-ov/openvino_encoder_model.bin
+b6ca8fd31249766dc8dc94834c490798ab4359404fafcdc8e25152cd3cac9380  models/openvino/cohere-transcribe-2-int8-ov/openvino_decoder_model.xml
+4ae904237f904871a1d5d7d68c24c00731cab4cc1a8ea559439ac0606fb30b9e  models/openvino/cohere-transcribe-2-int8-ov/openvino_decoder_model.bin
+e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5  models/openvino/cohere-transcribe-2-int8-ov/tokenizer.json
 EOF
 ```
 
