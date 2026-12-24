@@ -329,6 +329,14 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - Behind whisper-ja-760M on the stand-in referee; owes the row's own referee, Cohere Transcribe, over
     the kept spans; accept → `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own
     recordings*.
+- [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; the
+  user's later rulings verbatim + the resume checklist (order, commands, final-message list, cleanup) =
+  `.scratch/tasks.md`, its last block = authoritative
+  - Everything is committed: no uncommitted path, snapshot branch, teammate or process. Worktree
+    `.scratch/worktrees/isolated` (`wt/isolated` = `main`'s tip, nothing unmerged) goes first.
+  - Next: the owed checks (a)-(f) of the row below, (a)-(c) network-bound → the results + a
+    recommendation for Medium to the user → the build behind a default-off flag; the Haas row closes on
+    (d)'s Cohere run.
 - [ ] **6** Cloud hearing beside the local recogniser
   - The Medium + Best levels (D-009): Best's shape is settled, Medium's hearer is open; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
