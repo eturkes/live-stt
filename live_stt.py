@@ -49,6 +49,12 @@ METER_INTERVAL = 0.1
 # Off a TTY the meter logs monotonic high-water counters at 1 s intervals.
 # A final post-drain snapshot retains increases after the last tick.
 METER_LOG_INTERVAL = 1.0
+# This laptop's firmware answers heat by cutting the sustained power limit of the whole chip
+# from 20 W to 6 W for ~110 s: every core at 400 MHz, an NPU decoder step 4 -> 199 ms, single
+# decodes of 10-43 s, longer than any audio queue (openvino-accel.md). No device, engine or
+# priority escapes it, so the meter names it: the status line alone shows a frozen caption.
+POWER_LIMIT_FILE = Path("/sys/class/powercap/intel-rapl-mmio:0/constraint_0_power_limit_uw")
+POWER_CUT_UW = 6_000_000
 # PortAudio chooses callback block sizes, so a chunk-count cap has no stable
 # duration. Bound captured PCM directly. The VAC path drains nothing while it
 # decodes, so this must outlast the longest blocking span, not an event-loop
@@ -3006,13 +3012,31 @@ def _log_backlog_peak(state, audio_q, translator, last):
     return last
 
 
+def _log_power_cut(cut: bool) -> bool:
+    """Log each cut of the chip's power and each return once; an unreadable limit is no news."""
+    try:
+        now = int(POWER_LIMIT_FILE.read_text()) <= POWER_CUT_UW
+    except (OSError, ValueError):
+        return cut
+    if now and not cut:
+        logger.warning(
+            "the laptop is too hot and cut its processor power to 6 W: captions stall and speech "
+            "can be lost for about 2 minutes; close other heavy programs"
+        )
+    elif cut and not now:
+        logger.info("the processor has its full power back")
+    return now
+
+
 async def meter(state, audio_q, translator=None):
     # Self-refreshing status line: backlog/drop counters only (each shown when
     # nonzero). _LINE_CLEAR erases the whole line per tick so a shrinking width
     # (e.g. q= clearing) leaves no residue, and block/log output overwrites it.
     last = ""
+    power_cut = False
     try:
         while not state.stopping:
+            power_cut = _log_power_cut(power_cut)
             if _STDOUT_TTY:
                 live = _backlog(
                     getattr(audio_q, "queued_samples", 0),

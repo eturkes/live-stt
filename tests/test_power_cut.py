@@ -1,0 +1,80 @@
+"""The meter names the firmware's power cut, and the reproducer can refute it as the cause."""
+
+import asyncio
+import logging
+import random
+
+import pytest
+
+import live_stt
+from tests import eval_power_cut as reproducer
+
+FULL, CUT = 20_000_000, 6_000_000
+
+
+def test_each_cut_and_each_return_is_logged_once(monkeypatch, tmp_path, caplog):
+    """Seeded: over any run of readings, unreadable ones included, one line per change."""
+    caplog.set_level(logging.INFO, logger=live_stt.logger.name)
+    limit = tmp_path / "limit"
+    monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", limit)
+    draw = random.Random(20261225)  # noqa: S311
+    for _ in range(200):
+        caplog.clear()
+        cut, expected = False, []
+        for _ in range(draw.randrange(1, 12)):
+            watts = draw.choice([20, 20, 37, 6.000001, 6, 6, 0, None])
+            was = cut
+            if watts is None:
+                limit.unlink(missing_ok=True)
+            elif watts == 0:
+                limit.write_text("")
+            else:
+                limit.write_text(f"{round(watts * 1e6)}\n")
+                cut = watts == 6
+            if cut != was:
+                expected.append(logging.WARNING if cut else logging.INFO)
+            assert live_stt._log_power_cut(was) is cut
+        assert [r.levelno for r in caplog.records] == expected
+
+
+def test_a_session_on_a_hot_laptop_says_why_its_captions_stall(monkeypatch, tmp_path, caplog):
+    limit = tmp_path / "limit"
+    limit.write_text(f"{CUT}\n")
+    monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", limit)
+    monkeypatch.setattr(live_stt, "_STDOUT_TTY", False)
+    monkeypatch.setattr(live_stt, "METER_LOG_INTERVAL", 0.001)
+    state = live_stt.State()
+
+    async def session():
+        task = asyncio.create_task(live_stt.meter(state, live_stt.AudioQueue()))
+        await asyncio.sleep(0.05)
+        state.stopping = True
+        await task
+
+    asyncio.run(session())
+    assert caplog.text.count("too hot and cut its processor power to 6 W") == 1
+
+
+@pytest.mark.parametrize(
+    ("rows", "watts", "expected"),
+    [
+        ([(34.7, True), (0.8, False)], [20.0, 6.0], 0),
+        ([(34.7, True), (3.6, False)], [20.0, 6.0], 1),  # a slow decode at full power
+        ([(3.6, False)], [20.0, 20.0], 1),
+        ([(0.8, False)], [20.0, 20.0], 2),  # no cut: the run says nothing
+    ],
+)
+def test_the_reproducer_can_refute_the_cut_as_the_cause(rows, watts, expected):
+    decodes = [{"seconds": seconds, "cut": cut} for seconds, cut in rows]
+    limits = [(float(i), w, 70.0) for i, w in enumerate(watts)]
+    assert reproducer.verdict(decodes, limits) == expected
+
+
+def test_a_decode_belongs_to_the_cut_it_overlaps():
+    limits = [(0.0, 20.0, 71.0), (1.0, 6.0, 73.0), (2.0, 6.0, 72.0), (3.0, 20.0, 61.0)]
+    assert not reproducer.cut_during(limits, 0.1, 0.9)
+    assert reproducer.cut_during(limits, 0.5, 1.5)  # begins before the cut
+    assert reproducer.cut_during(limits, 2.1, 2.9)  # no reading inside: the last one stands
+    assert reproducer.cut_during(limits, 2.5, 3.5)  # ends after it
+    assert not reproducer.cut_during(limits, 3.1, 4.0)
+    assert reproducer.onsets(limits) == [73.0]

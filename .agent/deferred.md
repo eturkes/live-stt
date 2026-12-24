@@ -70,18 +70,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    keeping up beside whisper on the NPU; a hearer that dies or lags → the local text inside the deadline;
    red-first tests per failure path; README + `live-smoke.md` name it.
 
-6. **NPU decodes stall under full CPU load** — while other processes hold all 8 cores (load 11-14), single
-   whisper decodes on the NPU take 14-43 s where 0.75 s is normal, 1-3 per 90 s of plain `decode_segments`
-   calls, no other NPU client: the NPU sits at 650 MHz (950+ otherwise), `npu_busy_time_us` at 100 % throughout.
-   Live, each one outlasts the 8 s headroom: 116-215 s of a 7 min session lost. `Intent` calls the NPU setup the
-   "multitasking mode" → this is that mode failing. Unknown: the cause (shared power limit, memory
-   bandwidth, a starved host thread), whether OpenVINO 2026.4.1 did it too, whether one free core is enough.
-   Tier `kernel`.
-   **Accept:** a committed reproducer (NPU decode loop beside N busy-loop processes, N 0-8) names the load at
-   which stalls start and separates the candidate causes; then either a mitigation inside live-stt's reach
-   holds the longest decode under 3.5 s at that load, or README + `live-smoke.md` name the limit.
-
-7. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
+6. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
    beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
    Loads the GPU → at a time

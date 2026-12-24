@@ -63,8 +63,13 @@ The first line of a run is preceded by `-- level: best`.
   local text. One-way: English it hears publishes in English on both lines, which the local screen drops.
 - **Uplink cut for 90 s** (netns, real servers, 45 narration pieces, dropped | reset): 45 of 45 `SRC`, 12.0 s the
   longest wait, first cloud line 31 s after the uplink's return.
-- **Live narration** (`tests/eval_levels.py`): see the row's acceptance; 71 pieces settled → both lines p50 2.66 | p90 3.39
-  | max 4.62 s, 0 local.
+- **Live narration** (`tests/eval_levels.py`), real worker + NPU: 71 pieces settled → both lines p50 2.66 | p90 3.39
+  | max 4.62 s, 0 local; its CER is void, a power cut (`openvino-accel.md`) lost the audio → the row's acceptance.
+- **The slot + the real servers over recorded pieces at their settle times**, no NPU, on a laptop in a power
+  cut half of the time: narration, 100 pieces, reading CER 0.0240 (local 0.0500), p50 3.21 | p90 4.88 | max
+  13.65 s, 1 local. `--two-way`, 40 ja + 40 en FLEURS clips in turn: 0 wrong directions, ja reading CER 0.0257, en char
+  0.0122 over the 63 heard in the cloud; the 17 left to local text fell in a power cut (8) or in a 2 min
+  outage of the uplink that the host logged too (9), both hearers back on their own after it.
 
 Parse errors: a sherpa engine, `--source-lang en`, `--no-translate`. Locks: `tests/test_levels.py`, each rule red with
 its line neutralized.

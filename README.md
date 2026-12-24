@@ -281,7 +281,7 @@ The two languages work in one session with `--two-way`. The model hears the lang
 
 `--context TEXT` also goes to this model. Name the topic and the persons, so that it spells them correctly.
 
-Before an important session, do a rehearsal in the same room, with the same microphone and network:
+Before an important session, close other heavy programs (see [A laptop that gets too hot](#a-laptop-that-gets-too-hot)). Then do a rehearsal in the same room, with the same microphone and network:
 
 ```sh
 uv run live-stt --level best --two-way --save-audio --save-log
@@ -313,6 +313,12 @@ On some Linux hosts the OpenCL loader crashes when the GPU starts, because the s
 ### Diagnostics
 
 Runtime warnings/errors go to stderr via Python `logging`. On a terminal each message clears the meter line in place. With `--save-log`, or with stderr redirected (`uv run live-stt 2> errors.log`), the log gets clean `[timestamp] LEVEL message` lines and no ANSI escapes.
+
+### A laptop that gets too hot
+
+When other programs use all processor cores, the laptop can get too hot. Its firmware then cuts the power of the whole processor from 20 W to 6 W for about 2 minutes. Every program becomes slow. One decode takes 10 to 46 seconds instead of 1, so the captions stop and live-stt loses speech. The GPU is part of the same processor, so GPU mode does not avoid this, and `--level best` does not either.
+
+live-stt cannot prevent the cut. It prints a warning when the cut starts and a message when it ends. If you see the warning, close the other heavy programs. Before an important session, close them first. `--save-audio` keeps all the audio, also the part that the captions lost.
 
 ### Session report
 

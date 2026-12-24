@@ -39,7 +39,9 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    drops the 09-24 session logged have a measured mechanism and a fix (catch-up rule + 8 s headroom,
    `asr-pipeline.md` `## Real-time cost`): on a slow machine state (battery,
    `low-power`) `q=` may climb past 2 s during a long utterance or a runaway caption and must
-   clear once it ends, partial captions updating less often meanwhile. **The log captures the whole
+   clear once it ends, partial captions updating less often meanwhile. A `too hot and cut its processor
+   power` warning in the log explains stalls + drops: the laptop's firmware, not a defect
+   (`openvino-accel.md`). **The log captures the whole
    timeline
    without hiding the status line** — the peak log gates on the stream PAIR (L-006,
    `asr-pipeline.md`), so the status line stays on screen while `backlog peak:` and
@@ -150,7 +152,7 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
 
 12. **Quality level (`--level best`, never met a mic)** — a rehearsal in the room, with the microphone + the
    network of the real session: `uv run live-stt --level best --two-way --save-audio --save-log`, 10 min, two
-   people, Japanese + English. Pass: startup prints `Hearing: gpt-6.3-astra via codex app-server`; the status
+   people, Japanese + English, other heavy programs closed (a power cut stalls every level). Pass: startup prints `Hearing: gpt-6.3-astra via codex app-server`; the status
    line is all dim; `SRC n` + `TGT n` land together ~3-4 s after a pause, in the order of the speech, English
    speech under a Japanese `TGT`; `local=` stays absent or grows by a few per hundred lines. Then switch the
    network off for a minute: every line keeps coming within 12 s, `-- hearing disabled` lands in the

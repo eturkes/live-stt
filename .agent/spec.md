@@ -57,13 +57,14 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   row per `backlog peak:` drop increase. `uv run python session_report.py [--log F] [--json]
   [--source-lang L | --two-way]`. Smoke: a bare run → rc 0, `N sessions, … captions` over the
   saved transcripts.
-- `tests/` — fast locks (`uv run pytest -q`) + seventeen on-demand evaluators, inventory and per-file
+- `tests/` — fast locks (`uv run pytest -q`) + eighteen on-demand evaluators, inventory and per-file
   contract in `evidence-artifacts.md`: `eval_cer.py`, `eval_long_form.py`, `eval_backpressure.py`,
   `eval_retention.py`, `eval_asr_screen.py` (the GPU-mode recogniser screen),
   `eval_playback_silence.py` (playback's digital-silence arms), `eval_translate_repeat.py`,
   `eval_translator_ab.py` (the translation leg's model × effort latency screen),
   `eval_thread_isolation.py` (what a translator thread can reach), `eval_levels.py` (`--level best` over
-  two real-time sessions: CER, latency, fallbacks) need weights, a corpus or the real translator; `eval_playback_routing.py` drives `--playback` against a private
+  two real-time sessions: CER, latency, fallbacks),
+  `eval_power_cut.py` (slow NPU decodes against the laptop's power cut) need weights, a corpus or the real translator; `eval_playback_routing.py` drives `--playback` against a private
   PipeWire graph (sudo + PipeWire tools, no audio hardware), `--e2e two-way --asr-device GPU
   --translate` included;
   `eval_latency.py`, `eval_two_way_settled.py`, `eval_term_census.py`, `eval_en_pairing.py` and
@@ -229,6 +230,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
   ruling): an update due while more than `VAC_BACKLOG_S`=0.5 s of capture is queued waits for the
   drain, so the cadence stretches to the decode. That pair is the mechanism + fix measured on the
   09-24 capture's drops; shapes, numbers and the `live` backpressure arm → `asr-pipeline.md`.
+- **A hot laptop stalls every level, and live-stt says so**: with other programs on all cores the firmware
+  cuts the chip from 20 W to 6 W for ~110 s, one NPU decode then takes 10-46 s and captured audio is lost.
+  No device, engine or level escapes it → the meter logs the cut and its end, nothing more
+  (`openvino-accel.md`).
 - **`--playback` captions what the computer plays** (user request: a Zoom call), default OFF:
   PortAudio's exact-name `pipewire` input (PipeWire's ALSA plugin) under
   `PIPEWIRE_ALSA='{ stream.capture.sink=true }'`, no target → WirePlumber links the default
@@ -330,16 +335,13 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; the
   user's later rulings verbatim + the resume checklist (order, commands, final-message list, cleanup) =
   `.scratch/tasks.md`, its last block = authoritative
-  - Next: `tests/eval_levels.py` both legs on a quiet machine = Best's owed acceptance; the NPU-stall row; the
+  - Next: `tests/eval_levels.py` both legs on a cool, quiet machine = Best's owed acceptance; the
     user's answer on Medium + a GPU time → Medium, beam search.
 - [ ] **5** Cloud hearing beside the local recogniser
   - Best is built behind `--level best`, its real-session run owed; Medium over the same slot = the user's
     pick of a hearer, Cohere Transcribe 2.0 on the GPU recommended; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
-- [ ] **6** NPU decodes stall under full CPU load
-  - One decode takes 14-43 s while other processes hold all 8 cores → captured audio is lost at every
-    level; accept → `.agent/deferred.md` → *NPU decodes stall under full CPU load*.
-- [ ] **7** Beam search on the GPU
+- [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
 
