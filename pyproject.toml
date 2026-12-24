@@ -36,15 +36,14 @@ dependencies = [
     # whisper` downloaded 111,359,418 bytes against a hard-dependency `uv sync`
     # at 111,372,191 bytes. Deployment is these PyPI wheels, not the host
     # intel-accel archive an earlier comment here pointed at.
-    # Wheel-only, cp311-cp314, for macOS arm64 / manylinux x86_64 + aarch64 /
+    # Wheel-only, cp311-cp315, for macOS arm64 / manylinux x86_64 + aarch64 /
     # Windows amd64, so those are the platforms this tool installs on at all.
-    # Capped below 2026.5 (user ruling 12-01): 2026.5.0 decodes slower on the NPU, the
-    # default device, at equal accuracy -- live-path update p50 0.507 -> 0.565 s Japanese,
-    # 0.461 -> 0.608 s English (openvino-accel.md). The cap holds the lock-only bumps of
-    # Dependabot and L-018. 2026.5.1 qualifies; it lands with its compiled NPU models, a
-    # queue row's acceptance.
-    "openvino>=2026.3,<2026.5",
-    "openvino-genai>=2026.3,<2026.5",
+    # One qualified minor at a time: 2026.5.0 decoded slower on the NPU, the default device
+    # (openvino-accel.md), and each minor so far names every compiled NPU model anew, so it
+    # lands together with a refresh of the read-only cache/NPU. The cap holds the lock-only
+    # bumps of Dependabot and L-018.
+    "openvino>=2026.5.1,<2026.6",
+    "openvino-genai>=2026.5.1,<2026.6",
     # The `--two-way` LID runs on ONNX Runtime CPU (asr-pipeline.md). Hard, not an
     # extra: module-level imports make a default-OFF flag fail at import rather than
     # at use, and sherpa-onnx-core ships the native lib alone, with no Python API.

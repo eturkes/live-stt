@@ -13,10 +13,10 @@ On the measured NPU clip, the first dim preview trails your voice by a median of
   (currently CPython 3.14.10).
 - A working microphone. To caption the audio that the computer plays instead, live-stt needs PipeWire with its ALSA plugin. See [Audio playback](#audio-playback).
 - An OpenVINO device for the default Whisper engine. `uv sync` installs
-  OpenVINO as a hard dependency, kept below version 2026.5 because 2026.5.0
-  decodes more slowly on the NPU. The default device is the Intel NPU. To use
+  OpenVINO 2026.5.1 as a hard dependency. A later minor version must pass the
+  project's NPU and GPU tests first. The default device is the Intel NPU. To use
   the Intel GPU, pass `--asr-device GPU` (see [GPU mode](#gpu-mode)). OpenVINO ships
-  wheels only for CPython 3.11 to 3.14 on macOS arm64, Linux x86_64 and
+  wheels only for CPython 3.11 to 3.15 on macOS arm64, Linux x86_64 and
   aarch64, and Windows amd64. If `PYTHONPATH` names a different OpenVINO
   build, that entry hides the installed package. Depending on that build, the
   OpenVINO import then fails with a message that does not name `PYTHONPATH`, or

@@ -106,15 +106,14 @@ Detail → `.claude/rules/`, which each `D-###` names.
   whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B, Cohere Transcribe (wins short read clips, loses
   continuous speech; no timestamps), Haas-ja v1.0 + v1.5 (win every read clip, lose the narration;
   v1.0's case on real meetings = a queue row), fp16 weights; English: large-v3 (whole-clip gain gone through
-  the VAC path, 0.0900 vs turbo 0.0882) — and refused beam search (not implemented on GPU at the capped wheels), a 0.5 s
+  the VAC path, 0.0900 vs turbo 0.0882) — and refused a 0.5 s
   cadence and term biasing on measured losses (`asr-pipeline.md` `## GPU mode`). What the GPU buys is
   speed at equal accuracy: decode 0.667 → 0.293 s p50, first glimpse 1.237 → 0.822 s, settled
   2.353 → 1.969 s (`tests/vac_decode_trace_gpu.json`). `check_device` names the host's OpenCL vendor
   dir before the GPU probe.
-- **OpenVINO wheels stay below 2026.5** (user ruling 12-01): 2026.5.0 decodes slower on the NPU at
-  equal accuracy (live-path update p50 Japanese +0.06 s, English +0.15 s), so `pyproject.toml`
-  caps both packages. 2026.5.1 passes every cell that lifts the cap, faster than 2026.4.1 on the NPU;
-  the move waits on the user's `chmod` below = a queue row (`openvino-accel.md`). The host's own
+- **OpenVINO wheels stay inside one qualified minor**, now 2026.5 from 2026.5.1 on: a new minor
+  decodes, scores and times on both devices first (2026.5.0 was slower on the NPU, user ruling 12-01)
+  and lands with its compiled NPU models (`openvino-accel.md`). The host's own
   install stays for other projects; the project's wheels never load it (`.envrc`, `_session_env`).
 - **The compiled NPU models are read-only** (user ruling 12-01): no live-stt or OpenVINO run can
   change `models/openvino/cache/NPU`; it changes only after the user's explicit `chmod`. A compile by
@@ -310,21 +309,24 @@ Detail → `.claude/rules/`, which each `D-###` names.
     exact-zero runs between talkers, then the user's ruling on the shape; accept →
     `.agent/deferred.md` → *Playback leveling across digital silence*.
 - [ ] **3** Python 3.15 interpreter
-  - Blocked: onnxruntime has no cp315 wheel, openvino + openvino-genai have one only above the
-    wheel cap; accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
+  - Blocked: onnxruntime has no cp315 wheel, sherpa-onnx only past its major version; accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
 - [ ] **4** Export recipe at the latest transformers
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
-- [ ] **5** OpenVINO past 2026.4 re-qualified
-  - 2026.5.1 passes every cell; owes the user's `chmod u+w models/openvino/cache/NPU`, then the blob
-    refresh + the wheel move; accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
-- [ ] **6** Haas-ja-v1.0 judged on the user's own recordings
+- [ ] **5** Haas-ja-v1.0 judged on the user's own recordings
   - Refused on the narration leg alone; real meetings are what no leg holds; accept →
     `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own recordings*.
-- [ ] **7** Cloud hearing beside the local recogniser
+- [ ] **6** Cloud hearing beside the local recogniser
   - The subscription's gpt-6.3-astra hears the user's meetings far better, ~2 s later; waits on the
     user's ruling on the shape; accept → `.agent/deferred.md` → *Cloud hearing beside the local
     recogniser*.
+- [ ] **7** Recovery budget against a long network outage
+  - Five probes per session, never refunded → an outage past ~3.5 min ends translation for good; the
+    user ruled 12-24: keep trying; accept → `.agent/deferred.md` → *Recovery budget against a long
+    network outage*.
+- [ ] **8** Beam search on the GPU
+  - Decodes there since openvino-genai 2026.5.0, unmeasured; accept → `.agent/deferred.md` → *Beam
+    search on the GPU*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

@@ -32,7 +32,7 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
   'openvino_genai.py_openvino_genai'`. **The host tree (2026.5.1) ships cp311-cp315 → silent**:
   `.venv-host`'s python under the login env imports `openvino` + `openvino_genai` 2026.5.1 whole
   from the tarball (`_pyopenvino.cpython-314`, `libopenvino.so.2026.5.1`), no error; with
-  `PYTHONPATH` + `LD_LIBRARY_PATH` unset, the venv's 2026.4.1.
+  `PYTHONPATH` + `LD_LIBRARY_PATH` unset, the venv's own wheels.
 - **Container tree: `import openvino` still succeeds and is the trap.** OpenVINO extends
   `__path__`, so its `__init__` comes from the shadowing tree while `_pyopenvino` resolves to the
   venv's cp314 build; `openvino_genai` extends nothing and dies on its relative import. A stray entry can also surface as
@@ -40,12 +40,10 @@ source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
 - **The `LD_LIBRARY_PATH` half: a tarball at the wheel's own version swaps in its genai build.**
   `py_openvino_genai` finds `libopenvino_genai.so.<ver>` through `RUNPATH`, which `LD_LIBRARY_PATH`
   outranks, and both tarballs put their runtime dirs there (host profile, `env.sh`). Sonames carry
-  the patch version, so the swap needs an exact match — 2026.4.1 wheels against the 2026.4.1
-  container tarball map its 8.4 MB genai + 3.8 MB tokenizers builds
-  beside the wheel's core, where the wheel ships 13.3 MB + 4.2 MB manylinux builds; a patch apart,
-  nothing swaps (today's 2026.4.1 wheels beside the host's 2026.5.1 tarball). 2026.5.1 wheels there
-  do swap: `LD_LIBRARY_PATH` alone maps the tarball's `libopenvino_genai.so.2026.5.1.0` +
-  `libopenvino_gguf_frontend.so` → the trap goes live on the host with the wheel move. `.envrc` drops
+  the patch version, so the swap needs an exact match, and **the host holds one: the wheels and its
+  tarball are both 2026.5.1** → `LD_LIBRARY_PATH` alone maps the tarball's
+  `libopenvino_genai.so.2026.5.1.0` + `libopenvino_gguf_frontend.so` beside the wheel's core; the
+  container's 2026.4.1 tarball, a version apart, swaps nothing. `.envrc` drops
   every entry holding `libopenvino.so*` or `libtbb.so*` and keeps the farm. Proof =
   `/proc/self/maps` after an NPU decode: every `libopenvino.so*`, `libopenvino_genai.so*`,
   `libopenvino_tokenizers.so` + `libtbb*` path sits under the venv, the NPU compiler loader under
@@ -144,10 +142,12 @@ library, accelerator prelude or model loads inside this check.
 
 ## Wheel version
 
-**Wheels capped `<2026.5` (user ruling 12-01, `pyproject.toml`). 2026.5.1 passes every cell that
-lifts the cap; the move waits on the `cache/NPU` refresh, the user's command** (`.agent/deferred.md`
-→ *OpenVINO past 2026.4 re-qualified*): 2026.5.1 names every NPU blob anew → moved first, each start
-would compile ~100 s per model in memory. 2026.4.1 → 2026.5.1, the pin, private caches:
+**Both packages pinned to one qualified minor, `>=2026.5.1,<2026.6`** (`pyproject.toml`; user ruling
+12-01 capped them for 2026.5.0's NPU slowdown, user ruling 12-24 opened `cache/NPU` for the move). A
+newer minor lands by the same check, in this order: both models compiled in the container into an empty
+private cache → the cells below against the running wheels → the user's `chmod` → the blobs into
+`cache/NPU` → the wheels; the other order costs ~100 s of compile per model at every start wherever
+the new minor renames the blobs. 2026.4.1 → 2026.5.1, the pin, private caches:
 
 - Cold, both layers, NPU + GPU: 760M `long` golden matches, turbo decodes English; 0 `[ERROR]` lines
   (2026.5.0 printed 8 on STDOUT per NPU compile, decoding unaffected).
@@ -173,8 +173,8 @@ writable → the protection = this machine's provisioned dir, not a fresh checko
 key ignores the compiler: every pair wrote the same blob names per wheel version, the decoders
 differing in bytes → one host cold compile would replace the pin's blob under its own name, for both
 layers: by one that transcribes differently with the host's present pair (above), by one that fails
-its first decode with the pair before it. Contents = 760M + turbo for 2026.4.1, compiled by the pin (encoders
-`12958991…`, `14247010…`; decoders `28554764…`, `51792350…`); the host imports them at the same
+its first decode with the pair before it. Contents = 760M + turbo for 2026.5.1, compiled by the pin (encoders
+`18341425…`, `11059890…`; decoders `76064307…`, `11791276…`); the host imports them at the same
 wheel version (both models decode there). **Refresh** = the user runs `chmod u+w
 models/openvino/cache/NPU`; an agent compiles both models in the CONTAINER (farm pin) into an EMPTY
 private cache — a warm same-key blob imports and never recompiles — verifies the `long` golden +

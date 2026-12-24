@@ -60,9 +60,9 @@ and `detect-secrets` reads the tree alone; gitleaks = its GitHub release binary,
 checksum-verified), credited only beside a throwaway repo holding one planted fake key that must
 report 1 → apply lock-only bumps
 (`uv lock --upgrade-package NAME`) unless the older declared floor is unsupported or security-blocked,
-in which case raise it deliberately; `openvino` + `openvino-genai` stop below their `<2026.5` cap
-(user ruling 12-01, `openvino-accel.md` `## Wheel version`), and a Dependabot PR widening it is
-declined → run the full gate → re-verify the codex leg, which pytest does not
+in which case raise it deliberately; `openvino` + `openvino-genai` stay inside their one qualified
+minor (`openvino-accel.md` `## Wheel version`), and a Dependabot PR widening the cap is declined: a new
+minor = its own qualification → run the full gate → re-verify the codex leg, which pytest does not
 cover, with a synthetic `CodexTranslator` turn (`start()` warm-up + `_translate`) and, on a new codex,
 `tests/eval_thread_isolation.py` (exit 0 = the thread still holds no tool). Keep package versions
 out of durable prose; they drift. A warm-up `init failed (TimeoutError)` can be backend latency

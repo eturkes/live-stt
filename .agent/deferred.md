@@ -34,9 +34,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    `--e2e pinned` run; the user rules the shape before it ships.
 
 3. **Python 3.15 interpreter** — `.python-version` pins `3.14` while CPython 3.15 is the latest
-   release: onnxruntime publishes no cp315 wheel at its latest release (1.32.0); openvino and
-   openvino-genai publish one only from 2026.5.0, above the wheel cap
-   (`.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*); sherpa-onnx only from 2.0, a major
+   release: onnxruntime publishes no cp315 wheel at its latest release (1.32.0); sherpa-onnx only from 2.0, a major
    version past the lock's 1.13. Tier `data`: the full gate re-checks the
    interpreter at every commit, the whisper replay goldens and retention CER on demand.
    **Accept:** every package in `uv.lock` resolves a cp315 wheel → `.python-version` 3.15, `.venv`
@@ -57,23 +55,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **OpenVINO past 2026.4 re-qualified** — 2026.5.1 passes every cell of the check that lifts the
-   `<2026.5` cap (user ruling 12-01): both models on NPU + GPU on both layers with the compiler pin,
-   NPU hypotheses byte-identical, 0.063 s | 0.116 s faster per 12 s | 25 s update
-   (`openvino-accel.md` `## Wheel version`). **Owed by the user:** `chmod u+w
-   models/openvino/cache/NPU` (user ruling 12-01: the folder changes on that command alone). 2026.5.1
-   names every NPU blob anew → the blobs land first, the wheels after them; the other order costs
-   ~100 s of compile per model at every start. Tier `data`: the replay goldens and the CER cells
-   re-check every decode.
-   **Accept:** the command given → both models compiled in the CONTAINER by the pin under 2026.5.1
-   into an empty private cache, verified there (`long` golden, a turbo `<|en|>` decode), installed in
-   `cache/NPU` in place of the 2026.4.1 blobs, `chmod -R a-w` → `pyproject.toml` `>=2026.5.1,<2026.6`
-   for both packages + `uv.lock`, both layers' venvs synced; a warm start on each layer decodes both
-   models + leaves `cache/NPU` unchanged; full gate green under the accelerator prelude, zero skips;
-   the GPU beam-search lever (`asr-pipeline.md`: `num_beams=2` decodes there from genai 2026.5.0)
-   becomes its own row. A newer wheel by then → 2026.5.1 still moves; the newer one = a new row.
-
-6. **Haas-ja-v1.0 judged on the user's own recordings** — Haas lost GPU mode's screen on the
+5. **Haas-ja-v1.0 judged on the user's own recordings** — Haas lost GPU mode's screen on the
    long-form narration alone (0.0739 vs 760M's 0.0500 reading level, one character's name carrying a
    third of the gap) while it won FLEURS, CV8 and the retention probe (`asr-pipeline.md` `## GPU
    mode`). No scored leg holds what the tool is used for, live Japanese meetings, and the narration is
@@ -90,7 +72,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    most recordings and drops no more speech → the integration row + the adoption question to the user;
    else the refusal stands with these numbers.
 
-7. **Cloud hearing beside the local recogniser** — the user's own meetings show whisper-ja-760M
+6. **Cloud hearing beside the local recogniser** — the user's own meetings show whisper-ja-760M
    mishearing the content words that gpt-6.3-astra hears through the ChatGPT subscription
    (`asr-pipeline.md` `## Cloud hearing`: blind 47 to 3, half the FLEURS errors), at ~2 s more per
    translated piece and no partials. **Owed by the user:** the shape, since it changes the product:
@@ -104,3 +86,24 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    record (0.0412), piece settled → `TGT` p50 <= 4 s, p90 <= 6 s; a cut uplink (`translation-leg.md`'s
    network-namespace recipe) loses no `SRC` line and falls back within one turn timeout; every
    failure path locked by a red-first test; README + `live-smoke.md` name the flag.
+
+7. **Recovery budget against a long network outage** — `TRANSLATE_MAX_RECOVERIES`=5 is per session and
+   never refunded, so an outage past ~3.5 min (45 s of strikes, 5 probes of 16 s, waits 5 + 10 + 20 +
+   40 s: arithmetic, not a run) or a few short ones switch translation off until live-stt restarts,
+   although the first probe after the uplink returns recovers in under 3 s
+   (`translation-leg.md`, 48 of 48). The live session of 12-24 met such an outage and spent 2 of its 5
+   in ~50 s. **User ruling 12-24:** keep trying for the whole session, the wait doubling up to a 60 s ceiling
+   and back to 5 s after a recovery, a missing codex binary still final. Tier `kernel` (degrade contract).
+   **Accept:** red-first tests: a leg failing more than 5 times recovers once a turn succeeds; the wait
+   never passes the ceiling and resets on recovery; the missing-binary and shutdown latches hold; on
+   the real app-server in the network-namespace recipe a 5 min outage → a `TGT` within 65 s of the
+   uplink's return; README's two constants + `translation-leg.md` + the `Decisions` line say the same.
+
+8. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
+   timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
+   beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
+   Tier `data` (a screen; shipping it = the same row's verdict).
+   **Accept:** `tests/eval_asr_screen.py`'s Japanese legs + `envac` on the GPU with `num_beams` 2 and 4
+   against greedy, whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
+   repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
+   loop more and update p90 inside the 1 s cadence, else refused with the numbers.

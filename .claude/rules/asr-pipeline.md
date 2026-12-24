@@ -686,18 +686,14 @@ Char | kana CER, GPU unless named:
   buffer) 0.85 | 1.35 s; the first decode of a new buffer length compiles for up to 0.75 s, so an
   adopter buckets lengths.
 - **Refused levers, measured:** beam search on the GPU raises `iremote_tensor.hpp:32 Not
-  Implemented` (timestamps on or off; 2026.4.1 = the capped wheel; `repetition_penalty` is also
-  forbidden with beams); `VAC_CHUNK_S`=0.5 (`--vac-chunk 0.5`) costs reading-level CER on long-form 0.0500 → 0.0608 and
+  Implemented` (timestamps on or off; `repetition_penalty` is also
+  forbidden with beams) at 2026.4.1; from 2026.5.0 it decodes there, unmeasured = a queue row
+  (`.agent/deferred.md` → *Beam search on the GPU*); `VAC_CHUNK_S`=0.5 (`--vac-chunk 0.5`) costs reading-level CER on long-form 0.0500 → 0.0608 and
   CV 0.0468 → 0.0525 (retention gains one event); term biasing (`hotwords`) costs accuracy (Device
   bullet above). Re-open only on a new model release or a genai release that changes one of these.
-- **Re-open sweep to 11-05** (researcher-2; MAIN re-read each deciding anchor at its source): no
-  openvino-genai release after 2026.4.1 (PyPI `2026.4.1.0`) → beam search stays refused; Granite
+- **Re-open sweep to 11-05** (researcher-2; MAIN re-read each deciding anchor at its source): Granite
   Speech 5.0 2B (10-20) lists Japanese yet documents no timestamps and no OpenVINO architecture
-  (4.1 port FLEURS-ja 6.30 %) → no route; Qwen-Audio-3.1-ASR ships no public weights.
-  **openvino-genai 2026.5.0 decodes `num_beams=2` on the GPU, timestamps on and off**
-  (invocation alone; quality + latency unmeasured; the NPU still raises) — the beam lever's re-open
-  condition fired, held behind the wheel cap (`openvino-accel.md` `## Wheel version`).
-- **English: large-v3's whole-clip gain does not survive the live path.** FLEURS-en 150 whole
+  (4.1 port FLEURS-ja 6.30 %) → no route; Qwen-Audio-3.1-ASR ships no public weights.- **English: large-v3's whole-clip gain does not survive the live path.** FLEURS-en 150 whole
   clip, char CER: large-v3 0.0211 (0.73 s p50) · turbo 0.0247 (0.30 s) · Qwen 0.0198 (no
   timestamps) · 1.5B 0.0261 · Cohere 0.0292. Through the VAC path (`--arms envac`, same 150
   clips): large-v3 capped at 224 tokens **0.0900** (update p50 0.514 / max 1.46 s) vs turbo
