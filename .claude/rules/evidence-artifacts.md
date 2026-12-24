@@ -6,8 +6,8 @@ paths:
 
 # Evidence artifacts — corpora, traces, evaluators
 
-Fast locks run in the gate. **The sixteen `eval_*.py` scripts are ON-DEMAND and never gate steps**:
-nine need gitignored weights, a corpus or the real translator plus minutes of compute, so run one
+Fast locks run in the gate. **The seventeen `eval_*.py` scripts are ON-DEMAND and never gate steps**:
+ten need gitignored weights, a corpus or the real translator plus minutes of compute, so run one
 when a decode change raises an accuracy question; `eval_playback_routing.py` needs sudo and the
 PipeWire tools instead. `eval_latency.py`, `eval_two_way_settled.py`,
 `eval_term_census.py`, `eval_en_pairing.py` (default mode) and `eval_lag.py` need none of that,
@@ -221,6 +221,10 @@ because they replay committed traces — a fresh clone runs them in under a seco
   seen on the real server: shipped opened as a default thread → 1, control isolated → 2, codex 0.178.0
   → 1. The user's own MCP servers are switched off for the run. `test_thread_isolation.py` locks
   `model_input`, the reader both probes' request verdict rests on, over five body shapes.
+- `eval_levels.py` — `--level best` as a live session (`levels.md`): the real worker on the NPU, two real hearers,
+  the real text leg, audio fed at the speed of speech; legs `long_form` (§01 + §03, one-way) + `bilingual` (30 + 30
+  FLEURS clips in turn, `--two-way`). Exit 1 = a missed bar, printed; `drop` > 0 voids the CER, not the latency:
+  the machine lost the audio (`decode_s` max names the span). ~20 min, NPU + network + ChatGPT quota.
 - `eval_backpressure.py` + `test_backpressure.py` — the production two-stage worker paced on a virtual
   sample clock with real silero and seconds-bounded queues, only decode cost replaced. Arms: the sherpa
   two-stage path at defect B's own 2 s (`DEFECT_B_HEADROOM_S`, never the shipped 8 s, which a
@@ -544,6 +548,7 @@ uv run python tests/gen_replay_goldens.py               # regenerate goldens aft
 uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls a real turn (~15 min)
 uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
 uv run python tests/eval_thread_isolation.py            # does a translator thread hold a tool, ~1 min
+uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--legs L] [--json F]  # --level best, ~20 min
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]
 uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/fetch_real_clips.py
 ```

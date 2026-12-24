@@ -49,6 +49,9 @@ _DISABLED = re.compile(
     r"(?:while translation is off|for the rest of the session)$"
 )
 _RESTORED = re.compile(r"^translation restored: (.*)$")
+# `--level best`: the level before the first line, then each piece the local text stood in for.
+_LEVEL = re.compile(r"^level: (.*)$")
+_LOCAL = re.compile(r"^heard locally: (\d+)$")
 _PEAK = re.compile(r"^backlog peak:(.*)$")
 # `session: <transcript path>`, the run's own start, or `not saved (--no-save)`.
 _SESSION = re.compile(r"^session: (.*)$")
@@ -150,6 +153,10 @@ def read_sessions(path: str) -> list[Session]:
                     sessions.append(s)
                 (s.src if source else s.tgt)[cap.n] = cap
             elif m := _NOTE.match(line):
+                # A run above the local level writes its level once, right before its first line.
+                if _LEVEL.match(m.group(2)) and s.src:
+                    s = Session(path=path)
+                    sessions.append(s)
                 s.notes.append(
                     (datetime.fromisoformat(m.group(1)).replace(tzinfo=None), m.group(2))
                 )
@@ -346,9 +353,12 @@ def find_degrades(s: Session) -> list[dict]:
     out = _translation_events(s, "disabled", _DISABLED)
     restores = find_restores(s)
     skips = _skips(s)
-    if not out and not restores and s.tgt:
+    turns = text_turns(s)
+    if not out and not restores and turns:
         trailing = sorted(
-            n for n in s.src if n > max(s.tgt) and n not in skips and not screen(s.src[n].text)
+            n
+            for n in s.src
+            if n > max(turns) and n not in s.tgt and n not in skips and not screen(s.src[n].text)
         )
         if len(trailing) >= app.TRANSLATE_MAX_FAILURES:
             out.append(
@@ -478,7 +488,8 @@ def explain_missing(s: Session, degrades: list[dict] | None = None) -> list[dict
         (e.at, m.group(1) or "TimeoutError") for e in s.events if (m := _BLOCK_FAIL.match(e.body))
     ]
 
-    untranslated = not (s.tgt or s.notes or skips or failures or degrades)
+    marked = any(note.startswith("translation ") for _, note in s.notes)
+    untranslated = not (text_turns(s) or marked or skips or failures or degrades)
 
     def failure_near(n: int) -> str | None:
         after = s.src[n].at
@@ -536,8 +547,32 @@ def explain_missing(s: Session, degrades: list[dict] | None = None) -> list[dict
     return rows
 
 
+def hearing(s: Session) -> dict | None:
+    """A run above the local level: the pieces the local text stood in for, and the outages."""
+    level = next((m.group(1) for _, note in s.notes if (m := _LEVEL.match(note))), None)
+    if level is None:
+        return None
+    return {
+        "level": level,
+        "local": [int(m.group(1)) for _, note in s.notes if (m := _LOCAL.match(note))],
+        "events": [
+            {"at": at.isoformat(sep=" "), "event": note}
+            for at, note in s.notes
+            if note.startswith("hearing ")
+        ],
+    }
+
+
+def text_turns(s: Session) -> dict[int, Caption]:
+    """The translation leg's targets: a second hearer's come with their source, and say
+    nothing about that leg or its lag."""
+    above = hearing(s)
+    return s.tgt if above is None else {n: s.tgt[n] for n in above["local"] if n in s.tgt}
+
+
 def lags(s: Session) -> list[tuple[int, float]]:
-    return [(n, (s.tgt[n].at - s.src[n].at).total_seconds()) for n in sorted(s.tgt) if n in s.src]
+    turns = text_turns(s)
+    return [(n, (turns[n].at - s.src[n].at).total_seconds()) for n in sorted(turns) if n in s.src]
 
 
 def sweep(caps: list[tuple[str, int, str]], lo: int, hi: int) -> list[dict]:
@@ -618,6 +653,7 @@ def build(sessions: list[Session], unclaimed: list[LogEvent]) -> dict:
                 "captions": len(s.src),
                 "translated": len(s.tgt),
                 "held": sum(c.held for c in s.src.values()),
+                "hearing": hearing(s),
                 "missing": missing,
                 "missing_by_reason": {
                     w: sum(1 for r in missing if r["why"] == w)
@@ -714,6 +750,14 @@ def render(rep: dict) -> str:
         out.append(
             f"== {p['session']}  {p['captions']} captions, {p['translated']} TGT, {p['held']} held"
         )
+        if p["hearing"]:
+            h = p["hearing"]
+            listed = f" (n={', '.join(map(str, h['local']))})" if h["local"] else ""
+            out.append(
+                f"   level {h['level']}: {len(h['local'])} of {p['captions']} from the local text"
+                f"{listed}"
+            )
+            out += [f"   {e['at']}  {e['event']}" for e in h["events"]]
         if p["lag_s"]:
             g = p["lag_s"]
             out.append(

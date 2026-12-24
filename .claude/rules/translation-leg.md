@@ -153,6 +153,9 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   ties) → no worse, a gain unresolved. By class JA→EN: an unstated sex 4 vs 12, whole-reply quotes 8
   vs 7, meaning + omission + invention 3 vs 5. One story corpus; MAIN re-read the 21 rows where the
   counts differ.
+- **`--level best` runs two more of these transports** (`CodexHearer`, `levels.md`): what changes = the model,
+  audio input, the reader's line limit, recovery beside the queue, a fresh thread after a broken turn; the
+  contract below is shared, so an edit here is an edit there.
 - The leg bills the shared `codex` bucket, so translation competes with ordinary Codex usage
   (measured on 5.6-luna, ~1,300 turns ~ 1 pp of the weekly window). Rotation every ~100 turns bounds
   the history and costs one ~1.9 s first turn (above).
@@ -289,9 +292,9 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
     after a recovery. An outage has no known length, a leg that is down is source-only either way, and
     the first attempt after the uplink returns succeeds (table above) → the ceiling is what an ended
     outage costs. The old 5-attempt session budget ran out ~3.5 min into one outage. A leg down for good
-    (quota spent, login expired) costs one attempt a minute, inside `run()` alone. `start()` assigns
-    `_proc` only once the exec succeeds → `_proc is None` after a failed respawn means the BINARY is
-    gone (uninstalled mid-session): the one failure that ends recovery (`_gone`). A server that exits
+    (quota spent, login expired) costs one attempt a minute, inside `run()` alone. A spawn that
+    raises `FileNotFoundError` = the BINARY is gone (uninstalled mid-session): the one failure that ends
+    recovery (`_gone`); any other refusal (out of processes) is retried. A server that exits
     under a probe routes the next attempt to `_respawn`. `(attempt N)` counts over the session, so
     `session_report.py` keeps matching markers to log lines one for one.
   - **Shutdown latches recovery off at both ends**, `submit_sentinel` and `close()`, each with its own

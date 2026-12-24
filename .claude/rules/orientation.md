@@ -1,6 +1,6 @@
 # Orientation
 
-Real-time Japanese STT + English translation. STT is fully local, no API keys: the one level built of three (D-009; `asr-pipeline.md` `## Cloud hearing`). Personal
+Real-time Japanese STT + English translation. STT is fully local, no API keys, at the default level; `--level best` adds a cloud hearer on the ChatGPT login (D-009; `levels.md`). Personal
 single-user tool at 0.1.0: performance is the bar — skip robustness and flexibility aimed at
 unpredictable users or use-cases. One developer (agent), one user.
 

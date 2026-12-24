@@ -4,6 +4,7 @@ Real-time Japanese speech-to-text + English translation. **No API keys.**
 
 - **STT** runs fully local: [silero VAD](https://github.com/snakers4/silero-vad) controls a streaming decode of [Whisper](https://github.com/openai/whisper) on the Intel NPU through OpenVINO: the Japanese-tuned whisper-ja-760M (INT8) for Japanese, and large-v3-turbo (INT8) for English. [GPU mode](#gpu-mode) runs the same models on the Intel GPU, faster. Japanese appears on the status line while you are still speaking. The [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) CPU engines stay available with `--engine`.
 - **Translation** rides a ChatGPT/Codex subscription via a persistent `codex app-server` subprocess (zero marginal cost, GPT-5.x quality). Without it, the tool falls back to source-only.
+- **Quality level.** The text above describes the default level, `local`. At `--level best`, a stronger model on the same subscription also hears your audio and writes both lines. See [Quality levels](#quality-levels).
 
 On the measured NPU clip, the first dim preview trails your voice by a median of 1.2 s. Settled text trails it by a median of 2.4 s. The numbered `SRC n:` line lands when you stop, and its `TGT n:` line follows. In live sessions the translation took a median of 2 to 3 s. When you speak for longer than about 8 s, live-stt does not wait for you to stop. It publishes each settled part of the speech as its own numbered line, with its own translation. The cause is not known: only 13 of 143 captions in the measured session were waiting behind an earlier translation. The sherpa engines show no partial text: they wait for the pause, then print `SRC n:` about 0.6 s after you stop.
 
@@ -71,6 +72,7 @@ Startup prints the translation status: `Translation: gpt-6.1-terra via codex app
 | Flag | Default | Description |
 |---|---|---|
 | `--engine {k2v2,parakeet,whisper}` | `whisper` | STT model (see `models/README.md`). `whisper` streams partial text; the sherpa engines decode each closed utterance. Rationale: `.claude/rules/asr-pipeline.md` D-016 (default), D-010 (sherpa pair) |
+| `--level {local,best}` | `local` | Quality level. `best` sends the audio of each settled piece of speech to a stronger model. See [Quality levels](#quality-levels). |
 | `--asr-device {NPU,GPU}` | `NPU` | Device for speech recognition. `GPU` is faster and uses more power. Use it when live-stt is the only task on the computer. See [GPU mode](#gpu-mode). |
 | `--context TEXT` | empty | Japanese topic line for this session. Name anything that must be spelled correctly. The tool trusts these terms at once and keeps them for the whole run. It also learns recurring terms from its own captions, and gives both to the translator. Everything is forgotten when the session ends. |
 | `--two-way` | off | Translate in both directions, Japanese to English and English to Japanese. live-stt detects the language of each utterance. Do not use `--source-lang` or a sherpa engine with this option. See [Two-way translation](#two-way-translation-ja-and-en). |
@@ -259,6 +261,34 @@ live-stt rejects two invocations at parse time:
 - `--two-way` with `--source-lang`: `--source-lang` pins every utterance, and `--two-way` decides per utterance.
 - `--two-way` with `--engine k2v2` or `--engine parakeet`: both sherpa models are Japanese-only.
 
+### Quality levels
+
+`--level` selects who hears your speech.
+
+- `local` is the default. Whisper hears the speech on this computer, and `gpt-6.1-terra` translates the text. No audio leaves the computer.
+- `best` is for a session where accuracy matters most. live-stt sends the audio of each settled piece of speech to `gpt-6.3-astra`, which writes the source line and its translation in one step. It uses your ChatGPT subscription and needs no API key.
+
+In a blind test on 24 pieces of real Japanese meetings, 9 English lines of the `local` level had a seriously wrong meaning. With `gpt-6.3-astra`, none had. The words that Whisper hears wrong decide most of the errors, so a better translator alone does not help.
+
+At `best`, Whisper still runs on this computer. It shows the text on the status line while you speak, and it stands in when the better answer does not come:
+
+- All text on the status line is dim, because the better answer can still change it.
+- The `SRC n:` line and its `TGT n:` line appear together, about 3 to 4 seconds after a piece of speech settles.
+- If the answer is late, live-stt publishes the text of Whisper, and `gpt-6.1-terra` translates it. No source line waits longer than 12 seconds. `local=N` on the status line counts these pieces, and the transcript names each one: `-- heard locally: 12`.
+- If the network fails, live-stt continues with the text of Whisper. It tries to reach the model again until the session ends. The transcript shows `-- hearing disabled` and `-- hearing restored`.
+
+The two languages work in one session with `--two-way`. The model hears the language itself, so the held-label marker appears on the lines of Whisper only. Without `--two-way`, English speech that the model hears appears in English on both lines, and the text of Whisper drops it.
+
+`--context TEXT` also goes to this model. Name the topic and the persons, so that it spells them correctly.
+
+Before an important session, do a rehearsal in the same room, with the same microphone and network:
+
+```sh
+uv run live-stt --level best --two-way --save-audio --save-log
+```
+
+live-stt refuses `--level best` with a sherpa engine, with `--source-lang en` and with `--no-translate`. Get the consent of the other persons before you send their speech to a cloud service.
+
 ### GPU mode
 
 `--asr-device GPU` runs speech recognition on the Intel GPU instead of the NPU. Use it when live-stt is the only task on the computer. While you speak, the GPU decodes for about 30 % of each second. Expect more power use than in the NPU mode. Power use was not measured. When you expect to do other work at the same time, use the NPU mode.
@@ -331,6 +361,7 @@ The last line is the status line. It rewrites itself in place and holds two thin
 - `tdrop=N`: translations dropped on backlog saturation (appears once non-zero)
 - `tskip=N`: captions declined as repetition loops and not translated (appears once non-zero)
 - `tstale=N`: captions that waited too long in the queue and were not translated (appears once non-zero)
+- `local=N`: pieces published from the text of Whisper at `--level best` (appears once non-zero)
 
 Numbered lines tie SRC/TGT pairs together even when the next source prints before the previous target arrives.
 
@@ -437,15 +468,20 @@ Defined at the top of `live_stt.py` (the config surface, no config files by desi
 | `TRANSLATE_RECOVERY_WAIT_MAX_S` | 60 s | Longest wait between two recovery attempts |
 | `TRANSLATE_ROTATE_TURNS` | 100 | Fresh thread cadence |
 | `TRANSLATE_QUEUE_MAX` | 50 | Translation backlog cap (drop-oldest) |
+| `HEAR_MODEL` | `gpt-6.3-astra` | Model that hears the audio at `--level best` |
+| `HEAR_STREAMS` | 2 | App-servers that hear pieces at the same time |
+| `HEAR_TIMEOUT_S` | 12 s | Longest wait of a source line at `--level best` before the local text is published |
+| `HEAR_STALL_S` | 6.5 s | A turn without an answer after this time is asked again once, if time is left |
+| `HEAR_ROTATE_TURNS` | 20 | Fresh thread cadence of the hearing model |
 | `CAPTION_REPEAT_MAX_CHARS` | 40 | Repetition span that drops a caption before it is published |
 | `CAPTION_REPEAT_UNIT_CHARS` | 13 | Longest repeated unit that screen counts as a decode loop. A drop needs four repeats of a unit this long, so a speaker who says one phrase three times is still published |
 | `CAPTION_LATIN_RATIO` | 4 | Latin letters per Japanese character above which a caption is English |
 
 ## Notes
 
-- The startup phrase “speech recognition runs offline” describes local STT. It does not report your network status. Translation still uses the network.
+- The startup phrase “speech recognition runs offline” describes the `local` level. It does not report your network status. Translation still uses the network.
 - On Linux, the app allows one live or device-listing session at a time. Audio setup and cleanup operations have 15-second limits. Forced cleanup waits at most two additional seconds. Model compilation does not use the audio timeout.
-- A normal Linux shutdown gets up to 45 seconds to finish pending work. A second `Ctrl+C` forces cleanup. A kernel fault can leave a process blocked. The app reports its PID and refuses another session while that process holds the audio lock. A reboot may be needed to recover the audio driver.
+- A normal Linux shutdown gets up to 45 seconds to finish pending work, and up to 61 seconds at `--level best`. A second `Ctrl+C` forces cleanup. A kernel fault can leave a process blocked. The app reports its PID and refuses another session while that process holds the audio lock. A reboot may be needed to recover the audio driver.
 - Japanese is the default spoken language. `--source-lang en` transcribes English, and `--two-way` translates in both directions.
 - `Ctrl+C` stops the stream, flushes VAD, drains pending decodes and translations, and shuts the app-server down cleanly.
 - Closing the terminal runs that same shutdown. The screen is gone, so the last utterance and its translation land in the transcript file only.

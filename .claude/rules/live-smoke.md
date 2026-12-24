@@ -84,7 +84,7 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    regression. **M14's `start_new_session=True` fix is VALIDATED on a real mic** over a 26-minute
    143-caption session: `SRC 143` then `TGT 143` six seconds later, drain order SRC 142 → SRC 143 →
    TGT 142 → TGT 143, zero `-- translation` markers, `Stopped.`, no hang, process fully exited. That
-   retires this item's L-004 debt; items 1, 3, 4, 7, 8, 9, 10 and 11 stay outstanding (2 + 5 VALIDATED).
+   retires this item's L-004 debt; items 1, 3, 4, 7, 8, 9, 10, 11 and 12 stay outstanding (2 + 5 VALIDATED).
 7. **Ctrl+C mid-decode** — `uv run live-stt --engine parakeet`, speak continuously for >20 s, pause, then
    Ctrl+C while the slower long-block decode runs. Pass: that block's `SRC n:` still lands, its `TGT n:`
    follows if Codex is up, then `Stopped.` with no hang — VAD feeder and sequential decoder both drain
@@ -147,6 +147,16 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    drivers unmeasured, and a driver update that stales `cache/GPU` is the first suspect if a 5 s
    first decode returns. The host's PipeWire 1.6.9, a browser call app and a real
    call stay the user's.
+
+12. **Quality level (`--level best`, never met a mic)** — a rehearsal in the room, with the microphone + the
+   network of the real session: `uv run live-stt --level best --two-way --save-audio --save-log`, 10 min, two
+   people, Japanese + English. Pass: startup prints `Hearing: gpt-6.3-astra via codex app-server`; the status
+   line is all dim; `SRC n` + `TGT n` land together ~3-4 s after a pause, in the order of the speech, English
+   speech under a Japanese `TGT`; `local=` stays absent or grows by a few per hundred lines. Then switch the
+   network off for a minute: every line keeps coming within 12 s, `-- hearing disabled` lands in the
+   transcript, and `-- hearing restored` within ~a minute of its return. `session_report.py --two-way` lists the
+   pieces the local text stood in for. Agent-covered: a 90 s cut uplink, spoken commands, two real-time
+   sessions over recorded speech (`levels.md`).
 
 **Every `SRC n:` criterion above is the ONE-WAY grammar**, and `--two-way` is default OFF → no marker
 can appear without the flag. Under it, an utterance whose language was HELD rather than detected

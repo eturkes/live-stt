@@ -12,7 +12,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
 1. **Live-mic validation pass** — user-only (L-004): M14's `_respawn` arm, the degrade marker and
    the SIGHUP shutdown have never met a mic (`_probe` has); standing debt = `live-smoke.md` items 1,
    3, 4 (latency feel), 7 (Ctrl+C mid-decode), 8 (`-o`), 9 (quiet far speech + empty room), 10 (GPU
-   mode), 11 (`--playback` in a real call) and a multi-hour soak. No tier applies: the row ships
+   mode), 11 (`--playback` in a real call), 12 (`--level best` in the room) and a multi-hour soak. No tier applies: the row ships
    nothing, and a defect it finds becomes its own row with its own tier.
    **Accept:** the user runs `live-smoke.md` and reports; each item lands verified or defective.
 
@@ -55,26 +55,33 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Cloud hearing beside the local recogniser** — the Medium + Best levels of D-009, unbuilt; evidence =
-   `asr-pipeline.md` `## Cloud hearing`. **One second-hearer slot serves both**: the local recogniser keeps
-   the live partials; each settled piece's audio goes, in order, to the level's hearer, whose text becomes
-   the `SRC` line; a late, failed or empty answer → the local text + today's translation turn.
-   **Best** = `gpt-6.3-astra`, one audio turn returning both lines (0 serious errors on 24 meeting pieces
-   against 9 today), Japanese and English in one session; its text turn after another hearer gains nothing.
-   **Medium's hearer = the user's pick, recommended: Cohere Transcribe 2.0 on this machine's GPU**, then
-   terra (2 serious errors on the same pieces, −33 % distance to astra's text; free, no account, no
-   uplink). Its latency + load here are unmeasured → at a time the user names; the hosted model (~$0.09 per
-   hour of audio, API key) spares the GPU. Tier `kernel` (decides what is published).
-   **Accept, per level built:** a default-off flag; with it off the process is byte-identical in behaviour
-   (replay goldens + suite); on, over the long-form sections through the real worker and app-server: a
-   `TGT` per `SRC`, reading-level CER of the heard Japanese within 0.005 of that hearer's clip record
-   (astra 0.0412, Cohere 2.0 0.0651), piece settled → `TGT` p50 <= 4 s, p90 <= 6 s; English under
-   `--two-way` heard no worse than turbo (FLEURS-en 0.0247 whole clip); a cut uplink
-   (`translation-leg.md`'s network-namespace recipe) loses no `SRC` line and falls back within one turn
-   timeout; every failure path locked by a red-first test; README + `live-smoke.md` name the flag, a
-   rehearsal on the real mic + room included.
+5. **Cloud hearing beside the local recogniser** — Medium of D-009 is unbuilt, Best is built
+   (`--level best`, `levels.md`) with one check owed. **Medium's hearer = the user's pick, recommended: Cohere
+   Transcribe 2.0 on this machine's GPU**, then terra (2 serious errors on 24 meeting pieces against 9
+   today, −33 % distance to astra's text; free, no account, no uplink), over the same `SecondHearer` slot, its
+   backend returning the source line alone. Its latency + load here are unmeasured → at a time the user
+   names; the hosted model (~$0.09 per hour of audio, API key) spares the GPU. Tier `kernel`.
+   **Accept, Best:** `tests/eval_levels.py` exits 0 on a quiet machine (both legs: `drop` 0, a `TGT` per `SRC`, reading
+   CER within 0.005 of astra's clip record — narration 0.0412, FLEURS-ja 0.0167 — English no worse than
+   turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s). Measured so far under a foreign load of 11-13 on
+   8 cores: latency 2.66 | 3.39 s, 71 of 71 pieces, the CER void (audio lost to the row below).
+   **Accept, Medium:** a `--level medium`; with Local + Best byte-identical; on, over the same legs: a `TGT` per
+   `SRC`, reading CER within 0.005 of Cohere's clip record (0.0651), p50 <= 4 s, p90 <= 6 s, the GPU decode
+   keeping up beside whisper on the NPU; a hearer that dies or lags → the local text inside the deadline;
+   red-first tests per failure path; README + `live-smoke.md` name it.
 
-6. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
+6. **NPU decodes stall under full CPU load** — while other processes hold all 8 cores (load 11-14), single
+   whisper decodes on the NPU take 14-43 s where 0.75 s is normal, 1-3 per 90 s of plain `decode_segments`
+   calls, no other NPU client: the NPU sits at 650 MHz (950+ otherwise), `npu_busy_time_us` at 100 % throughout.
+   Live, each one outlasts the 8 s headroom: 116-215 s of a 7 min session lost. `Intent` calls the NPU setup the
+   "multitasking mode" → this is that mode failing. Unknown: the cause (shared power limit, memory
+   bandwidth, a starved host thread), whether OpenVINO 2026.4.1 did it too, whether one free core is enough.
+   Tier `kernel`.
+   **Accept:** a committed reproducer (NPU decode loop beside N busy-loop processes, N 0-8) names the load at
+   which stalls start and separates the candidate causes; then either a mitigation inside live-stt's reach
+   holds the longest decode under 3.5 s at that load, or README + `live-smoke.md` name the limit.
+
+7. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
    beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
    Loads the GPU → at a time
