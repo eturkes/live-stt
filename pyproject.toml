@@ -41,7 +41,8 @@ dependencies = [
     # Capped below 2026.5 (user ruling 12-01): 2026.5.0 decodes slower on the NPU, the
     # default device, at equal accuracy -- live-path update p50 0.507 -> 0.565 s Japanese,
     # 0.461 -> 0.608 s English (openvino-accel.md). The cap holds the lock-only bumps of
-    # Dependabot and L-018; lifting it is a queue row's acceptance.
+    # Dependabot and L-018. 2026.5.1 qualifies; it lands with its compiled NPU models, a
+    # queue row's acceptance.
     "openvino>=2026.3,<2026.5",
     "openvino-genai>=2026.3,<2026.5",
     # The `--two-way` LID runs on ONNX Runtime CPU (asr-pipeline.md). Hard, not an

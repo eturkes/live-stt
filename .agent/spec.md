@@ -110,13 +110,15 @@ Detail → `.claude/rules/`, which each `D-###` names.
   dir before the GPU probe.
 - **OpenVINO wheels stay below 2026.5** (user ruling 12-01): 2026.5.0 decodes slower on the NPU at
   equal accuracy (live-path update p50 Japanese +0.06 s, English +0.15 s), so `pyproject.toml`
-  caps both packages. The host's 2026.5.0 install stays for other projects; the project's wheels
-  never load it (`.envrc`, `_session_env`). Lifting the cap = a queue row (`openvino-accel.md`).
+  caps both packages. 2026.5.1 passes every cell that lifts the cap, faster than 2026.4.1 on the NPU;
+  the move waits on the user's `chmod` below = a queue row (`openvino-accel.md`). The host's own
+  install stays for other projects; the project's wheels never load it (`.envrc`, `_session_env`).
 - **The compiled NPU models are read-only** (user ruling 12-01): no live-stt or OpenVINO run can
-  change `models/openvino/cache/NPU`; it changes only after the user's explicit `chmod`. The
-  host's NPU compiler (the 2026.5.0 host build's, hand-placed, kept) compiles whisper decoders that
-  fail their first decode, so the host runs on container-compiled blobs; `cache/GPU` stays writable, since graphics-driver updates stale its
-  blobs (`openvino-accel.md`).
+  change `models/openvino/cache/NPU`; it changes only after the user's explicit `chmod`. A compile by
+  the host's hand-placed NPU compiler lands under the same blob names and transcribes slightly
+  differently (its predecessor's failed every decode), so both layers run on container-compiled
+  blobs; `cache/GPU` stays writable, since graphics-driver updates stale its blobs
+  (`openvino-accel.md`).
 - **JA-tuned checkpoint** (user rulings): decided AFTER the
   boundary-artifact fix, re-measured under the fixed policy; `whisper-ja-760M` won every JA leg and
   is ADOPTED: it decodes Japanese and turbo stays resident for English (`--two-way`, `--source-lang
@@ -314,8 +316,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - A post-screen Japanese transducer, CUDA-only today, unproven against 760M; queued (user ruling
     11-05); accept → `.agent/deferred.md` → *Haas-ja-v1.0 screened on the GPU*.
 - [ ] **6** OpenVINO past 2026.4 re-qualified
-  - 2026.5.0 decoded slower on the NPU at equal accuracy, so the wheels stay capped below it (user
-    ruling 12-01); accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
+  - 2026.5.1 passes every cell; owes the user's `chmod u+w models/openvino/cache/NPU`, then the blob
+    refresh + the wheel move; accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
 - [ ] **7** Probe arm on a process whose connects stall
   - Live 12-24: two probes on one app-server stalled at the websocket connect and a restart
     translated at once; accept → `.agent/deferred.md` → *Probe arm on a process whose connects

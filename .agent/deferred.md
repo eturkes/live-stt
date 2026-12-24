@@ -33,7 +33,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    today's shipped arm, confirmed by one `tests/eval_playback_routing.py --e2e probe` and one
    `--e2e pinned` run; the user rules the shape before it ships.
 
-3. **Python 3.15 interpreter** — `.python-version` pins `3.14` while CPython 3.15.1 is the latest
+3. **Python 3.15 interpreter** — `.python-version` pins `3.14` while CPython 3.15 is the latest
    release: onnxruntime publishes no cp315 wheel at its latest release (1.32.0); openvino and
    openvino-genai publish one only from 2026.5.0, above the wheel cap
    (`.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*); sherpa-onnx only from 2.0, a major
@@ -75,29 +75,21 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
    the 8 s capture headroom, else refused with its numbers.
 
-6. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
-   `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
-   at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
-   (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
-   measured with the 1.38 compiler pin, the only pair that decodes whisper on this NPU. It also
-   re-opened the GPU beam-search lever (`asr-pipeline.md`). Tier `data`: the replay goldens and
-   the CER cells re-check every decode.
-   **Re-open:** a newer OpenVINO release, or an NPU driver whose own compiler passes a cold whisper
-   decode.
-   **Accept:** the candidate wheels in a scratch venv per layer, empty private caches, the pin
-   of that day (a cold whisper decode qualifies it, never a warm hit):
-   both models decode on NPU + GPU on both layers (the `long` golden matches, turbo decodes
-   English); `tests/eval_asr_screen.py` (`--arms fleurs,retention` for 760M, `fleurs,envac` for
-   turbo, NPU + GPU) against the capped wheels' run gives NPU retention byte-identical and no NPU
-   char-CER cell (FLEURS ja + en, retention, `envac`) worse by more than 0.001; speed, anchored to
-   the regression the cap answers (6 rotations cannot resolve 0.02 s: the 2026.4.1 bump read
-   CI upper bounds +0.03-0.08 s on 10 rotations): a paired per-call 760M NPU A/B (6 rotations in
-   ABBA order × 12 calls on 5 / 12 / 25 s retention prefixes, bootstrap 95 % CI of the median
-   candidate − capped) gives at 12 s and 25 s a median <= +0.02 s with the CI upper bound below the
-   median of 2026.5.0 there (+0.061 / +0.127 s), and turbo's `envac` update p50 stays within
-   +0.02 s of the capped wheels' (2026.5.0: +0.147 s); any cell failing keeps the cap → the cap
-   moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
-   lever becomes its own row.
+6. **OpenVINO past 2026.4 re-qualified** — 2026.5.1 passes every cell of the check that lifts the
+   `<2026.5` cap (user ruling 12-01): both models on NPU + GPU on both layers with the compiler pin,
+   NPU hypotheses byte-identical, 0.063 s | 0.116 s faster per 12 s | 25 s update
+   (`openvino-accel.md` `## Wheel version`). **Owed by the user:** `chmod u+w
+   models/openvino/cache/NPU` (user ruling 12-01: the folder changes on that command alone). 2026.5.1
+   names every NPU blob anew → the blobs land first, the wheels after them; the other order costs
+   ~100 s of compile per model at every start. Tier `data`: the replay goldens and the CER cells
+   re-check every decode.
+   **Accept:** the command given → both models compiled in the CONTAINER by the pin under 2026.5.1
+   into an empty private cache, verified there (`long` golden, a turbo `<|en|>` decode), installed in
+   `cache/NPU` in place of the 2026.4.1 blobs, `chmod -R a-w` → `pyproject.toml` `>=2026.5.1,<2026.6`
+   for both packages + `uv.lock`, both layers' venvs synced; a warm start on each layer decodes both
+   models + leaves `cache/NPU` unchanged; full gate green under the accelerator prelude, zero skips;
+   the GPU beam-search lever (`asr-pipeline.md`: `num_beams=2` decodes there from genai 2026.5.0)
+   becomes its own row. A newer wheel by then → 2026.5.1 still moves; the newer one = a new row.
 
 7. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
    `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new

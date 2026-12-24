@@ -30,9 +30,10 @@ On the measured NPU clip, the first dim preview trails your voice by a median of
   with the Whisper models. A compiler can compile them and then fail every
   decode. On the development machine, the compilers of NPU driver 1.39.1 and of
   OpenVINO 2026.5.0 fail this way. The compiler of NPU driver 1.38 works, also
-  with driver 1.39.1. Test a new compiler on an empty model cache, because a
-  cached model hides the compiler. The notes in `models/README.md` explain why
-  the compiled NPU models are read-only.
+  with driver 1.39.1. The compiler of OpenVINO 2026.5.1 works too. Test a new
+  compiler on an empty model cache, because a cached model hides the compiler.
+  The notes in `models/README.md` explain why the compiled NPU models are
+  read-only.
 - PortAudio system library for `sounddevice`:
   - Debian/Ubuntu: `sudo apt install libportaudio2`
   - Fedora/openSUSE: `sudo dnf install portaudio` / `sudo zypper install portaudio`

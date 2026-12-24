@@ -102,8 +102,8 @@ ASR_DEVICE = "NPU"
 # GPU = the dedicated-machine mode: the same models, decoded 2.3x faster at equal accuracy.
 ASR_DEVICES = ("NPU", "GPU")
 # One subdir per device. cache/NPU stays read-only (user ruling 12-01): the host's NPU
-# compiler builds whisper decoders that fail their first decode, and the cache key ignores
-# the compiler, so one host compile would replace a good blob under its own name. GPU blobs
+# compiler builds whisper decoders that transcribe differently, and the cache key ignores
+# the compiler, so one host compile would replace a tested blob under its own name. GPU blobs
 # go stale at every graphics-driver update, and in a read-only dir OpenVINO then raises
 # `cannot remove: Permission denied` instead of rebuilding (openvino-accel.md).
 OPENVINO_CACHE_DIR = MODELS_DIR / "openvino/cache"

@@ -159,13 +159,14 @@ compile time per model on the next Whisper run on the NPU. A warm run takes
 about 7 seconds. With `--asr-device GPU`, the models compile in seconds. The
 cache grows to about 2 GB for the default model.
 
-The `NPU/` folder is read-only on purpose. On the development machine, the
-host's NPU compiler builds Whisper models that fail every decode, and OpenVINO
-gives a good compiled model and a bad one the same file name. While the folder
-is read-only, no run of live-stt or OpenVINO can replace or delete the good
-compiled models. Only root or your own `chmod` can change it. A fresh checkout
-starts without this protection, because live-stt creates the folder writable. If
-the
+The `NPU/` folder is read-only on purpose. On the development machine, the host
+and the dev container have different NPU compilers. A model that the host's
+compiler builds transcribes some speech differently, and an earlier host
+compiler built models that failed every decode. OpenVINO gives the compiled
+models of both compilers the same file names. While the folder is read-only, no
+run of live-stt or OpenVINO can replace or delete the tested compiled models.
+Only root or your own `chmod` can change it. A fresh checkout starts without this
+protection, because live-stt creates the folder writable. If the
 folder holds no model for the installed OpenVINO, live-stt compiles one in
 memory at every start and saves nothing. If a saved model no longer fits the
 installed OpenVINO or NPU driver, the start can fail with
@@ -174,8 +175,8 @@ installed OpenVINO or NPU driver, the start can fail with
 To update the compiled NPU models:
 
 1. Run `chmod u+w models/openvino/cache/NPU`.
-2. In the dev container, where the NPU compiler works, compile both models into
-   an empty folder, check that both decode, and move the new files into
+2. In the dev container, which has the tested NPU compiler, compile both models
+   into an empty folder, check that both decode, and move the new files into
    `models/openvino/cache/NPU`. An agent session does this step. Do not compile
    them on the host, and do not reuse the old files: a cached model loads
    without being compiled again.
