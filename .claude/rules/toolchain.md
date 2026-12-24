@@ -47,8 +47,9 @@ graded. Rows land at a repository's top level alone, so seed trees keep none. A 
 `?` and is classified on the spot — `gate.py --classify product|gate|flake|planted [--only STEP]` —
 before its rerun counts: `flake` = red → green on an unchanged tree, and a `gate` or `flake` red is
 a gate bug whose fix is queued as the next unit. Every run lists the ledger's unclassified reds
-first. Nothing yet refuses a rerun past one (`.agent/deferred.md` → *Gate refuses a rerun past an
-unclassified red*).
+first, and **a run on another tree than such a red's is refused** (exit 1, no step run) until
+`--classify` rules on it. The red's own tree reruns, the flake probe, and a green of that step there
+labels the red `flake` by itself.
 
 Template ruling: "Campaign tier = scheduled CI + time-boxed runs at a unit's or phase's close" →
 **ADAPTED** — CI is retired (below), so the campaign tier is its time-boxed half alone: the

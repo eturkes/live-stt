@@ -22,6 +22,7 @@ import pytest
 
 from gate import (
     LEDGER,
+    LEDGER_HEADER,
     PROD_FILES,
     PYTEST_WORKERS,
     SKIP_DECLARATION,
@@ -364,6 +365,84 @@ def test_each_step_run_lands_a_ledger_row_naming_the_tree_it_graded(tmp_path):
     assert "classified planted: 1 red(s)" in gate(tree, "--classify", "planted").stdout
     assert [r[5] for r in _ledger(tree)] == ["planted", "product", "-"]
     assert "unclassified red" not in gate(tree, "--only", "ruff-format").stdout
+
+
+def _import_tree(tmp: Path) -> Path:
+    """A repository whose `import` step reads an ignored file: red `off`, green `on`.
+
+    That is a verdict changing on an unchanged tree, which only an input git ignores can do.
+    """
+    tree = git_tree(tmp)
+    with (tree / ".gitignore").open("a") as f:
+        f.write(f"{LEDGER}\n__pycache__/\n")
+    (tree / "live_stt.py").write_text('assert open("state.log").read() == "on"\n')
+    (tree / "state.log").write_text("off")
+    return tree
+
+
+def test_an_unclassified_red_stops_a_run_on_any_other_tree(tmp_path):
+    """A rerun to green on an edited tree counts once its red sits classified."""
+    tree = _import_tree(tmp_path)
+    assert "gate FAILED: import" in gate(tree, "--only", "import").stdout
+    red = _ledger(tree)
+    (tree / "live_stt.py").write_text("")
+    for args in (("--only", "import"), ("--only", "ruff-format"), ()):
+        done = gate(tree, *args)
+        assert done.returncode == 1, done.stdout + done.stderr
+        first, *_, last = done.stdout.splitlines()
+        assert first == f"unclassified red: {red[0][0]} import @ {red[0][1][:12]}"
+        assert last.startswith("gate REFUSED: ") and "gate.py --classify" in last
+        assert not re.search(r"^(pass|FAIL) ", done.stdout, re.M), "a step ran"
+    assert _ledger(tree) == red
+    assert "classified product: 1 red(s)" in gate(tree, "--classify", "product").stdout
+    after = gate(tree, "--only", "import")
+    assert after.returncode == 0, after.stdout + after.stderr
+    assert [r[4:] for r in _ledger(tree)] == [["FAIL", "product"], ["pass", "-"]]
+
+
+def test_a_green_on_a_reds_own_tree_classifies_that_red_flake(tmp_path):
+    """The flake probe is a rerun on the unchanged tree, so it runs, and its green decides."""
+    tree = _import_tree(tmp_path)
+    seed(tree, "ruff-check")
+    for step in ("import", "ruff-check", "import"):
+        assert f"gate FAILED: {step}" in gate(tree, "--only", step).stdout
+    (tree / "state.log").write_text("on")
+    green = gate(tree, "--only", "import")
+    assert green.returncode == 0, green.stdout + green.stderr
+    assert len({r[1] for r in _ledger(tree)}) == 1, "the tree moved"
+    assert [(r[2], r[5]) for r in _ledger(tree)] == [
+        ("import", "flake"),
+        ("ruff-check", "?"),
+        ("import", "flake"),
+        ("import", "-"),
+    ]
+    assert "classified flake: 2 import red(s)" in green.stdout
+
+
+def test_parallel_appends_keep_every_row_while_reds_are_relabeled(tmp_path):
+    """A green rewrites the ledger in place, so an append beside it must neither land in a
+    replaced file nor be written over."""
+    other_step, other_tree = "d\tT\tother\t0.0\tFAIL\t?\n", "d\tU\ts0\t0.0\tFAIL\t?\n"
+    (tmp_path / LEDGER).write_text(LEDGER_HEADER + other_step + other_tree)
+    worker = (
+        "import sys; sys.path.insert(0, sys.argv[1]); from gate import Ledger\n"
+        "for i in range(40):\n"
+        "    for ok in (False, True):\n"
+        "        Ledger(str(i), 'T').append('s' + sys.argv[2], 0.0, ok)\n"
+    )
+    running = [
+        subprocess.Popen([sys.executable, "-c", worker, str(ROOT), str(n)], cwd=tmp_path)
+        for n in range(6)
+    ]
+    assert [p.wait() for p in running] == [0] * len(running)
+    rows = _ledger(tmp_path)
+    assert [r[5] for r in rows[:2]] == ["?", "?"], "another step's or tree's red was relabeled"
+    del rows[:2]
+    for n in range(len(running)):
+        assert [(r[0], r[4], r[5]) for r in rows if r[2] == f"s{n}"] == [
+            (str(i), *end) for i in range(40) for end in (("FAIL", "flake"), ("pass", "-"))
+        ]
+    assert len(rows) == 80 * len(running)
 
 
 def test_a_tree_below_or_outside_a_repository_keeps_no_ledger(tmp_path):

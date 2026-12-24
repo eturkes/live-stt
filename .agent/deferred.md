@@ -61,20 +61,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
-   unclassified reds at every run's start, yet nothing stops a rerun to green past one, which
-   `.agent/law/late.md`'s `Gate` counts only once its red sits classified in the ledger + the fix is
-   queued. A refusal forces rulings of its own — the
-   flake probe reruns an unchanged tree by definition, parallel `--only` runs share one ledger, and
-   `tests/test_gate.py` reruns the gate inside one seed tree — so the refresh that built the ledger
-   left it out. Tier `kernel` (a gate lock; nothing downstream re-checks it).
-   **Accept:** a gate run on a tree that differs from an unclassified red's exits non-zero before
-   any step, naming that red and the `--classify` command; a rerun on the red's own tree runs, and
-   a green there classifies the red `flake` by itself; parallel `--only` runs never lose or
-   interleave a row; every `tests/test_gate.py` seed still reddens; each firing on its planted
-   input (L-022).
-
-6. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
+5. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
    (`tests/eval_translator_ab.py` screen, luna:low JA→EN p50 10,533 in / 10,240 cached; terra
    ~10.9K), where `translation-leg.md` prices a turn at ~180 in, the caption alone. Suspects: codex's
    base instructions and the catalog-owned tool schemas config cannot remove (`apply_patch`, the MCP
@@ -87,7 +74,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    through `tests/eval_translator_ab.py` (control vs trimmed arm), or recorded unremovable with
    its reason.
 
-7. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
+6. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
    two-way --asr-device GPU --translate` puts the first utterance, played 3 s after `Listening`,
    behind a blocking span of `q=4.79-5.03s` (2 runs) where the same session without translation
    reads 1.52-1.75 s (2 runs) and a 30 s quiet lead-in reads 2.09 s (1 run): something codex does
@@ -100,7 +87,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    first-play peak within 0.5 s of the no-translation run's on the same harness, or the cause
    recorded unremovable with its reason.
 
-8. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
+7. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
    (`asr-pipeline.md` `## GPU mode`): third-intelligence/Haas-ja-v1.0, 615.8M NeMo transducer
    (encoder 608.9M, prediction network 3.9M), Apache-2.0, native token timing; its card reports
    the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
@@ -118,7 +105,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
    the 8 s capture headroom, else refused with its numbers.
 
-9. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
+8. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
    `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
    at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
    (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
@@ -142,19 +129,19 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
    lever becomes its own row.
 
-10. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
-    since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
-    Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
-    held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
-    green. An exclusion changes what the step grades, so it stayed out of the refresh that step graded
-    (`toolchain.md` names the interim). Tier `data`: a misformatted block reddens the gate at the
-    refresh that brings it.
-    **Accept:** the exclusion, its comment and `toolchain.md`'s paragraph cover all three;
-    `test_the_upstream_files_stay_out_of_the_format_step` plants a misformatted python block in one
-    file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
-    (L-022).
+9. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
+   since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
+   Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
+   held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
+   green. An exclusion changes what the step grades, so it stayed out of the refresh that step graded
+   (`toolchain.md` names the interim). Tier `data`: a misformatted block reddens the gate at the
+   refresh that brings it.
+   **Accept:** the exclusion, its comment and `toolchain.md`'s paragraph cover all three;
+   `test_the_upstream_files_stay_out_of_the_format_step` plants a misformatted python block in one
+   file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
+   (L-022).
 
-11. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+10. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
     dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
     name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
     `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
@@ -164,7 +151,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
     that places the farm dir or the device law in the instruction file.
 
-12. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+11. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
     `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
     thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
     threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13

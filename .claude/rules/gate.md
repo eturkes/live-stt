@@ -71,8 +71,23 @@ and returns None off a repository's top level.
 `test_a_tree_below_or_outside_a_repository_keeps_no_ledger` holds the top-level rule. Neutralized
 from a `cp` snapshot of `gate.py`, each reddens its lock and restores green: no append, the prefix
 check dropped, `--classify` ignoring `--only`, the hash taken from the staged index, no header, no
-red listing. **Coverage limit:** nothing refuses a rerun past an unclassified red, and a row is
-written after its step ends, so a killed run leaves its step unrecorded.
+red listing.
+
+**The refusal** (`main`) counts unclassified reds whose `tree` differs from this run's, before
+`steps()` runs any; `Ledger.append` of a green labels the same step's `?` rows on the same tree
+`flake`. Every read and write goes through `locked_rows`, one exclusive `flock` over a rewrite in
+place. Three locks: `test_an_unclassified_red_stops_a_run_on_any_other_tree` (refused for the red's
+step, another step and the full gate, no row landed; `--classify` reopens),
+`test_a_green_on_a_reds_own_tree_classifies_that_red_flake` (its seed reads an ignored file, the
+one input that changes a verdict on an unchanged tree) and
+`test_parallel_appends_keep_every_row_while_reds_are_relabeled` (6 processes × 80 appends, half of
+them relabeling). Neutralized from a `cp` snapshot, each reddens its lock and restores green:
+refusal off, refusal on the own tree too, refusal printed but not returned, relabel off, on a red,
+of any step, of any tree, unprinted, no `flock`, temp file + rename in place of the rewrite.
+**Coverage limits:** `tree` names committable files alone, so a red that turned green because the
+accelerator prelude, `.venv` or the weights changed is labeled `flake` wrongly → correct that
+row's class in the file; without a ledger (off a repository's top level, or a failed tree hash, which prints) nothing is
+refused; a row is written after its step ends, so a killed run leaves its step unrecorded.
 
 Each step prints its wall-clock and the run its total; the pytest step runs `--durations=5` and
 `slowest_tests` prints that block on a green run (`-v` and a failure print the whole output).

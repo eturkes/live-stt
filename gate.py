@@ -25,7 +25,8 @@ installed OpenVINO wheel with a host build that cannot execute here, which
 surfaces as a confusing `AxisSet` ImportError rather than a missing module.
 
 Every step run appends one row to the gitignored `gate-ledger.tsv`, the record of
-which steps buy signal; `--classify` labels its reds (`toolchain.md`).
+which steps buy signal; `--classify` labels its reds (`toolchain.md`), and a run on
+another tree than an unclassified red's is refused before any step.
 """
 
 from __future__ import annotations
@@ -39,7 +40,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import takewhile
@@ -114,7 +116,7 @@ SLOWEST = 5
 # (4 ONNX threads of its own, the suite's floor) from 5 s to 15 s.
 PYTEST_WORKERS = 6
 # Gitignored, one row per step run. A red lands unclassified (`?`) and is labeled on
-# the spot with one of CLASSES; a pass carries `-`.
+# the spot with one of CLASSES, by hand or by a green on its own tree; a pass carries `-`.
 LEDGER = "gate-ledger.tsv"
 LEDGER_HEADER = "date\ttree\tstep\tseconds\tverdict\tclass\n"
 CLASSES = ("product", "gate", "flake", "planted")
@@ -127,14 +129,36 @@ class Ledger:
     date: str
     tree: str
 
-    def append(self, step: str, seconds: float, ok: bool) -> None:
+    def append(self, step: str, seconds: float, ok: bool) -> int:
+        """Add the row; a pass classifies the step's own reds on this tree `flake`.
+
+        Red then green on an unchanged tree is what a flake is, so nobody is left to rule
+        on it. Returns how many reds took the label.
+        """
         verdict, label = ("pass", "-") if ok else ("FAIL", "?")
-        with open(LEDGER, "a", encoding="utf-8") as f:
-            # The fast gate launches parallel `--only` runs, each appending.
-            fcntl.flock(f, fcntl.LOCK_EX)
-            if os.fstat(f.fileno()).st_size == 0:
-                f.write(LEDGER_HEADER)
-            f.write(f"{self.date}\t{self.tree}\t{step}\t{seconds:.1f}\t{verdict}\t{label}\n")
+        with locked_rows() as rows:
+            flakes = [r for r in rows if ok and r[1:3] == [self.tree, step] and r[-1] == "?"]
+            for row in flakes:
+                row[-1] = "flake"
+            rows.append([self.date, self.tree, step, f"{seconds:.1f}", verdict, label])
+        return len(flakes)
+
+
+@contextmanager
+def locked_rows() -> Generator[list[list[str]]]:
+    """The ledger's rows under its exclusive lock, written back when the block ends.
+
+    The fast gate launches parallel `--only` runs, each appending. The write is in place,
+    never temp + rename: a run waiting on the lock already holds the old file open, so its
+    row would land in the replaced one.
+    """
+    with open(os.open(LEDGER, os.O_RDWR | os.O_CREAT, 0o666), "r+", encoding="utf-8") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        rows = [line.rstrip("\n").split("\t") for line in f][1:]
+        yield rows
+        f.seek(0)
+        f.write(LEDGER_HEADER + "".join("\t".join(r) + "\n" for r in rows))
+        f.truncate()
 
 
 def open_ledger() -> Ledger | None:
@@ -170,25 +194,19 @@ def open_ledger() -> Ledger | None:
     return Ledger(datetime.now().astimezone().isoformat(timespec="seconds"), hashed.stdout.strip())
 
 
-def ledger_rows() -> list[list[str]]:
-    try:
-        with open(LEDGER, encoding="utf-8") as f:
-            return [line.rstrip("\n").split("\t") for line in f][1:]
-    except FileNotFoundError:
+def unclassified_reds() -> list[list[str]]:
+    if not os.path.exists(LEDGER):
         return []
+    with locked_rows() as rows:
+        return [r for r in rows if r[-1] == "?"]
 
 
 def classify(label: str, step: str | None) -> int:
     """Label every unclassified red, or `step`'s alone; returns how many."""
-    with open(LEDGER, "r+", encoding="utf-8") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        rows = [line.rstrip("\n").split("\t") for line in f]
-        hits = [r for r in rows[1:] if r[-1] == "?" and step in (None, r[2])]
+    with locked_rows() as rows:
+        hits = [r for r in rows if r[-1] == "?" and step in (None, r[2])]
         for row in hits:
             row[-1] = label
-        f.seek(0)
-        f.write("".join("\t".join(r) + "\n" for r in rows))
-        f.truncate()
     return len(hits)
 
 
@@ -320,12 +338,13 @@ def run(step: Step, verbose: bool, ledger: Ledger | None = None) -> bool:
     elapsed = time.perf_counter() - start
     complaint = step.check(done.stdout) if step.check and done.returncode == 0 else None
     ok = done.returncode == 0 and complaint is None
-    if ledger:
-        ledger.append(step.name, elapsed, ok)
+    flakes = ledger.append(step.name, elapsed, ok) if ledger else 0
     label = "pass" if ok else "FAIL"
     if not step.blocking:
         label += " (non-blocking)"
     print(f"{label} {step.name} {elapsed:.1f}s", flush=True)
+    if flakes:
+        print(f"classified flake: {flakes} {step.name} red(s) on this tree; queue the fix")
     if complaint:
         print(complaint, flush=True)
     if verbose or not ok:
@@ -357,10 +376,14 @@ def main() -> int:
     hint = f"classify: gate.py --classify {'|'.join(CLASSES)} [--only STEP]"
     ledger = open_ledger()
     if ledger:
-        # A rerun counts once its red sits classified (`toolchain.md`); list what does not.
-        reds = [r for r in ledger_rows() if r[-1] == "?"]
+        reds = unclassified_reds()
         for row in reds:
             print(f"unclassified red: {row[0]} {row[2]} @ {row[1][:12]}", flush=True)
+        # A rerun on an edited tree counts once its red sits classified (`toolchain.md`).
+        # The red's own tree reruns: that is the flake probe, and its green classifies.
+        if elsewhere := sum(r[1] != ledger.tree for r in reds):
+            print(f"gate REFUSED: {elsewhere} unclassified red(s) on another tree; {hint}")
+            return 1
         if reds:
             print(hint, flush=True)
     selected = [s for s in steps() if args.only is None or s.name == args.only]
