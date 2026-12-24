@@ -169,12 +169,18 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
     threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
     captions source-only, until the user restarted live-stt: the new process translated its first
-    caption at 14:19:41. The journal shows no network event on the host. Undecided: an outage that ended by itself, which
-    any arm rides out, or HTTP state wedged inside the process, where only `_respawn` helps and
-    `_probe` spends the 5-attempt budget. Tier `kernel` (the degrade contract is a hard requirement).
-    **Accept:** a real app-server in a network namespace loses its uplink across a thread rotation for
-    60 s and gets it back: the time from restored uplink to a translated turn is measured on the same
-    process and on a fresh one, 3 runs each, packets dropped and connections refused both; the same
-    process recovering within 10 s of the fresh one → the arm rule stands, recorded in
-    `translation-leg.md`; else a second failed probe takes the respawn arm, locked by a test red on
-    today's code (L-022).
+    caption at 14:19:41. The journal shows no network event on the host. Undecided, three causes: (a) an
+    outage that ended by itself, which any arm rides out; (b) HTTP state wedged inside the process,
+    where only `_respawn` helps and `_probe` spends the 5-attempt budget; (c) codex's websocket
+    prewarm: the first turn on a fresh thread waits for it 15.0 s (14:17:42.17 → 14:17:57.16,
+    14:18:30.24 → 14:18:45.24: `startup websocket prewarm timed out before the first turn could use
+    it`) = `TRANSLATE_TIMEOUT_S`, so the interrupt lands as codex gives up, and only a later turn on
+    that thread connects directly (failing in 5 s) → a probe, always a fresh thread, may never
+    outlast a stalled prewarm. Tier `kernel` (the degrade contract is a hard requirement).
+    **Accept:** a real app-server (record its version: 0.179.0 in the host log of that day) in a network
+    namespace loses its uplink across a thread rotation for 60 s and gets it back; the time from
+    restored uplink to a translated turn is measured over 3 runs per arm, packets dropped and
+    connections refused both: today's probe on the same process, a probe turn allowed past 15 s, a
+    second turn on the thread whose prewarm expired, a fresh process. Today's probe within 10 s of
+    the fresh process → the arm rule stands, recorded in `translation-leg.md`; else the cheapest arm
+    that is within 10 s replaces it, locked by a test red on today's code (L-022).

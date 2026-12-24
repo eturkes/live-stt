@@ -858,8 +858,8 @@ Char | kana CER, GPU unless named:
   with its own sink neutralized, + 3 seeded properties over arbitrary Unicode text, their oracle
   `unicodedata`'s `Cc` class, never the sinks' regex). **Lone surrogates stay out of that domain**:
   one raises `UnicodeEncodeError` at the transcript or latches stdout off as a dead terminal, and
-  neither producer can carry one (codex writes Rust strings, the recognisers' bindings decode strict
-  UTF-8) → no guard.
+  neither producer is expected to carry one (codex writes Rust strings, the recognisers' bindings
+  decode UTF-8; inferred from both, unprobed) → no guard.
 - **L-006 — TTY-gate the cursor-clear (`\r\x1b[2K`) protocol per stream, evaluated once.** Both halves
   are module-level globals read at import, `_STDERR_TTY` re-bound once by `--save-log` (below):
   `_STDOUT_TTY` gates the meter status line and `emit_line`, so redirected stdout stays ANSI-clean
