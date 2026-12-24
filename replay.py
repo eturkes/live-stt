@@ -16,7 +16,7 @@ console-script entry point. Run it directly:
     uv run python replay.py path/to.wav|.opus [--engine k2v2|parakeet|whisper] [--json]
 
 Whisper needs both prelude halves, in order: source the accelerator's env.sh
-(the user-level instruction file names it), then source .envrc from the repo root.
+(the user-level OpenVINO doc names it), then source .envrc from the repo root.
 The first supplies the container's driver farm; the second clears PYTHONPATH and
 strips shadowing tarball libraries from LD_LIBRARY_PATH (openvino-accel.md).
 

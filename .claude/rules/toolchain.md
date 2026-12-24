@@ -180,7 +180,7 @@ fake→typed-attr assignment is `# type: ignore[assignment]`, and unused-param h
 `_ja`) are tolerated.
 
 **Whisper, NPU or GPU work needs BOTH prelude halves, every time, in order:** source the
-accelerator's `env.sh` (its path = machine-specific, in the user-level instruction file) **then**
+accelerator's `env.sh` (its path = machine-specific, in the user-level OpenVINO doc) **then**
 `source .envrc` from the repo root (unsets `PYTHONPATH`, strips tarball libs off `LD_LIBRARY_PATH`).
 `uv run live-stt` alone cleans its own session child (`_session_env`), so there only `env.sh`
 matters, container-side. Failure modes + the accelerator's shape: `openvino-accel.md`.
@@ -190,9 +190,9 @@ Template ruling: "`CLAUDE.local.md` (gitignored) = this project's facts true on 
 facts, timings and local quirks ARE its law, the bar being one known user on one known machine, so
 they stay committed in these rules files and no `CLAUDE.local.md` exists. **Law cites
 machine-environment facts by scope, never by path**: the farm dir, device-selection law, the GenAI
-builds and the farm's upkeep live in the user-level instruction file and the OpenVINO doc it links,
-so law and evaluator docstrings name that file. The repo is public, so private facts (hosts, key
-paths, data locations) stay out of it. Two pointers outside the repo stand as written: codex's own
+builds and the farm's upkeep live in the user-level OpenVINO doc, linked from the user-level
+instruction file, so law and evaluator docstrings name that doc. The repo is public, so private facts
+(hosts, key paths, data locations) stay out of it. Two pointers outside the repo stand as written: codex's own
 state paths (`~/.codex/…`, where codex keeps them on every machine) and `.envrc`'s `/run/host/*`
 layer test, since a venv path-bakes the tree path it was built at.
 

@@ -103,17 +103,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
    lever becomes its own row.
 
-7. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
-   dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
-   name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
-   `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
-   `tests/eval_asr_screen.py`, `tests/eval_retention.py`, `tests/build_vac_trace.py` and
-   `tests/build_caption_trace.py`. Tier `docs` (a reader reaches the doc one hop later).
-   **Accept:** each of the nine names the user-level OpenVINO doc, by scope and never by path
-   (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
-   that places the farm dir or the device law in the instruction file.
-
-8. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
+7. **Translator thread reaches the user's codex tools** — `thread/start` inherits every MCP server
    the user's codex config defines, and one is configured on both layers: codex 0.179.0 announces
    its namespace to each translator thread, callable through `exec`. Real backend, a fake canary
    server under a configured name, permissive `developerInstructions`: a tool marked `readOnlyHint`
@@ -136,7 +126,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    codex's base prompt; a fresh thread's first turn, isolated vs inherited, interleaved, restates the
    rotation + probe costs; L-018's synthetic turn passes.
 
-9. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+8. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
    `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
    thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
    threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13

@@ -315,13 +315,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** OpenVINO past 2026.4 re-qualified
   - 2026.5.0 decoded slower on the NPU at equal accuracy, so the wheels stay capped below it (user
     ruling 12-01); accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
-- [ ] **7** Driver-farm pointers name the OpenVINO doc
-  - Nine pointers send a reader to the user-level instruction file for facts the OpenVINO doc it
-    links holds; accept → `.agent/deferred.md` → *Driver-farm pointers name the OpenVINO doc*.
-- [ ] **8** Translator thread reaches the user's codex tools
+- [ ] **7** Translator thread reaches the user's codex tools
   - Every translator thread inherits the MCP servers of the user's codex config, whose read-only
     tools run unasked; accept → `.agent/deferred.md` → *Translator thread reaches the user's codex tools*.
-- [ ] **9** Probe arm on a process whose connects stall
+- [ ] **8** Probe arm on a process whose connects stall
   - Live 12-24: two probes on one app-server stalled at the websocket connect and a restart
     translated at once; accept → `.agent/deferred.md` → *Probe arm on a process whose connects
     stall*.

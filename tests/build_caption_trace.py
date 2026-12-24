@@ -22,7 +22,7 @@ in every committed one; nothing reads it. Raw text + VAD boundaries reproduce ac
 NPU runs on these inputs; decode cost does not.
 
 On-demand, never a gate step: gitignored weights + narration WAVs, ~8 min on NPU.
-`<intel-accel>` = the driver farm the user-level instruction file names.
+`<intel-accel>` = the driver farm the user-level OpenVINO doc names.
 
     source <intel-accel>/env.sh && source .envrc && \
         uv run python tests/build_caption_trace.py [--device NPU]

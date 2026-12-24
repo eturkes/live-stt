@@ -33,7 +33,7 @@ narration sections are hash-checked against their manifests.
 
 On-demand, never a gate step: gitignored weights, corpora and minutes to an hour
 of accelerator time per model. Both prelude halves first (`openvino-accel.md`);
-`<intel-accel>` = the NPU driver farm dir the user-level instruction file names. Screen-only
+`<intel-accel>` = the NPU driver farm dir the user-level OpenVINO doc names. Screen-only
 models and their acquisition commands: `evidence-artifacts.md`. `--cache-dir` gives a
 re-exported model an empty compile cache of its own: a cache hit hides the compiler, and
 the shared one belongs to the shipped weights (`openvino-accel.md`).

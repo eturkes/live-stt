@@ -14,12 +14,12 @@ paths:
 # OpenVINO accelerator path
 
 Device-selection law (exact names, static shapes, `EXECUTION_DEVICES` readback) is machine-scoped in
-the user-level instruction file. This file carries what is specific to this repo and this container.
+the user-level OpenVINO doc. This file carries what is specific to this repo and this container.
 
 ## The whisper prelude — both halves, every time, in this order
 
 ```sh
-source <intel-accel>/env.sh  # NPU driver farm; <intel-accel> = farm dir the user-level file names
+source <intel-accel>/env.sh  # NPU driver farm; <intel-accel> = farm dir, named in the user-level OpenVINO doc
 source .envrc                # from the repo root: PYTHONPATH + LD_LIBRARY_PATH
 ```
 
