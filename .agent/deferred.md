@@ -58,18 +58,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Ruling-tag lock reports every dead anchor** — `tests/test_law_consistency.py`'s
-   `test_every_template_ruling_keys_on_a_live_template_anchor` asserts inside its per-file loop, so a
-   template refresh that kills anchors in two rules files names only the first: the refresh that
-   reworded the closing-diff review and portability clauses failed on `assurance-posture.md` alone,
-   `toolchain.md`'s dead anchor surfacing only through a scratch run of the test's own regexes. Each
-   hidden anchor costs one more gate run to discover. Tier `kernel` (a gate lock; nothing downstream
-   re-checks it).
-   **Accept:** one run of the lock names every broken opener, stray verdict, short anchor and dead
-   anchor across all `.claude/rules/` files — a dead anchor planted in two files at once, both named
-   in one failure — and each of the four firings still fires alone on its own planted input (L-022).
-
-6. **Queue rows declare their tier** — `assurance-posture.md` makes a unit's queue row its acceptance
+5. **Queue rows declare their tier** — `assurance-posture.md` makes a unit's queue row its acceptance
    contract, "its tier declared there", and `.agent/law/late.md`'s `Teammate depth` assesses a unit's
    depth with its tier; three open rows carry none, so a session funding one opens without the depth
    decision. Tier `docs` (queue prose; a consistency pass re-checks it).
@@ -77,7 +66,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decides it (where a defect is re-checked, at what cost); a user-only row states its tier or that
    none applies.
 
-7. **Fresh-session baseline re-measured** — `assurance-posture.md` records a fresh MAIN session
+6. **Fresh-session baseline re-measured** — `assurance-posture.md` records a fresh MAIN session
    opening at ~47K over 99.8 KB attached (user-level instruction file 10.9 KB, `CLAUDE.md` 34.8 KB,
    `.agent/spec.md` 22.3 KB, the three bare rules files 31.9 KB) and orders a re-measure whenever
    that set moves; the set now reads 11.9 / 16.2 / 29.2 / 37.9 KB (`wc -c`) while the recorded
@@ -89,7 +78,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    over the set — and `assurance-posture.md`'s baseline figures equal that run's, command and numbers
    in the commit body.
 
-8. **Landed teammate worktrees removed** — `git worktree list` holds 45 linked worktrees under
+7. **Landed teammate worktrees removed** — `git worktree list` holds 45 linked worktrees under
    `.scratch/worktrees/` past their close, which the user-level teammate law ends by removing worktrees
    + branches: `wt/reviewer-1..35` (each tip an ancestor of `main`), `wt/general-purpose-1..9` (every
    commit patch-equivalent on `main` by `git cherry`, save `d40fdba`, landed conflict-resolved as
@@ -103,7 +92,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    names the primary tree alone, `git branch --list 'wt/*'` prints nothing, and
    `attempt/p009-audio-time-cut` stays (user ruling, `b906ce0`).
 
-9. **Control-char screen and JSON-RPC reader property tests** — `assurance-posture.md`'s test-form
+8. **Control-char screen and JSON-RPC reader property tests** — `assurance-posture.md`'s test-form
    ruling (user ruling 11-04) gives new contract predicates property-based tests, and the two sites
    where room audio's text meets repo code carry example locks alone: `tests/test_line_grammar.py`
    for the `_CONTROL_CHARS` sinks, `tests/test_translator.py` for `CodexTranslator._read_loop`.
@@ -118,20 +107,20 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    its pending request, EOF still runs the cleanup; each property seen red by L-022 neutralization
    of the guard it covers.
 
-10. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
-    unclassified reds at every run's start, yet nothing stops a rerun to green past one, which
-    `.agent/law/late.md`'s `Gate` counts only once its red sits classified in the ledger + the fix is
-    queued. A refusal forces rulings of its own — the
-    flake probe reruns an unchanged tree by definition, parallel `--only` runs share one ledger, and
-    `tests/test_gate.py` reruns the gate inside one seed tree — so the refresh that built the ledger
-    left it out. Tier `kernel` (a gate lock; nothing downstream re-checks it).
-    **Accept:** a gate run on a tree that differs from an unclassified red's exits non-zero before
-    any step, naming that red and the `--classify` command; a rerun on the red's own tree runs, and
-    a green there classifies the red `flake` by itself; parallel `--only` runs never lose or
-    interleave a row; every `tests/test_gate.py` seed still reddens; each firing on its planted
-    input (L-022).
+9. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
+   unclassified reds at every run's start, yet nothing stops a rerun to green past one, which
+   `.agent/law/late.md`'s `Gate` counts only once its red sits classified in the ledger + the fix is
+   queued. A refusal forces rulings of its own — the
+   flake probe reruns an unchanged tree by definition, parallel `--only` runs share one ledger, and
+   `tests/test_gate.py` reruns the gate inside one seed tree — so the refresh that built the ledger
+   left it out. Tier `kernel` (a gate lock; nothing downstream re-checks it).
+   **Accept:** a gate run on a tree that differs from an unclassified red's exits non-zero before
+   any step, naming that red and the `--classify` command; a rerun on the red's own tree runs, and
+   a green there classifies the red `flake` by itself; parallel `--only` runs never lose or
+   interleave a row; every `tests/test_gate.py` seed still reddens; each firing on its planted
+   input (L-022).
 
-11. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
+10. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
     (`tests/eval_translator_ab.py` screen, luna:low JA→EN p50 10,533 in / 10,240 cached; terra
     ~10.9K), where `translation-leg.md` prices a turn at ~180 in, the caption alone. Suspects: codex's
     base instructions and the catalog-owned tool schemas config cannot remove (`apply_patch`, the MCP
@@ -144,7 +133,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     through `tests/eval_translator_ab.py` (control vs trimmed arm), or recorded unremovable with
     its reason.
 
-12. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
+11. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
     two-way --asr-device GPU --translate` puts the first utterance, played 3 s after `Listening`,
     behind a blocking span of `q=4.79-5.03s` (2 runs) where the same session without translation
     reads 1.52-1.75 s (2 runs) and a 30 s quiet lead-in reads 2.09 s (1 run): something codex does
@@ -157,7 +146,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     first-play peak within 0.5 s of the no-translation run's on the same harness, or the cause
     recorded unremovable with its reason.
 
-13. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
+12. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
     (`asr-pipeline.md` `## GPU mode`): third-intelligence/Haas-ja-v1.0, 615.8M NeMo transducer
     (encoder 608.9M, prediction network 3.9M), Apache-2.0, native token timing; its card reports
     the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
@@ -175,7 +164,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
     the 8 s capture headroom, else refused with its numbers.
 
-14. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
+13. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
     `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
     at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
     (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
@@ -199,7 +188,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
     lever becomes its own row.
 
-15. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
+14. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
     since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
     Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
     held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
@@ -211,7 +200,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
     (L-022).
 
-16. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+15. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
     dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
     name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
     `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,

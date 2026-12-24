@@ -147,6 +147,14 @@ haystack is the repo's own template copies alone (`CLAUDE.md`, `.agent/law/`, `.
 no anchor rests on a user-level file that changes outside the repo; dropping `.agent/law/` from it
 reddens the lock and the three valid frontmatter twins.
 
+**One failure names every ruling-tag and frontmatter defect across all rules files**, since a refresh
+kills anchors in several at once and each hidden one costs a gate run. `_RULING_PLANTS` = one plant
+per firing (broken opener, keyless verdict, short anchor, dead anchor), each alone beside a clean
+twin; ten defects over four files must all be named, in file order. Neutralized from a `cp` snapshot:
+each check off reddens its own plant, asserting inside the file loop or raising the frontmatter
+error at once reddens the ten-defect test. A broken tag whose verdict is a live one is named twice,
+as an unparsed opener and as a keyless verdict.
+
 The same loop validates each rule's optional frontmatter through the existing dev stack's PyYAML
 safe loader + node parser: a delimited mapping, one `paths` sequence, nonempty quoted string globs.
 Construction rejects unsupported tags; nodes preserve quote styles. Bare rules stay valid. Committed

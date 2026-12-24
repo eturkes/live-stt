@@ -191,29 +191,39 @@ def _check_rule_frontmatter(path: Path) -> None:
 def test_every_template_ruling_keys_on_a_live_template_anchor():
     haystack = re.sub(r"\s+", " ", "\n".join(p.read_text(encoding="utf-8") for p in TEMPLATE_FILES))
     parsed = 0
+    # Collected, never asserted per file: a refresh kills anchors in several files at once, and
+    # each one hidden behind the first costs another gate run to discover.
+    defects: list[str] = []
     for path in sorted(RULES.glob("*.md")):
-        _check_rule_frontmatter(path)
+        try:
+            _check_rule_frontmatter(path)
+        except AssertionError as exc:
+            defects.append(str(exc))
         name = path.relative_to(ROOT)
         # Squashed: prose wrapping splits a tag, and a quoted clause, across lines.
         text = re.sub(r"\s+", " ", path.read_text(encoding="utf-8"))
         rulings = list(_RULING_TAG.finditer(text))
         starts = {m.start() for m in rulings}
-        broken = [
-            text[m.start() : m.start() + 80]
+        defects += (
+            f"{name}: a ruling tag must parse in full: {text[m.start() : m.start() + 80]!r}"
             for m in _RULING_OPENER.finditer(text)
             if m.start() not in starts
-        ]
-        assert not broken, f"{name}: a ruling tag must parse in full: {broken}"
+        )
         verdicts = {m.start(2) - 2 for m in rulings}
-        strays = [v.group() for v in _VERDICT.finditer(text) if v.start() not in verdicts]
-        assert not strays, f"{name}: a verdict outside a ruling tag keys on nothing: {strays}"
-        for m in rulings:
-            for anchor in _ANCHOR.findall(m.group(1)):
-                assert len(anchor) >= _ANCHOR_MIN, (
+        defects += (
+            f"{name}: a verdict outside a ruling tag keys on nothing: {v.group()!r}"
+            for v in _VERDICT.finditer(text)
+            if v.start() not in verdicts
+        )
+        for anchor in (a for m in rulings for a in _ANCHOR.findall(m.group(1))):
+            if len(anchor) < _ANCHOR_MIN:
+                defects.append(
                     f"{name}: key needs a quoted anchor of {_ANCHOR_MIN}+ chars: {anchor!r}"
                 )
-                assert anchor in haystack, f"{name}: ruling keys on a dead clause: {anchor!r}"
+            elif anchor not in haystack:
+                defects.append(f"{name}: ruling keys on a dead clause: {anchor!r}")
         parsed += len(rulings)
+    assert not defects, "\n".join(defects)
     assert parsed, "no ruling tags parsed out of .claude/rules/"
 
 
@@ -476,6 +486,60 @@ def test_rule_frontmatter_is_validated_before_rulings(law_tree, header, invalid)
             test_every_template_ruling_keys_on_a_live_template_anchor()
     else:
         test_every_template_ruling_keys_on_a_live_template_anchor()
+
+
+# One plant per firing of the ruling-tag lock: the rule text and the defect it must name, alone.
+_RULING_PLANTS = {
+    "broken": ('Template ruling: "contracts + tiers" → **REVERSED** — x', "must parse in full"),
+    "stray": ("A ruling **RETIRED** without its key.", "keys on nothing"),
+    "short": ('Template ruling: "review" → **ADAPTED** — x', "12+ chars"),
+    "dead": ('Template ruling: "a clause no copy carries" → **ADAPTED** — x', "dead clause"),
+}
+
+
+def _ruling_failures() -> list[str]:
+    with pytest.raises(AssertionError) as hit:
+        test_every_template_ruling_keys_on_a_live_template_anchor()
+    lines = (s.strip() for s in str(hit.value).splitlines())  # pytest indents a message's tail
+    return [s for s in lines if s.startswith(".claude/rules/")]
+
+
+@pytest.mark.parametrize("kind", _RULING_PLANTS)
+def test_each_ruling_tag_defect_fires_alone(law_tree, kind):
+    plant, expected = _RULING_PLANTS[kind]
+    clean = 'Template ruling: "contracts + tiers" → **ADAPTED** — x\n'
+    (RULES / "a.md").write_text(clean)
+    test_every_template_ruling_keys_on_a_live_template_anchor()
+    (RULES / "b.md").write_text(clean + plant + "\n")
+    [failure] = _ruling_failures()
+    assert failure.startswith(".claude/rules/b.md: ") and expected in failure
+
+
+def test_one_run_names_every_ruling_tag_defect(law_tree):
+    """A refresh kills anchors in several files at once; one hidden costs one more gate run."""
+    dead = 'Template ruling: "{}" + "{}" → **ADAPTED** — x\n'
+    (RULES / "a.md").write_text(dead.format("first dead clause", "second dead clause"))
+    (RULES / "b.md").write_text(dead.format("third dead clause", "contracts + tiers"))
+    (RULES / "c.md").write_text(
+        "---\npaths: []\n---\n" + dead.format("fourth dead clause", "review")
+    )
+    (RULES / "d.md").write_text("\n".join(plant for plant, _ in _RULING_PLANTS.values()) + "\n")
+    named = [
+        ("a", "first dead clause"),
+        ("a", "second dead clause"),
+        ("b", "third dead clause"),
+        ("c", "frontmatter"),
+        ("c", "fourth dead clause"),
+        ("c", "'review'"),
+        ("d", "REVERSED"),
+        ("d", "**RETIRED**"),
+        ("d", "'review'"),
+        ("d", "a clause no copy carries"),
+    ]
+    failures = _ruling_failures()
+    assert len(failures) == len(named), failures
+    for failure, (stem, text) in zip(failures, named, strict=True):
+        assert failure.startswith(f".claude/rules/{stem}.md: ") and text in failure, failure
 
 
 def test_every_intent_citation_quotes_live_intent_text():
