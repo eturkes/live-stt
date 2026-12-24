@@ -61,19 +61,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Fresh-session baseline re-measured** — `assurance-posture.md` records a fresh MAIN session
-   opening at ~47K over 99.8 KB attached (user-level instruction file 10.9 KB, `CLAUDE.md` 34.8 KB,
-   `.agent/spec.md` 22.3 KB, the three bare rules files 31.9 KB) and orders a re-measure whenever
-   that set moves; the set now reads 11.9 / 16.2 / 29.2 / 37.9 KB (`wc -c`) while the recorded
-   figures still describe the old set, so the baseline a work figure subtracts from a `main=` total
-   is unmeasured for today's set, as is the 13.9 KB `.agent/law/late.md` MAIN reads at orientation.
-   Tier `docs` (rule prose; the next re-measure re-checks it).
-   **Accept:** the rule's own recipe runs on a clean tree at the repo root — `claude -p "Reply with
-   the single word OK." --output-format stream-json --verbose`, assistant `usage` summed, `wc -c`
-   over the set — and `assurance-posture.md`'s baseline figures equal that run's, command and numbers
-   in the commit body.
-
-6. **Landed teammate worktrees removed** — `git worktree list` holds 45 linked worktrees under
+5. **Landed teammate worktrees removed** — `git worktree list` holds 45 linked worktrees under
    `.scratch/worktrees/` past their close, which the user-level teammate law ends by removing worktrees
    + branches: `wt/reviewer-1..35` (each tip an ancestor of `main`), `wt/general-purpose-1..9` (every
    commit patch-equivalent on `main` by `git cherry`, save `d40fdba`, landed conflict-resolved as
@@ -87,7 +75,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    names the primary tree alone, `git branch --list 'wt/*'` prints nothing, and
    `attempt/p009-audio-time-cut` stays (user ruling, `b906ce0`).
 
-7. **Control-char screen and JSON-RPC reader property tests** — `assurance-posture.md`'s test-form
+6. **Control-char screen and JSON-RPC reader property tests** — `assurance-posture.md`'s test-form
    ruling (user ruling 11-04) gives new contract predicates property-based tests, and the two sites
    where room audio's text meets repo code carry example locks alone: `tests/test_line_grammar.py`
    for the `_CONTROL_CHARS` sinks, `tests/test_translator.py` for `CodexTranslator._read_loop`.
@@ -102,7 +90,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    its pending request, EOF still runs the cleanup; each property seen red by L-022 neutralization
    of the guard it covers.
 
-8. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
+7. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
    unclassified reds at every run's start, yet nothing stops a rerun to green past one, which
    `.agent/law/late.md`'s `Gate` counts only once its red sits classified in the ledger + the fix is
    queued. A refusal forces rulings of its own — the
@@ -115,7 +103,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    interleave a row; every `tests/test_gate.py` seed still reddens; each firing on its planted
    input (L-022).
 
-9. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
+8. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
    (`tests/eval_translator_ab.py` screen, luna:low JA→EN p50 10,533 in / 10,240 cached; terra
    ~10.9K), where `translation-leg.md` prices a turn at ~180 in, the caption alone. Suspects: codex's
    base instructions and the catalog-owned tool schemas config cannot remove (`apply_patch`, the MCP
@@ -128,20 +116,20 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    through `tests/eval_translator_ab.py` (control vs trimmed arm), or recorded unremovable with
    its reason.
 
-10. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
-    two-way --asr-device GPU --translate` puts the first utterance, played 3 s after `Listening`,
-    behind a blocking span of `q=4.79-5.03s` (2 runs) where the same session without translation
-    reads 1.52-1.75 s (2 runs) and a 30 s quiet lead-in reads 2.09 s (1 run): something codex does
-    right after its start-up warm-up turn contends with the first GPU decodes. Inside the 8 s
-    headroom, no `drop=`, start-up only on these runs; root cause unattributed (codex's own CPU, a
-    shared core with the LID or OpenCL, or the warm-up turn's tail). Tier `data` (a measurement; a
-    fix it motivates = its own row).
-    **Accept:** the stall attributed by a discriminating run (e.g. the app-server's CPU over the
-    first 10 s, or the warm-up moved before the GPU compile), then either a change that brings the
-    first-play peak within 0.5 s of the no-translation run's on the same harness, or the cause
-    recorded unremovable with its reason.
+9. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
+   two-way --asr-device GPU --translate` puts the first utterance, played 3 s after `Listening`,
+   behind a blocking span of `q=4.79-5.03s` (2 runs) where the same session without translation
+   reads 1.52-1.75 s (2 runs) and a 30 s quiet lead-in reads 2.09 s (1 run): something codex does
+   right after its start-up warm-up turn contends with the first GPU decodes. Inside the 8 s
+   headroom, no `drop=`, start-up only on these runs; root cause unattributed (codex's own CPU, a
+   shared core with the LID or OpenCL, or the warm-up turn's tail). Tier `data` (a measurement; a
+   fix it motivates = its own row).
+   **Accept:** the stall attributed by a discriminating run (e.g. the app-server's CPU over the
+   first 10 s, or the warm-up moved before the GPU compile), then either a change that brings the
+   first-play peak within 0.5 s of the no-translation run's on the same harness, or the cause
+   recorded unremovable with its reason.
 
-11. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
+10. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
     (`asr-pipeline.md` `## GPU mode`): third-intelligence/Haas-ja-v1.0, 615.8M NeMo transducer
     (encoder 608.9M, prediction network 3.9M), Apache-2.0, native token timing; its card reports
     the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
@@ -159,7 +147,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
     the 8 s capture headroom, else refused with its numbers.
 
-12. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
+11. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
     `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
     at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
     (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
@@ -183,7 +171,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
     lever becomes its own row.
 
-13. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
+12. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
     since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
     Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
     held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
@@ -195,7 +183,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
     (L-022).
 
-14. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+13. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
     dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
     name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
     `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,

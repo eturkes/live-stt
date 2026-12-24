@@ -136,13 +136,14 @@ analogs = the last three closed M-series units: **106K / 121K / 130K** of work (
 / 40K → ratios 1.15 / 1.21 / 3.25, the outlier being the SMALLEST unit by estimate, where the small
 denominator makes the ratio noise and the absolute 130K is the signal. Size a new unit bottom-up
 against those work figures, never against a literal written here. **A fresh MAIN session opens at
-~47K** (47,353 = 40,263 cache-create + 7,084 cache-read + 2 input + 4 output) over 99.8 KB attached
-— the user-level instruction file 10.9 KB, `CLAUDE.md` 34.8 KB, `.agent/spec.md` 22.3 KB, the three
-bare rules files (`orientation.md`, `assurance-posture.md`, `toolchain.md`) 31.9 KB. Re-measure
-whenever that set moves: on a clean tree at the repo root,
+~47K** (47,334 = 47,328 cache-create + 0 cache-read + 2 input + 4 output) over 95.6 KB attached
+— the user-level instruction file 11.9 KB, `CLAUDE.md` 16.2 KB, `.agent/spec.md` 29.0 KB, the three
+bare rules files (`orientation.md`, `assurance-posture.md`, `toolchain.md`) 38.5 KB. That is a
+print-mode session: an interactive one's first request read 51.5K, its pasted body included, and
+`.agent/law/late.md` adds 13.9 KB at orientation. Re-measure once that set moves by ~10 KB, a
+smaller move being a few K tokens against work figures of 100K+: on a clean tree at the repo root,
 `claude -p "Reply with the single word OK." --output-format stream-json --verbose` → sum the
-assistant `usage` fields, plus `wc -c` over the set; a print-mode session, so an interactive one's
-extra harness text is unmeasured.
+assistant `usage` fields, plus `wc -c` over the set.
 MAIN's trigger sits far past any unit here, so the budget that binds is a teammate's: a brief's
 bottom-up work plus that teammate's own opening baseline (unmeasured here) must land under that
 teammate's context hand-off point.
