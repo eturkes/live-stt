@@ -217,6 +217,30 @@ def test_the_secret_scan_reads_what_a_commit_can_carry(tmp_path, monkeypatch):
     ]
 
 
+def test_a_hooks_repository_is_out_of_the_fixtures_reach(tmp_path):
+    """A linked worktree's commit exports GIT_DIR + GIT_INDEX_FILE to the hook, so to this suite."""
+    (tmp_path / "real").mkdir()
+    real = git_tree(tmp_path / "real") / ".git"
+    subprocess.run(["git", "add", "-A"], cwd=real.parent, check=True)
+
+    def state() -> dict[str, bytes]:
+        return {str(p): p.read_bytes() for p in sorted(real.rglob("*")) if p.is_file()}
+
+    before = state()
+    assert {str(real / "config"), str(real / "index")} <= before.keys()
+    case = f"{__file__}::{test_the_secret_scan_reads_what_a_commit_can_carry.__name__}"
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", case],
+        cwd=ROOT,
+        env={**os.environ, "GIT_DIR": str(real), "GIT_INDEX_FILE": str(real / "index")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "1 passed" in done.stdout, done.stdout + done.stderr
+    assert state() == before
+
+
 def test_a_key_a_commit_can_carry_reddens_the_scan_in_a_repository(tmp_path):
     """The seed above runs outside any repository; this one runs git's list."""
     tree = git_tree(tmp_path)

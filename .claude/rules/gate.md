@@ -51,9 +51,17 @@ fail closed rather than claiming a clean run. **Other coverage limits, loud or
 out of reach rather than silently green:** the checker reads emitted `SKIPPED`/`XFAIL`/`XPASS`
 lines, so a DELETED case and a demoted tier leave no trace and stay under the row law alone;
 in-tree pytest configuration outranks it, since a `conftest.py` setting `config.option.runxfail`
-reconfigures pytest itself and this repo ships no conftest at all; and a directory named with a
+reconfigures pytest itself, and the repo's one conftest sets no option; and a directory named with a
 `:<digits>: ` inside it false-REDS a declared skip, pytest's `location: reason` line being genuinely
 ambiguous there.
+
+**`tests/conftest.py` drops git's own environment** (`git rev-parse --local-env-vars`) before any
+test imports. A commit from a linked worktree exports `GIT_DIR` + `GIT_INDEX_FILE` to the pre-commit
+hook, and the suite's `git init` / `add` / `commit` fixtures then write into the committing
+repository: a `seed` commit on its branch and `core.bare = true` in the config every checkout shares,
+which fails each later git command there (repair: `git config core.bare false`, then `git reset` the
+branch off the `seed` commit). Lock: `test_a_hooks_repository_is_out_of_the_fixtures_reach` runs a
+git fixture under such an environment and compares the repository's bytes; red without the conftest.
 
 Two locks own the `ruff-format` Markdown scope: `test_the_format_step_reaches_a_markdown_code_block`
 seeds a misformatted block and demands `gate FAILED: ruff-format`, and

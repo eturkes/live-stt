@@ -1,0 +1,12 @@
+"""Suite start-up, every xdist worker included."""
+
+import os
+import subprocess
+
+# A commit from a linked worktree hands its repository to the pre-commit hook (GIT_DIR,
+# GIT_INDEX_FILE), and a fixture's `git init`, `add` or `commit` would then write there
+# instead of into its own temporary tree: a "seed" commit on the branch, core.bare on.
+for _name in subprocess.run(
+    ["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True, check=True
+).stdout.split():
+    os.environ.pop(_name, None)
