@@ -55,30 +55,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Haas-ja-v1.0 judged on the user's own recordings** — Haas lost GPU mode's screen on the
-   long-form narration alone (0.0739 vs 760M's 0.0500 reading level, one character's name carrying a
-   third of the gap) while it won FLEURS, CV8 and the retention probe (`asr-pipeline.md` `## GPU
-   mode`). No scored leg holds what the tool is used for, live Japanese meetings, and the narration is
-   a 1930s children's story read by one voice → the refusal rests on the leg furthest from use. v1.0
-   over v1.5: the one that keeps the retention probe through the shipped VAC path. Tier `data` (a
-   screen; integration = its own row behind the user's ruling).
-   **State:** both ran through the shipped GPU path, Haas on 9 of the 11 recordings before the user stopped
-   the load; under 60 min kept on Haas's side. With astra's transcripts as a stand-in referee over the
-   7 scored recordings, reading-level distance 760M 0.2761 · Haas 0.2994, nearer on 2 of 7 → (2) reads as
-   lost. **Owes:** the named referee, Cohere Transcribe 2.0, over every kept span (Google Colab, no
-   local load; it holds 1 recording: 760M 0.3859 · Haas 0.4759 against astra) + Haas on the last
-   2; (2) lost there too → refused, (1) + (3) unneeded since all three must hold.
-   **Accept:** at least 60 min of Japanese speech from at least 3 of the user's `--save-audio`
-   recordings, no recording's words in git;
-   both models run on the GPU through the shipped VAC path on the same spans, rule fixed before the
-   first run: (1) blind reading of a seeded sample of at least 100 reading-level disagreements, sides
-   shuffled, context shown → which side is the likelier speech, or a tie; sign test; (2) distance of
-   each side to a recogniser of neither family (Cohere Transcribe) over whole VAD cuts, per
-   recording; (3) speech one side drops whole, counted per side. Haas wins (1) at p < 0.05, wins (2) on
-   most recordings and drops no more speech → the integration row + the adoption question to the user;
-   else the refusal stands with these numbers.
-
-6. **Cloud hearing beside the local recogniser** — the Medium + Best levels of D-009, unbuilt; evidence =
+5. **Cloud hearing beside the local recogniser** — the Medium + Best levels of D-009, unbuilt; evidence =
    `asr-pipeline.md` `## Cloud hearing`. Shape for both, told to the user: the local recogniser keeps the
    live partials + takes over on any cloud failure; each settled piece's audio goes to the level's hearer.
    **Best** = `gpt-6.3-astra` hears + translates (one turn returns both lines), Japanese and English in
@@ -103,7 +80,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    Medium ships only where its hearer beats 760M at reading level on both continuous legs, or stands at
    least 25 % nearer to astra's transcripts over the user's kept spans.
 
-7. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
+6. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
    beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
    Loads the GPU → at a time

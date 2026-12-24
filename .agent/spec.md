@@ -116,7 +116,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   unchanged. The screen behind it found no larger model better on the live path — Japanese:
   whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B, Cohere Transcribe (wins short read clips, loses
   continuous speech; no timestamps), Haas-ja v1.0 + v1.5 (win every read clip, lose the narration;
-  v1.0's case on real meetings = a queue row), fp16 weights; English: large-v3 (whole-clip gain gone through
+  v1.0 loses the user's own meetings too), fp16 weights; English: large-v3 (whole-clip gain gone through
   the VAC path, 0.0900 vs turbo 0.0882) — and refused a 0.5 s
   cadence and term biasing on measured losses (`asr-pipeline.md` `## GPU mode`). What the GPU buys is
   speed at equal accuracy: decode 0.667 → 0.293 s p50, first glimpse 1.237 → 0.822 s, settled
@@ -325,22 +325,15 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **4** Export recipe at the latest transformers
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
-- [ ] **5** Haas-ja-v1.0 judged on the user's own recordings
-  - Behind whisper-ja-760M on the stand-in referee; owes the row's own referee, Cohere Transcribe, over
-    the kept spans; accept → `.agent/deferred.md` → *Haas-ja-v1.0 judged on the user's own
-    recordings*.
 - [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; the
   user's later rulings verbatim + the resume checklist (order, commands, final-message list, cleanup) =
   `.scratch/tasks.md`, its last block = authoritative
-  - Everything is committed: no uncommitted path, snapshot branch, teammate or process. Worktree
-    `.scratch/worktrees/isolated` (`wt/isolated` = `main`'s tip, nothing unmerged) goes first.
-  - Next: the owed checks (a)-(f) of the row below, (a)-(c) network-bound → the results + a
-    recommendation for Medium to the user → the build behind a default-off flag; the Haas row closes on
-    (d)'s Cohere run.
-- [ ] **6** Cloud hearing beside the local recogniser
+  - Next: the owed checks of the row below → the results + a recommendation for Medium to the user → the
+    build behind a default-off flag.
+- [ ] **5** Cloud hearing beside the local recogniser
   - The Medium + Best levels (D-009): Best's shape is settled, Medium's hearer is open; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
-- [ ] **7** Beam search on the GPU
+- [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
 

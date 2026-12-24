@@ -684,7 +684,12 @@ Char | kana CER, GPU unless named:
   right 8 = 0.8 s) drops far more: retention 0.1974, long-form 0.0883. Cost: update decode p50 0.187 s
   (v1.0) | 0.129 s (v1.5) vs 760M's 0.319 s that day; a forced runaway (10 labels per frame, 11 s
   buffer) 0.85 | 1.35 s; the first decode of a new buffer length compiles for up to 0.75 s, so an
-  adopter buckets lengths.
+  adopter buckets lengths. **On the user's own meetings v1.0 loses too** (7 `--save-audio` recordings,
+  51.8 min of Japanese speech through the shipped GPU path, rule fixed before the runs): 120 of 1,006
+  reading-level disagreements judged blind → 760M the likelier speech in 42, Haas in 25, ties 53 (sign
+  test p 0.0498), where adoption asked for a Haas win; pooled distance to Cohere Transcribe 2.0's text
+  0.2225 vs 760M's 0.2235, nearer on 4 of 7; neither drops speech whole. Haas writes 9 % fewer
+  characters.
 - **Refused levers, measured:** beam search on the GPU raises `iremote_tensor.hpp:32 Not
   Implemented` (timestamps on or off; `repetition_penalty` is also
   forbidden with beams) at 2026.4.1; from 2026.5.0 it decodes there, unmeasured = a queue row
