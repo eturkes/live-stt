@@ -309,32 +309,32 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - Blocked upstream: optimum-intel caps transformers below the latest (2.3.0: below 5.16), and the
     optimum export stack fails under Python 3.14; accept → `.agent/deferred.md` → *Export recipe at the latest transformers
     and Python*.
-- [ ] **5** Control-char screen and JSON-RPC reader property tests
-  - The two room-text sites carry example locks alone, and a non-object JSON line escapes
-    `_read_loop`; accept → `.agent/deferred.md` → *Control-char screen and JSON-RPC reader property
-    tests*.
-- [ ] **6** Gate refuses a rerun past an unclassified red
+- [ ] **5** Gate refuses a rerun past an unclassified red
   - The step ledger lists unclassified reds but refuses no rerun; accept → `.agent/deferred.md` →
     *Gate refuses a rerun past an unclassified red*.
-- [ ] **7** Translator prompt payload accounted
+- [ ] **6** Translator prompt payload accounted
   - A turn sends ~10.5K input tokens, ~97 % cached, against the ~180 the rule prices; accept →
     `.agent/deferred.md` → *Translator prompt payload accounted*.
-- [ ] **8** Start-up stall with translation in GPU mode
+- [ ] **7** Start-up stall with translation in GPU mode
   - The first utterance waits behind a ~5 s blocking span with translation on (~1.6 s off); accept
     → `.agent/deferred.md` → *Start-up stall with translation in GPU mode*.
-- [ ] **9** Haas-ja-v1.0 screened on the GPU
+- [ ] **8** Haas-ja-v1.0 screened on the GPU
   - A post-screen Japanese transducer, CUDA-only today, unproven against 760M; queued (user ruling
     11-05); accept → `.agent/deferred.md` → *Haas-ja-v1.0 screened on the GPU*.
-- [ ] **10** OpenVINO past 2026.4 re-qualified
+- [ ] **9** OpenVINO past 2026.4 re-qualified
   - 2026.5.0 decoded slower on the NPU at equal accuracy, so the wheels stay capped below it (user
     ruling 12-01); accept → `.agent/deferred.md` → *OpenVINO past 2026.4 re-qualified*.
-- [ ] **11** Template copies leave the format step
+- [ ] **10** Template copies leave the format step
   - `ruff-format` skips `CLAUDE.md` alone, so a code block in a phase-law or role copy could redden a
     gate the repo must not fix; accept → `.agent/deferred.md` → *Template copies leave the format
     step*.
-- [ ] **12** Driver-farm pointers name the OpenVINO doc
+- [ ] **11** Driver-farm pointers name the OpenVINO doc
   - Nine pointers send a reader to the user-level instruction file for facts the OpenVINO doc it
     links holds; accept → `.agent/deferred.md` → *Driver-farm pointers name the OpenVINO doc*.
+- [ ] **12** Probe arm on a process whose connects stall
+  - Live 12-24: two probes on one app-server stalled at the websocket connect and a restart
+    translated at once; accept → `.agent/deferred.md` → *Probe arm on a process whose connects
+    stall*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

@@ -854,8 +854,12 @@ Char | kana CER, GPU unless named:
   breaks still fold to one space), `caption_body` before its width cut (only `_DIM`/`_UNDIM`
   survive), `drop_caption` before `%.24s` (the cap counts visible characters). Text with no
   control passes byte-identical. Decode text itself is untouched upstream — goldens, CER and the
-  translator see what whisper said. Locks: `tests/test_line_grammar.py` (3 cases, each red alone
-  with its own sink neutralized).
+  translator see what whisper said. Locks: `tests/test_line_grammar.py` (3 examples, each red alone
+  with its own sink neutralized, + 3 seeded properties over arbitrary Unicode text, their oracle
+  `unicodedata`'s `Cc` class, never the sinks' regex). **Lone surrogates stay out of that domain**:
+  one raises `UnicodeEncodeError` at the transcript or latches stdout off as a dead terminal, and
+  neither producer can carry one (codex writes Rust strings, the recognisers' bindings decode strict
+  UTF-8) → no guard.
 - **L-006 — TTY-gate the cursor-clear (`\r\x1b[2K`) protocol per stream, evaluated once.** Both halves
   are module-level globals read at import, `_STDERR_TTY` re-bound once by `--save-log` (below):
   `_STDOUT_TTY` gates the meter status line and `emit_line`, so redirected stdout stays ANSI-clean

@@ -61,22 +61,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Control-char screen and JSON-RPC reader property tests** — `assurance-posture.md`'s test-form
-   ruling (user ruling 11-04) gives new contract predicates property-based tests, and the two sites
-   where room audio's text meets repo code carry example locks alone: `tests/test_line_grammar.py`
-   for the `_CONTROL_CHARS` sinks, `tests/test_translator.py` for `CodexTranslator._read_loop`.
-   The reader assumes every JSON line is an object: its dispatch expression raises `TypeError` on a
-   non-object line (`123`, `null`), which escapes the loop instead of being skipped (the expression
-   evaluated alone, the loop unrun). Tier `kernel` (the terminal-injection guard, D-017; nothing
-   downstream re-checks a sink).
-   **Accept:** property-based tests, generator seed fixed in the test, drive arbitrary text through
-   `emit_line`, `caption_body` and `drop_caption` — no C0/DEL/C1 character reaches a sink beyond
-   `_DIM`/`_UNDIM`, and control-free text passes byte-identical — and arbitrary lines through
-   `_read_loop` — a malformed or non-object line is skipped, a well-formed response still resolves
-   its pending request, EOF still runs the cleanup; each property seen red by L-022 neutralization
-   of the guard it covers.
-
-6. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
+5. **Gate refuses a rerun past an unclassified red** — `toolchain.md`'s step ledger lists the
    unclassified reds at every run's start, yet nothing stops a rerun to green past one, which
    `.agent/law/late.md`'s `Gate` counts only once its red sits classified in the ledger + the fix is
    queued. A refusal forces rulings of its own — the
@@ -89,7 +74,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    interleave a row; every `tests/test_gate.py` seed still reddens; each firing on its planted
    input (L-022).
 
-7. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
+6. **Translator prompt payload accounted** — every translation turn sends ~10.5K input tokens
    (`tests/eval_translator_ab.py` screen, luna:low JA→EN p50 10,533 in / 10,240 cached; terra
    ~10.9K), where `translation-leg.md` prices a turn at ~180 in, the caption alone. Suspects: codex's
    base instructions and the catalog-owned tool schemas config cannot remove (`apply_patch`, the MCP
@@ -102,7 +87,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    through `tests/eval_translator_ab.py` (control vs trimmed arm), or recorded unremovable with
    its reason.
 
-8. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
+7. **Start-up stall with translation in GPU mode** — `tests/eval_playback_routing.py --e2e
    two-way --asr-device GPU --translate` puts the first utterance, played 3 s after `Listening`,
    behind a blocking span of `q=4.79-5.03s` (2 runs) where the same session without translation
    reads 1.52-1.75 s (2 runs) and a 30 s quiet lead-in reads 2.09 s (1 run): something codex does
@@ -115,7 +100,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    first-play peak within 0.5 s of the no-translation run's on the same harness, or the cause
    recorded unremovable with its reason.
 
-9. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
+8. **Haas-ja-v1.0 screened on the GPU** — a Japanese ASR model released after the 10-18 GPU screen
    (`asr-pipeline.md` `## GPU mode`): third-intelligence/Haas-ja-v1.0, 615.8M NeMo transducer
    (encoder 608.9M, prediction network 3.9M), Apache-2.0, native token timing; its card reports
    the best open-model CER strict (6.12 % weighted) on asr-ja-bench v1.1, which holds SpeechBSD
@@ -133,31 +118,31 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    mode only on a reading-level win on the continuous-speech legs (retention, long-form) inside
    the 8 s capture headroom, else refused with its numbers.
 
-10. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
-    `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
-    at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
-    (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
-    measured with the 1.38 compiler pin, the only pair that decodes whisper on this NPU. It also
-    re-opened the GPU beam-search lever (`asr-pipeline.md`). Tier `data`: the replay goldens and
-    the CER cells re-check every decode.
-    **Re-open:** a newer OpenVINO release, or an NPU driver whose own compiler passes a cold whisper
-    decode.
-    **Accept:** the candidate wheels in a scratch venv per layer, empty private caches, the pin
-    of that day (a cold whisper decode qualifies it, never a warm hit):
-    both models decode on NPU + GPU on both layers (the `long` golden matches, turbo decodes
-    English); `tests/eval_asr_screen.py` (`--arms fleurs,retention` for 760M, `fleurs,envac` for
-    turbo, NPU + GPU) against the capped wheels' run gives NPU retention byte-identical and no NPU
-    char-CER cell (FLEURS ja + en, retention, `envac`) worse by more than 0.001; speed, anchored to
-    the regression the cap answers (6 rotations cannot resolve 0.02 s: the 2026.4.1 bump read
-    CI upper bounds +0.03-0.08 s on 10 rotations): a paired per-call 760M NPU A/B (6 rotations in
-    ABBA order × 12 calls on 5 / 12 / 25 s retention prefixes, bootstrap 95 % CI of the median
-    candidate − capped) gives at 12 s and 25 s a median <= +0.02 s with the CI upper bound below the
-    median of 2026.5.0 there (+0.061 / +0.127 s), and turbo's `envac` update p50 stays within
-    +0.02 s of the capped wheels' (2026.5.0: +0.147 s); any cell failing keeps the cap → the cap
-    moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
-    lever becomes its own row.
+9. **OpenVINO past 2026.4 re-qualified** — `pyproject.toml` caps `openvino` + `openvino-genai`
+   `<2026.5` (user ruling 12-01): 2026.5.0 qualified on both layers yet decoded slower on the NPU
+   at equal accuracy — live-path update p50 Japanese 0.507 → 0.565 s, English 0.461 → 0.608 s
+   (max 0.615 → 1.149 s), turbo ~3× per decoded token (`openvino-accel.md` `## Wheel version`) —
+   measured with the 1.38 compiler pin, the only pair that decodes whisper on this NPU. It also
+   re-opened the GPU beam-search lever (`asr-pipeline.md`). Tier `data`: the replay goldens and
+   the CER cells re-check every decode.
+   **Re-open:** a newer OpenVINO release, or an NPU driver whose own compiler passes a cold whisper
+   decode.
+   **Accept:** the candidate wheels in a scratch venv per layer, empty private caches, the pin
+   of that day (a cold whisper decode qualifies it, never a warm hit):
+   both models decode on NPU + GPU on both layers (the `long` golden matches, turbo decodes
+   English); `tests/eval_asr_screen.py` (`--arms fleurs,retention` for 760M, `fleurs,envac` for
+   turbo, NPU + GPU) against the capped wheels' run gives NPU retention byte-identical and no NPU
+   char-CER cell (FLEURS ja + en, retention, `envac`) worse by more than 0.001; speed, anchored to
+   the regression the cap answers (6 rotations cannot resolve 0.02 s: the 2026.4.1 bump read
+   CI upper bounds +0.03-0.08 s on 10 rotations): a paired per-call 760M NPU A/B (6 rotations in
+   ABBA order × 12 calls on 5 / 12 / 25 s retention prefixes, bootstrap 95 % CI of the median
+   candidate − capped) gives at 12 s and 25 s a median <= +0.02 s with the CI upper bound below the
+   median of 2026.5.0 there (+0.061 / +0.127 s), and turbo's `envac` update p50 stays within
+   +0.02 s of the capped wheels' (2026.5.0: +0.147 s); any cell failing keeps the cap → the cap
+   moves, `cache/NPU` is refreshed on the user's command (container compile), and the GPU beam
+   lever becomes its own row.
 
-11. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
+10. **Template copies leave the format step** — `pyproject.toml`'s `extend-exclude` skips `CLAUDE.md`
     since "a block it carries must never redden a gate the repo is forbidden to fix", while the other
     Markdown template copies ride `ruff-format`: `.agent/law/*.md`, which now holds text `CLAUDE.md`
     held, and `.claude/agents/*.md`. No copy carries a fenced python block today, so the step is
@@ -169,7 +154,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     file of each: red on today's exclusion, green on the new one, its `doc.md` twin red on both
     (L-022).
 
-12. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
+11. **Driver-farm pointers name the OpenVINO doc** — the user-level instruction file names no farm
     dir and no device-selection law; it links the OpenVINO doc that holds both. Nine pointers still
     name that file as their home: `toolchain.md` (the prelude paragraph + the cite-by-scope ruling),
     `openvino-accel.md` (its opening + the prelude block), the docstrings of `replay.py`,
@@ -178,3 +163,18 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
     **Accept:** each of the nine names the user-level OpenVINO doc, by scope and never by path
     (`toolchain.md`), and `rg --hidden -n 'user-level' .claude/rules replay.py tests` leaves no hit
     that places the farm dir or the device law in the instruction file.
+
+12. **Probe arm on a process whose connects stall** — live, 12-24 14:17:42-14:19:18 (host
+    `~/.codex/logs_2.sqlite`, `transcripts/2026-12-24T14-01-28.txt`): a glossary rotation opened a new
+    thread, whose websocket connect never completed; 3 turns timed out, `_probe` opened 2 more
+    threads on the same app-server (14:18:30, 14:19:00) and both connects stalled the same way, 13
+    captions source-only, until the user restarted live-stt: the new process translated its first
+    caption at 14:19:41. The journal shows no network event on the host. Undecided: an outage that ended by itself, which
+    any arm rides out, or HTTP state wedged inside the process, where only `_respawn` helps and
+    `_probe` spends the 5-attempt budget. Tier `kernel` (the degrade contract is a hard requirement).
+    **Accept:** a real app-server in a network namespace loses its uplink across a thread rotation for
+    60 s and gets it back: the time from restored uplink to a translated turn is measured on the same
+    process and on a fresh one, 3 runs each, packets dropped and connections refused both; the same
+    process recovering within 10 s of the fresh one → the arm rule stands, recorded in
+    `translation-leg.md`; else a second failed probe takes the respawn arm, locked by a test red on
+    today's code (L-022).

@@ -1748,12 +1748,19 @@ class CodexTranslator:
                 break  # oversized line / broken transport -> EOF cleanup -> source-only
             if not line:
                 break
+            # A line that raises here ends this task without the cleanup below, so requests wait
+            # out their timeouts over a dead reader. ValueError spans malformed JSON, invalid
+            # UTF-8 and an int past the digit limit.
             try:
                 msg = json.loads(line)
-            except json.JSONDecodeError:
+            except ValueError:
+                continue
+            if not isinstance(msg, dict):
                 continue
             if "id" in msg and ("result" in msg or "error" in msg):
-                fut = self._pending.pop(msg["id"], None)
+                # This leg issues int ids alone: a list is unhashable, and True and 1.0 equal 1.
+                rid = msg["id"]
+                fut = self._pending.pop(rid, None) if type(rid) is int else None
                 if fut and not fut.done():
                     if "error" in msg:
                         fut.set_exception(RuntimeError(json.dumps(msg["error"])[:300]))
@@ -1763,7 +1770,7 @@ class CodexTranslator:
                 # Server request (approvals etc.) — a pure-translation turn
                 # should never raise one; deny so a bug surfaces visibly.
                 self._write({"jsonrpc": "2.0", "id": msg["id"], "result": {"decision": "denied"}})
-            else:
+            elif isinstance(msg.get("method"), str) and isinstance(msg.get("params", {}), dict):
                 self._notes.put_nowait(msg)
         # EOF invalidates every independently addressed thread in this process.
         self._poisoned_source = None

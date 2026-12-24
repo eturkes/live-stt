@@ -10,8 +10,12 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import io
+import random
 import re
+import sys
 import time
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -382,3 +386,100 @@ def test_a_dropped_caption_logs_a_visible_head(monkeypatch: pytest.MonkeyPatch) 
     app.drop_caption(app.State(), "\x1b]52;c;" + "あ" * 40, "loop")
 
     assert logged == ["caption dropped (loop): ]52;c;" + "あ" * 18 + "…"]
+
+
+# Unicode's own class for C0 + DEL + C1, so the oracle shares nothing with the sinks' regex.
+def _is_control(c: str) -> bool:
+    return unicodedata.category(c) == "Cc"
+
+
+_CONTROLS = [chr(i) for i in range(0x100) if _is_control(chr(i))]
+_POOLS = [
+    _CONTROLS,
+    list("字幕はテストー、。　 aZ09];[?m%s"),
+    ["\u2028", "\u2029", "\r\n", "\x85"],  # breaks splitlines() folds, two of them no control
+    ["\x1b[2J", "\x1b]52;c;eA==\x07", "\x9b31m", app._DIM, app._UNDIM, app._LINE_CLEAR],
+    ["\u0301", "\u202e", "\ufeff", "😀", "ｱ", "Ａ"],
+]
+
+
+def _texts(seed: int, n: int):
+    """Arbitrary Unicode text, controls and line breaks over-represented.
+
+    Lone surrogates stay out: neither producer can carry one (codex writes Rust strings, the
+    recognisers' bindings decode strict UTF-8), and no sink can encode one.
+    """
+    rng = random.Random(seed)  # noqa: S311 -- a fixed seed, not a secret
+    for _ in range(n):
+        parts = []
+        for _ in range(rng.randrange(30)):
+            scalar = rng.randrange(0x110000 - 0x800)
+            anything = chr(scalar if scalar < 0xD800 else scalar + 0x800)
+            parts.append(rng.choice([anything, *(rng.choice(pool) for pool in _POOLS)]))
+        text = "".join(parts)
+        # Half the draws lose their controls: the byte-identical half of the contract.
+        yield text if rng.random() < 0.5 else "".join(c for c in text if not _is_control(c)), rng
+
+
+def test_the_control_oracle_is_c0_del_and_c1() -> None:
+    assert _CONTROLS == [chr(i) for i in [*range(0x20), *range(0x7F, 0xA0)]]
+
+
+def test_any_text_publishes_as_one_control_free_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    identical = 0
+    for text, rng in _texts(20261224, 3000):
+        tag, held, tty = rng.choice(["SRC", "TGT"]), rng.random() < 0.5, rng.random() < 0.5
+        saved, screen = io.StringIO(), io.StringIO()
+        monkeypatch.setattr(app, "_STDOUT_TTY", tty)
+        monkeypatch.setattr(sys, "stdout", screen)
+        app.emit_line(tag, 7, text, saved, held=held)
+        monkeypatch.undo()
+
+        line = saved.getvalue().split("] ", 1)[1].removesuffix("\n")
+        assert screen.getvalue() == f"{app._LINE_CLEAR if tty else ''}  {line}\n", repr(text)
+        assert saved.getvalue().endswith(f"] {line}\n") and len(line.splitlines()) == 1, repr(text)
+        assert not any(map(_is_control, line)), repr(text)
+        head = f"{tag} 7{' <!>' if held and tag == 'SRC' else ''}: "
+        assert line.startswith(head), repr(text)
+        body = line.removeprefix(head)
+        # Only controls and break whitespace go; every other character stays, in order.
+        assert [c for c in body if not c.isspace()] == [
+            c for c in text if not (c.isspace() or _is_control(c))
+        ], repr(text)
+        if not any(_is_control(c) or c in "\u2028\u2029" for c in text):
+            identical += 1
+            assert body == text
+    assert identical > 300
+
+
+def test_any_status_line_body_carries_its_own_dim_alone() -> None:
+    def width(text: str) -> int:
+        return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+    drawn = _texts(20261225, 6000)
+    for (settled, rng), (provisional, _) in zip(drawn, drawn, strict=True):
+        room = rng.randrange(60)
+        body = app.caption_body(settled, provisional, room)
+        shown, dim, tail = body.partition(app._DIM)
+        if dim:
+            assert tail.endswith(app._UNDIM), repr(body)
+            tail = tail.removesuffix(app._UNDIM)
+        visible = shown + tail
+        assert not any(map(_is_control, visible)), repr(body)
+
+        clean = "".join(c for c in settled + provisional if not _is_control(c))
+        unconfirmed = sum(not _is_control(c) for c in provisional)
+        assert clean.endswith(visible) and width(visible) <= room
+        assert visible == clean or width(clean[-len(visible) - 1 :]) > room
+        assert len(tail) == min(unconfirmed, len(visible)) and bool(dim) == bool(tail)
+
+
+def test_any_dropped_caption_logs_a_control_free_head(monkeypatch: pytest.MonkeyPatch) -> None:
+    logged: list[str] = []
+    monkeypatch.setattr(app.logger, "warning", lambda msg, *args: logged.append(msg % args))
+    state = app.State()
+    for text, _ in _texts(20261226, 3000):
+        app.drop_caption(state, text, "loop")
+        head = "".join(c for c in text if not _is_control(c))[:24]
+        assert logged.pop() == f"caption dropped (loop): {head}…"
+    assert state.dropped_captions == 3000

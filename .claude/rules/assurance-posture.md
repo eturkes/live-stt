@@ -60,8 +60,8 @@ audio, the untrusted input (D-017), reaches repo code as stdlib-parsed JSON
 (`CodexTranslator._read_loop`), stdlib `wave` frames + libsndfile-decoded Opus (`replay.py`, a
 third-party decoder, not repo code) and typed text through the `_CONTROL_CHARS` sinks — typed logic
 a property test covers. The fuzz half binds the first unit that writes its own parser, decoder or
-native code. The two untrusted-input sites' property tests = `.agent/deferred.md` → *Control-char
-screen and JSON-RPC reader property tests*.
+native code. The two untrusted-input sites' property tests: `tests/test_line_grammar.py` (the
+`_CONTROL_CHARS` sinks) + `tests/test_translator.py` (`_read_loop`).
 
 **L-004 — mic and real-terminal paths are agent-unverifiable.** No mic, no interactive TTY here. A
 change touching `sd.InputStream`, `audio_callback`, real-time latency, Ctrl+C or multi-hour behaviour

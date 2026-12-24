@@ -154,6 +154,14 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
 
 ## Degradation contract (locked by `tests/test_translator.py`)
 
+- **The reader skips every line it cannot dispatch, since a line that raises ends the task without
+  its cleanup** (pending requests wait out their timeouts, the leg stays enabled over a dead reader):
+  `ValueError` spans malformed JSON, invalid UTF-8 and an int past CPython's 4300-digit limit; a
+  non-object, a response whose id is no `int` (`true` and `1.0` equal 1, a list is unhashable) and a
+  note without a string `method` + object `params` have no effect. Params malformed further in fail
+  closed in the turn, one strike. JSON nested to the 64 KiB line limit raises nothing (Python 3.14).
+  Locks: `test_any_line_leaves_the_reader_dispatching` (seeded),
+  `test_a_note_malformed_inside_its_params_costs_one_strike`.
 - A >64 KiB line, a broken transport, or EOF routes into cleanup that enqueues one `{method:error}`
   sentinel onto `_notes`, so a turn parked mid-collect raises at once instead of waiting out
   `TRANSLATE_TIMEOUT_S`. `_request` releases its pending id in `finally`, including timeout,

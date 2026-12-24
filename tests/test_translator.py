@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import random
 import time
 from pathlib import Path
 
@@ -236,6 +237,147 @@ def test_read_loop_input_boundary_degrades(trigger):
         assert t.enabled is False  # session degraded to source-only
         assert orphan.done() and isinstance(orphan.exception(), RuntimeError)
         assert t._notes.get_nowait()["method"] == "error"  # T8.3 wake sentinel enqueued
+
+    asyncio.run(scenario())
+
+
+def _inert_line(rng: random.Random, rid: int) -> bytes:
+    """One line the reader must skip, aimed at pending request `rid` where its shape allows."""
+    answer = json.dumps({"id": rid, "result": {"stolen": True}}).encode()
+    deep = rng.randrange(1, 8000)
+    scalars: list = [None, True, rid, -1.5, "", "id result", '{"id": 1}', [], ["id", "result"]]
+    not_an_id: list = [True, 1.0, float(rid), str(rid), None, [], [rid], {}, {"id": rid}]
+    names_nothing: list = [
+        {},
+        {"id": rid},
+        {"params": {}},
+        {"method": rng.choice([None, 3, [], {}]), "params": {}},
+        {"method": "turn/completed", "params": rng.choice([None, 3, "x", []])},
+    ]
+    return rng.choice(
+        [
+            b"",
+            b"\xff" + rng.randbytes(rng.randrange(40)).replace(b"\n", b""),
+            answer[: rng.randrange(1, len(answer))],
+            answer.replace(b"stolen", b"\xffstolen"),
+            answer.replace(b"true", b"9" * 4301),  # past CPython's int-digit limit
+            json.dumps(rng.choice(scalars)).encode(),
+            b"[" * deep + b"]" * deep,
+            json.dumps(
+                {"id": rng.choice(not_an_id), rng.choice(["result", "error"]): {"stolen": True}}
+            ).encode(),
+            json.dumps(rng.choice(names_nothing)).encode(),
+        ]
+    )
+
+
+def test_any_line_leaves_the_reader_dispatching():
+    """Arbitrary lines through the one non-local input boundary, then EOF.
+
+    A line that raises ends the reader without its cleanup: each pending request waits out its
+    timeout and the leg stays enabled over a dead reader. The expected effect of every line comes
+    from the generator that drew it, never from parsing it back.
+    """
+    rng = random.Random(20261224)  # noqa: S311 -- a fixed seed, not a secret
+
+    async def scenario():
+        reader = asyncio.StreamReader()
+        proc = _FakeProc(reader)
+        t = live_stt.CodexTranslator()
+        t._proc = proc  # type: ignore[assignment]
+        t.enabled = True
+        t._legs["ja"].thread_id = "thread"
+        loop = asyncio.get_running_loop()
+        ids = rng.sample(range(1, 40), 6)
+        pending = {rid: loop.create_future() for rid in ids}
+        t._pending.update(pending)
+        answers: dict[int, tuple[str, object]] = {}
+        notes: list[dict] = []
+        denied: list[object] = []
+        deep = 0
+        for _ in range(20):
+            kind = rng.choice(["inert", "inert", "inert", "answer", "unknown", "request", "note"])
+            rid = rng.choice(ids[:-1])  # the last request is never answered
+            deep = rng.randrange(1, 8000)
+            nested = json.loads("[" * deep + "]" * deep)
+            if kind == "inert":
+                reader.feed_data(_inert_line(rng, rng.choice(ids)) + b"\n")
+                continue
+            if kind == "answer":
+                key = rng.choice(["result", "error"])
+                value = rng.choice([None, 0, {"turn": {"id": "t"}}, nested])
+                message: dict = {"id": rid, key: value}
+                answers.setdefault(rid, (key, value))
+            elif kind == "unknown":
+                message = {"id": rng.randrange(40, 99), "result": {}}
+            elif kind == "request":
+                message = {"id": rng.choice([rid, "a", None, [1]]), "method": "approve"}
+                denied.append(message["id"])
+            else:
+                message = {"method": "x", "params": {"n": rng.random(), "nested": nested}}
+                if rng.random() < 0.2:
+                    del message["params"]
+                notes.append(message)
+            reader.feed_data(json.dumps(message).encode() + b"\n")
+        reader.feed_eof()
+        await t._read_loop()
+
+        for rid, fut in pending.items():
+            key, value = answers.get(rid, ("error", None))
+            if key == "result":
+                assert fut.result() == value
+            else:
+                cause = json.dumps(value)[:300] if rid in answers else "codex app-server exited"
+                assert str(fut.exception()) == cause
+        assert [json.loads(w)["id"] for w in proc.stdin.writes] == denied
+        assert [t._notes.get_nowait() for _ in range(t._notes.qsize())] == [
+            *notes,
+            {"method": "error", "params": {}},
+        ]
+        assert t._pending == {} and t.enabled is False and t._legs["ja"].thread_id is None
+        return len(answers), len(notes), len(denied)
+
+    counts = [asyncio.run(scenario()) for _ in range(200)]
+    assert all(sum(column) > 200 for column in zip(*counts, strict=True))
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        {"method": "turn/completed", "params": {"turn": 3}},
+        {"method": "turn/completed", "params": {"turn": {"status": ["completed"]}}},
+        {"method": "item/started", "params": {"item": 3}},
+        {"method": "item/completed", "params": {"item": ["agentMessage"]}},
+        {"method": "item/agentMessage/delta", "params": {"delta": 3}},
+        {"method": "error", "params": {"error": [[]]}},
+    ],
+)
+def test_a_note_malformed_inside_its_params_costs_one_strike(monkeypatch, note):
+    """The reader checks a note's envelope alone; what its params hold fails closed in the turn."""
+
+    async def no_abort(*_a):
+        return None
+
+    async def scenario():
+        reader = asyncio.StreamReader()
+        t = live_stt.CodexTranslator()
+        t._proc = _FakeProc(reader)  # type: ignore[assignment]
+        t.enabled = True
+        t._legs["ja"].thread_id = "thread"
+        monkeypatch.setattr(t, "_abort_turn", no_abort)
+        task = asyncio.create_task(t._read_loop())
+        turn = asyncio.create_task(t._translate("こんにちは"))
+        await _await_pending(t, 1)
+        reader.feed_data(
+            _rpc_result(1, {})
+            + json.dumps(note).encode()
+            + b"\n"
+            # The rest of a healthy turn: the malformed note alone decides the outcome.
+            + _rpc_note("turn/completed", _COMPLETED)
+        )
+        assert await asyncio.wait_for(turn, 5) == ""
+        assert t._failures == 1 and t.enabled and not task.done()
+        task.cancel()
 
     asyncio.run(scenario())
 
