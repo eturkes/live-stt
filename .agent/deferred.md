@@ -56,29 +56,23 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    re-export ruling for the user with the D-016 JA legs re-measured.
 
 5. **Cloud hearing beside the local recogniser** — the Medium + Best levels of D-009, unbuilt; evidence =
-   `asr-pipeline.md` `## Cloud hearing`. Shape for both, told to the user: the local recogniser keeps the
-   live partials + takes over on any cloud failure; each settled piece's audio goes to the level's hearer.
-   **Best** = `gpt-6.3-astra` hears + translates (one turn returns both lines), Japanese and English in
-   one session. **Medium's hearer is open:** Cohere Transcribe 2.0 on this machine (free, no cloud; 28 %
-   nearer to astra than 760M on the one recording run; needs an OpenVINO port) | astra at the standard
-   service tier (half of `priority`'s usage; the user holds astra to Best → his pick alone) | a paid
-   Gemini key (loses continuous speech to 760M, API prices → weak). Tier `kernel` (decides what is
-   published).
-   **Owed checks, in order:** (a) `gemini-4-live-translate`, speech in → English out, against terra on
-   public audio: quality, delay, price (user request); (b) whether codex's realtime voice over WebRTC
-   (`thread/realtime/start`) runs on a ChatGPT login (user request); (c) astra's delay at the standard
-   tier, 10-20 public clips; (d) Cohere Transcribe 2.0 on Google Colab over FLEURS-ja 150, retention,
-   long-form + the user's kept spans; (e) astra against terra on translation, blind; (f) astra on English
-   speech. Then the user picks Medium's hearer.
+   `asr-pipeline.md` `## Cloud hearing`. **One second-hearer slot serves both**: the local recogniser keeps
+   the live partials; each settled piece's audio goes, in order, to the level's hearer, whose text becomes
+   the `SRC` line; a late, failed or empty answer → the local text + today's translation turn.
+   **Best** = `gpt-6.3-astra`, one audio turn returning both lines (0 serious errors on 24 meeting pieces
+   against 9 today), Japanese and English in one session; its text turn after another hearer gains nothing.
+   **Medium's hearer = the user's pick, recommended: Cohere Transcribe 2.0 on this machine's GPU**, then
+   terra (2 serious errors on the same pieces, −33 % distance to astra's text; free, no account, no
+   uplink). Its latency + load here are unmeasured → at a time the user names; the hosted model (~$0.09 per
+   hour of audio, API key) spares the GPU. Tier `kernel` (decides what is published).
    **Accept, per level built:** a default-off flag; with it off the process is byte-identical in behaviour
    (replay goldens + suite); on, over the long-form sections through the real worker and app-server: a
    `TGT` per `SRC`, reading-level CER of the heard Japanese within 0.005 of that hearer's clip record
-   (astra 0.0412), piece settled → `TGT` p50 <= 4 s, p90 <= 6 s; English under `--two-way` heard no worse
-   than turbo (FLEURS-en 0.0247 whole clip); a cut uplink (`translation-leg.md`'s network-namespace
-   recipe) loses no `SRC` line and falls back within one turn timeout; every failure path locked by a
-   red-first test; README + `live-smoke.md` name the flag, a rehearsal on the real mic + room included.
-   Medium ships only where its hearer beats 760M at reading level on both continuous legs, or stands at
-   least 25 % nearer to astra's transcripts over the user's kept spans.
+   (astra 0.0412, Cohere 2.0 0.0651), piece settled → `TGT` p50 <= 4 s, p90 <= 6 s; English under
+   `--two-way` heard no worse than turbo (FLEURS-en 0.0247 whole clip); a cut uplink
+   (`translation-leg.md`'s network-namespace recipe) loses no `SRC` line and falls back within one turn
+   timeout; every failure path locked by a red-first test; README + `live-smoke.md` name the flag, a
+   rehearsal on the real mic + room included.
 
 6. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden

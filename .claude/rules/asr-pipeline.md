@@ -724,54 +724,74 @@ Char | kana CER, GPU unless named:
 ## Cloud hearing — measured, unbuilt
 
 **User ruling 12-24:** the recogniser is local for latency + reliability, on the assumption that no
-stronger cloud model is needed, never for privacy: audio may leave the machine, and a failed
-assumption opens the cloud for this step. **The accuracy half fails** → three levels (D-009; build +
-open checks → `.agent/deferred.md` → *Cloud hearing beside the local recogniser*). Route inside the user's ChatGPT
-subscription, no API key: codex app-server `turn/start` with `{type: localAudio, path}` on
-`gpt-6.3-astra`, the one model of codex 0.179 whose `input_modalities` hold `audio`; effort `low`,
-`_ISOLATED_THREAD`, a verbatim-transcript role, one thread per clip. Char / reading CER on the GPU
-screen's inputs, whole VAD cuts on the continuous legs:
+stronger model is needed, never for privacy: audio may leave the machine, and a failed assumption opens
+the cloud for this step. **The accuracy half fails** → three levels (D-009; build + open checks →
+`.agent/deferred.md` → *Cloud hearing beside the local recogniser*). Char / reading CER, whole VAD cuts on
+the continuous legs unless named; distance = pooled reading-level edits to gpt-6.3-astra's transcripts
+over 66 min of Japanese speech from 9 of the user's `--save-audio` recordings (nearer than 760M on n of
+9); a record, no committed harness:
 
-| recogniser | FLEURS-ja 150 | retention | long-form §01+§03 |
-| --- | --- | --- | --- |
-| gpt-6.3-astra | 0.0230 / 0.0167 | 0.0412 / 0.0059 | 0.1715 / 0.0412 |
-| 760M, GPU | 0.0471 / 0.0336 | 0.0523 / 0.0137 | 0.2203 / 0.0500 |
-| gemini-transcribe-live-1, one paced session per clip | 0.0378 / 0.0261 | 0.1407 / 0.0879 | 0.2391 / 0.0612 |
+| recogniser | FLEURS-ja 150 | retention | long-form §01+§03 | FLEURS-en 150 char | distance |
+| --- | --- | --- | --- | --- | --- |
+| gpt-6.3-astra | 0.0230 / 0.0167 | 0.0412 / 0.0059 | 0.1715 / 0.0412 | 0.0192 | — |
+| Cohere Transcribe 2.0, fp32 | 0.0255 / 0.0192 | 0.0678 / 0.0111 | 0.2336 / 0.0651 | 0.0172 | 0.1746 (9) |
+| gpt-live-1.1-codex, streamed | 0.0482 / 0.0388 | 0.0334 / 0.0000 | 0.1341 / 0.0260 | 0.0558 | 0.2349-0.2436 (6-8) |
+| 760M, GPU (turbo for English) | 0.0471 / 0.0336 | 0.0523 / 0.0137 | 0.2203 / 0.0500 | 0.0247 | 0.2590 |
+| gemini-transcribe-live-1 | 0.0378 / 0.0261 | 0.1407 / 0.0879 | 0.2391 / 0.0612 | — | — |
 
-- **On the user's own meetings** (66 min of Japanese speech from 9 `--save-audio` recordings, a rule
-  fixed before the runs, 120 of 1,883 reading-level disagreements judged blind, sides shuffled, from the
-  text alone): astra the likelier speech in 47, 760M in 3, ties 70 (sign test p 4e-11). What 760M gets
-  wrong there = the content words: technical terms, product names, numbers, who does what.
-- **Latency is what it costs**, warm thread, 40 pieces of 2-17 s, p50 / p90 / max: transcript 2.86 /
-  4.53 / 8.3 s · transcript + English in ONE turn 3.36 / 4.39 / 11.6 s, against today's text turn (terra)
-  1.39 / 1.66 / 2.25 s. The reply streams all at once → no partials: the status line stays local's.
-- **Reliability**: 0 failed turns in ~1,000; a network outage takes it down with the translation, and
-  today it leaves the Japanese captions running (`translation-leg.md`). Quota: ~2 h of audio moved the
-  weekly window by 1 point.
-- **Every astra number here ran at `serviceTier` `priority`** (2× usage); the standard tier is
-  unmeasured. At list prices one hour of audio ~ 115 K input + 14.6 K output tokens ~ $1.5 standard.
-- **No other model of the subscription hears**: the same clip counts ~117 input tokens against astra's
-  276, `gpt-6.1-terra` answers that it cannot hear audio, and `gpt-6.1-sol` INVENTS a paragraph → a
-  hearer is checked by its token count, never by a fluent reply.
-- **Gemini Transcribe Live beats 760M on read clips alone** (Live API, public audio, 153 sessions, 0
-  failed): it loses both continuous legs, 118 deletions on the pause-free probe, whose 182 s came back as
-  ONE final. Fast: a clip's last final lands at most 0.35 s after the clip ends. Unmeasured on the user's
-  meetings: the free tier's terms bar confidential audio.
-- **Terra repairing local text is REFUSED**: reading-level distance to astra's transcripts over 7 of the
-  user's recordings: 760M 0.2761 · Haas-ja-v1.0 0.2994 · terra rewriting 760M's text 0.2605 · terra fusing
-  760M + Haas 0.2414 = −13 %, against a bar of −25 % fixed before the run.
-- **Cohere Transcribe 2.0** (open weights, 2B, Apache-2.0, word timestamps + a CTC aligner, unlike the
-  03-2026 model above) = the strongest free candidate, on ONE recording: distance to astra 0.2775 against
-  760M's 0.3859 and Haas's 0.4759. CPU run; no OpenVINO port, no CER leg yet.
+- **Blind on the user's own meetings** (rules fixed before the runs, 120 reading-level disagreements
+  each, sides shuffled, MAIN from the text alone): astra 47 · 760M 3 · ties 70 (sign test p 4e-11); astra
+  19 · Cohere 2.0 3 · ties 98 (p 0.0009). What 760M gets wrong = the content words: technical terms,
+  product names, numbers, who does what.
+- **The hearing decides the English, not the translation model.** 24 meeting pieces → English, judged
+  blind, serious errors (a wrong meaning): today's route 760M → terra 9 · Cohere 2.0 → terra 2 · Cohere
+  2.0 → astra 2 · astra from the audio, both lines in one turn 0. 23 public sentences: 1 · — · — · 0. One
+  judge, who saw astra's + Cohere's transcripts.
+- **Latency**, one warm thread, FLEURS clips, p50 / p90 / max: astra audio turn returning Japanese +
+  English 4.29 / 5.0 / 5.65 s at `priority`, 5.55 / 6.56 / 6.99 at the standard tier (half the usage); on 40
+  pieces of 2-17 s 3.36 / 4.39 / 11.6; astra text turn 2.67 / 3.07 / 4.56; terra's 2.08 / 2.92 / 5.81. The
+  reply streams all at once → no partials: the status line stays local's.
+- **Reliability**: 0 failed turns in ~1,000 one evening (4 at a time) + 0 of 192 one at a time; the same
+  night 78 of 460 ran past 30 s with 3-6 at a time, cause unknown (their count or the service's load) → a
+  level that uses it needs the local text ready. ~2 h of audio move the weekly window by 1 point.
+- astra's route = codex app-server `turn/start` with `{type: localAudio, path}`, effort `low`,
+  `_ISOLATED_THREAD`, no API key. **No other text model of the subscription hears**: the same clip counts ~117
+  input tokens against astra's 276, `gpt-6.1-terra` answers that it cannot hear audio, and `gpt-6.1-sol`
+  INVENTS a paragraph → a hearer is checked by its token count, never by a fluent reply.
+- **Cohere Transcribe 2.0** (rev `e7a14c4`, 2B, Apache-2.0) = the strongest free model: −33 % distance, 0
+  whole utterances dropped, T4 fp32 decode p50 0.715 s; it loses the narration at reading level. A CTC
+  aligner times each Japanese token (80 ms; 10 ms with its boundary head), which the 03-2026 model of
+  `## GPU mode` lacks. OpenVINO builds exist (Malbit-M/Cohere-Transcribe-2-OpenVINO int8 encoder 2.0 GB;
+  jinhwan000/cohere-transcribe-2.0-engine-ov `single_*` graphs "run on an Intel Arc 130V (integrated, about
+  6 GB of shared GPU memory)"); none has run here.
+- **gpt-live is REFUSED as a hearer** — codex's realtime voice (`thread/realtime/start`, `version: v3`,
+  `transport: webrtc`, words on the `oai-events` data channel 0.2-0.5 s behind speech) runs on the
+  ChatGPT login without a key, ~2.5 h of audio per weekly point, 2 h per call. It is the best of all on
+  one clear voice, and in a room it follows one main voice: quiet or second speakers vanish and whole
+  sentences are made up (one recording at distance 0.826; an instruction to attend to every voice lost
+  70 % of a FLEURS-en stream). No input setting exists (`session.audio.input` unknown); louder or compressed
+  audio moved the distance by 0.007 at most. The backend ignores `prompt`: a developer message in
+  `initialItems` alone keeps it silent.
+- **Room speech can start a codex turn there**: a `delegation.created` opens a turn on the backing thread
+  whatever `clientManagedHandoffs` says, an isolated thread is refused for realtime, and the open control
+  ran a web search. What closes it: `modelProvider` = a provider at a dead local address,
+  `experimental_realtime_webrtc_call_base_url` = the ChatGPT codex URL, `environments: []` → the call
+  connects and forced delegations reach no model.
+- **Speech-to-English in one model is REFUSED**: serious errors on 23 public sentences, judged blind:
+  gpt-live as interpreter 7, `gemini-4-live-translate` (~$2.2/h, API key) 13, against 1 for today's route.
+  Both speak during the Japanese + finish within ~4 s of its end, which is their one gain.
+- **Gemini Transcribe Live beats 760M on read clips alone** (public audio, 153 sessions, 0 failed) and
+  loses both continuous legs; the free tier's terms bar the user's meetings.
+- **Terra repairing or fusing local text is REFUSED**, distance: terra rewriting 760M's text 0.2461 · 760M +
+  gpt-live 0.2210 · 760M + Cohere 2.0 0.1889, worse than Cohere alone.
 - **Antigravity (`agy`) is never a hearer**: its terms forbid "repurposing the Antigravity harness to act
   as a raw model proxy for an external agent loop or inference backend" (antigravity.google/terms §6) at
-  the price of the account's access, its hidden dictation stream included; the Google AI plan serves
-  Google's listed apps alone → Gemini reaches live-stt through an API key only.
-- Codex's realtime audio websocket "build[s] auth from an API key" → no streaming cloud recogniser there
-  inside the subscription; the WebRTC route is unchecked. Other keyed APIs are unmeasured; published CER strict, weighted over
-  asr-ja-bench v2.0 (Haas's own table): MAI-Transcribe 2.5 4.59 · Scribe v3 4.96 · Haas v1.5 5.11 ·
-  Gemini 3.1 Pro 5.47 · Cohere Transcribe 2.0 5.84 · GPT-Transcribe 6.07 · Whisper large-v3 7.12 ·
-  large-v3-turbo 8.79; neither 760M nor astra is in it.
+  the price of the account's access; the Google AI plan serves Google's listed apps alone → Gemini reaches
+  live-stt through an API key only.
+- Other keyed APIs are unmeasured; published CER strict, weighted over asr-ja-bench v2.0 (Haas's own
+  table): MAI-Transcribe 2.5 4.59 · Scribe v3 4.96 · Haas v1.5 5.11 · Gemini 3.1 Pro 5.47 · Cohere
+  Transcribe 2.0 5.84 · GPT-Transcribe 6.07 · Whisper large-v3 7.12 · large-v3-turbo 8.79; neither 760M
+  nor astra is in it.
 
 ## Publication screen — `caption_defect()`
 

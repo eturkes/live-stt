@@ -92,7 +92,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   = a queue row. **Local**, the default = hearing on this machine, no API key, for latency +
   reliability, never privacy: audio may leave the machine. **Medium** = a medium-cost cloud
   recogniser, translation as at Local. **Best** = the most accurate measured recogniser + the best
-  measured translator, `gpt-6.3-astra` for both until a measurement says otherwise. Bounds (user
+  measured translator = `gpt-6.3-astra` for both, one turn from the audio (measured 12-25: the hearing
+  decides the English; ChatGPT's and Google's live voice models are refused). Bounds (user
   rulings 12-24): `gpt-6.3-astra` is too costly below Best; a cheaper GPT model is welcome; no
   further subscription; API prices at Best alone; Gemini Carbon never (slow, not worth its cost);
   Google's terms bind → Antigravity never serves as a recogniser backend; a free Gemini API key
@@ -328,10 +329,11 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; the
   user's later rulings verbatim + the resume checklist (order, commands, final-message list, cleanup) =
   `.scratch/tasks.md`, its last block = authoritative
-  - Next: the owed checks of the row below → the results + a recommendation for Medium to the user → the
-    build behind a default-off flag.
+  - Next: the second-hearer slot + Best behind a default-off flag; the user's answer on Medium + a GPU time
+    → Medium, beam search.
 - [ ] **5** Cloud hearing beside the local recogniser
-  - The Medium + Best levels (D-009): Best's shape is settled, Medium's hearer is open; accept →
+  - The Medium + Best levels (D-009) over one second-hearer slot: Best = astra from the audio; Medium's
+    hearer = the user's pick, Cohere Transcribe 2.0 on the GPU recommended; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
