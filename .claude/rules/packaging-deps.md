@@ -100,7 +100,7 @@ rather than the new codex: rerun it against the previous codex release before bl
   both layers' login env puts a GenAI tarball's `openvino` there (`openvino-accel.md`), which
   shadows the pinned wheel — container: `GLIBC_2.43` ImportError; host: its bindings (cp311-cp315)
   load in place of the pin, silently — measured under cp314 (`openvino-accel.md`), the export
-  venv's 3.13 inferred.
+  venv's cp315 inferred.
 - `tests/eval_cer.py` rewrites `tests/cer_baseline.json` on a pass → attribute a moved cell by
   running it on the old lock too (worktree at the base commit, its own venv).
 

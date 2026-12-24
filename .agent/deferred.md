@@ -44,19 +44,15 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    byte-identical rebuild, the full gate green under the accelerator prelude with zero skips,
    retention CER 0.0532 re-derived on the NPU.
 
-4. **Export recipe at the latest transformers and Python** — `models/README.md`'s whisper-ja-760M
-   export pins `transformers==4.57.6` in a Python 3.13 venv. optimum-intel 2.3.0 (the latest)
-   caps `transformers<5.16` against transformers 5.24.1; under optimum-intel 2.2.0's cap
-   (`<5.6`) the newest admitted, 5.5.4, exported a model whose retention hypothesis differs from
-   the shipped weights' by one inserted `。` (CER 0.0532 either way). Under Python 3.14
-   optimum 2.3.0's exporter raises `TypeError: NormalizedConfig.__init__() got multiple values for
-   argument 'allow_new'` (a `functools.partial` class attribute binds as a method from 3.14 on).
-   The pinned recipe decodes byte-identically to the shipped weights on 150 + 150 FLEURS clips and
-   on retention. Tier `data`: the export serves no run until its decode compares byte-identical to
-   the shipped weights'.
-   **Accept:** each unblock moves its own pin — an optimum-intel release admitting the latest
-   transformers moves `transformers==`, an optimum stack running under the latest Python moves
-   `--python` — once an export under the moved pin into scratch, run through
+4. **Export recipe at the latest transformers** — `models/README.md`'s whisper-ja-760M export pins
+   `transformers==4.57.6` under Python 3.15. optimum-intel 2.4.1 (the latest) caps
+   `transformers<5.16` against transformers 5.27.1; under optimum-intel 2.2.0's cap (`<5.6`) the
+   newest admitted, 5.5.4, exported a model whose retention hypothesis differs from the shipped
+   weights' by one inserted `。` (CER 0.0532 either way). The pinned recipe decodes
+   byte-identically to the shipped weights on 150 + 150 FLEURS clips and on retention. Tier `data`:
+   the export serves no run until its decode compares byte-identical to the shipped weights'.
+   **Accept:** an optimum-intel release admitting the latest transformers moves `transformers==`
+   once an export under the moved pin into scratch, run through
    `tests/eval_asr_screen.py --arms fleurs,retention --device NPU` (private `OPENVINO_CACHE_DIR`),
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.

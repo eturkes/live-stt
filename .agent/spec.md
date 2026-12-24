@@ -307,10 +307,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **3** Python 3.15 interpreter
   - Blocked: onnxruntime has no cp315 wheel, openvino + openvino-genai have one only above the
     wheel cap; accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
-- [ ] **4** Export recipe at the latest transformers and Python
-  - Blocked upstream: optimum-intel caps transformers below the latest (2.3.0: below 5.16), and the
-    optimum export stack fails under Python 3.14; accept → `.agent/deferred.md` → *Export recipe at the latest transformers
-    and Python*.
+- [ ] **4** Export recipe at the latest transformers
+  - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
+    `.agent/deferred.md` → *Export recipe at the latest transformers*.
 - [ ] **5** Haas-ja-v1.0 screened on the GPU
   - A post-screen Japanese transducer, CUDA-only today, unproven against 760M; queued (user ruling
     11-05); accept → `.agent/deferred.md` → *Haas-ja-v1.0 screened on the GPU*.

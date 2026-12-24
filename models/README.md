@@ -64,12 +64,12 @@ they were on the `--exclude-newer` date. The conversion runs with `PYTHONPATH` a
 conversion can use it instead of the pinned OpenVINO packages.
 
 ```sh
-uv venv /tmp/ov-export --python 3.13
-uv pip install --python /tmp/ov-export/bin/python --exclude-newer 2026-10-23T00:00:00Z \
-  'torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl#sha256=331fa474e26e428e2e6af1143b2fdab19cee492d7d21897b8899ce1c14755662' \
-  'torchvision @ https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.1%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl#sha256=7b27accfa545169ad070efb8a6679b25d63acc8513bbc0c05937c3ce94c13ea5' \
-  optimum-intel==2.2.0 optimum==2.3.0 transformers==4.57.6 nncf==3.4.0 \
-  openvino==2026.4.1 openvino-tokenizers==2026.4.1.0
+uv venv /tmp/ov-export --python 3.15
+uv pip install --python /tmp/ov-export/bin/python --exclude-newer 2026-12-24T00:00:00Z \
+  'torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp315-cp315-manylinux_2_28_x86_64.whl#sha256=94edee897fbd15a73f91aa38e22e2d2b7b60ac3acf6e8afc6b8dad89229c810c' \
+  'torchvision @ https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.1%2Bcpu-cp315-cp315-manylinux_2_28_x86_64.whl#sha256=48d50755767f08230ada71213decd6502ec59ebc9c9f67098bc2f81036f24b74' \
+  optimum-intel==2.4.1 optimum==2.3.1 transformers==4.57.6 nncf==3.5.0 \
+  openvino==2026.5.1 openvino-tokenizers==2026.5.1.0
 uvx --from huggingface_hub hf download efwkjn/whisper-ja-760M \
   --revision 00daeaf3b79a85c5c52474147cc80b4370deae7f --local-dir /tmp/whisper-ja-760M
 env -u PYTHONPATH -u LD_LIBRARY_PATH \
