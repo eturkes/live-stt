@@ -162,65 +162,6 @@ would compile ~100 s per model in memory. 2026.4.1 → 2026.5.1, the pin, privat
 **2026.5.0 stays out**: equal accuracy, slower on the NPU: the same paired A/B +0.019 / +0.061 /
 +0.127 s, turbo `envac` update p50 0.461 → 0.608 s, turbo ~3× per decoded token.
 
-## Model cache`).
-- **The NPU compiler pair = the qualified pin, never presumed from the newest release.** UMD >=1.38
-  dlopens `libopenvino_intel_npu_compiler_loader.so` from its own dir, and that loader loads the
-  compiler beside it. The pin = driver 1.38's `intel-driver-compiler-npu` .deb pair (rev
-  `d8047fb`, glibc 2.38, loads on both layers): cold whisper decodes pass, both models, with UMD
-  1.38.0 under 2026.4.0 + 2026.4.1 wheels and UMD 1.39.1 under 2026.4.1 + 2026.5.0 + 2026.5.1
-  wheels. **The host's own pair passes too**: `/usr/lib64`, placed with the 2026.5.1 tarball,
-  build `2026.5.0-1-88f8c6bf7c4`, UMD 1.39.1, 2026.4.1 + 2026.5.1 wheels. **Failing pairs** — each compiles (~100 s) a whisper
-  decoder whose first decode fails, `zeFenceHostSynchronize` (760M) /
-  `zeCommandQueueExecuteCommandLists` (turbo) `ZE_RESULT_ERROR_UNKNOWN`, while the self-test's
-  trivial model passes: the 2026.4.1 archives' bundled 2026.5.0 compiler (`a4b1ef7632b`; UMD
-  1.38, 2026.4.0 + 2026.4.1 wheels, container), NPU driver 1.39.1's OWN .deb pair
-  (`npu_ud_2026_44_rc1`, `2026.5.0-23302-88f8c6bf7c4`; UMD 1.39.1, 2026.5.0 wheels, container)
-  and the 2026.5.0 host tarball's pair (UMD 1.39.1, 2026.4.1 + 2026.5.0
-  wheels, host). Rev `88f8c6bf7c4` sits on both sides → a version or rev string decides nothing, a
-  cold whisper decode does. `make_farm.py` links `intel-accel/npu-compiler/` ahead of every
-  other copy and warns once the host UMD leaves its `UMD_VERSION` list → a driver update re-pins
-  only to a pair that passes a cold whisper decode.
-- **`/usr/lib64` is the user's** (user ruling 12-01: the user hand-places OpenVINO files, other
-  projects use that install; no override, no system change) → the host's compiler changes with each
-  such install, and the host runs on the container-compiled blobs of the read-only `cache/NPU`
-  (`## Model cache`). **A passing pair still transcribes differently**: whisper compiled by the
-  host's pair vs the pin, 2026.5.1 wheels, NPU: paired per-call −0.008 / −0.013 / −0.021 s at
-  5 / 12 / 25 s (6 of 6 rotations), 760M FLEURS-ja 0.0469 → 0.0479 (9 of 300 hypotheses moved),
-  retention hypothesis moved at equal CER 0.0532, turbo FLEURS-ja 0.0499 → 0.0495, en 0.0255 →
-  0.0257, `envac` 0.0874 → 0.0884; the pin's blobs decode every NPU hypothesis byte-identically
-  across 2026.4.1 → 2026.5.1 → shared blobs come from the pin.
-
-## Placement + benchmarking
-
-- `openvino_genai.WhisperPipeline` wraps its compiled model without exposing it, so there is no
-  `EXECUTION_DEVICES` to query: placement is an **exact-target inference** — `requested_device="NPU"`
-  plus a successful decode — and `check_device` admits exact names alone, since a virtual spelling
-  would relocate silently. That refusal is explicit: `get_property("AUTO", "FULL_DEVICE_NAME")`
-  answers `'AUTO'`, so a probe alone would certify it. `ASR_DEVICE` is therefore a bare name.
-- **Never infer acceleration from a requested provider.** sherpa-onnx 1.13.2 and 1.13.4 do not expose
-  Intel/OpenVINO at all, and `provider="openvino"` logs unsupported then silently falls back to CPU.
-  Record the ACTUAL execution device in every accelerator benchmark.
-- Decode cost varies ~20 % run to run on identical inputs; treat any single trace as one sample and
-  carry a scale ladder as the margin around it.
-- Energy is unmeasurable here: RAPL `energy_uj` is mode 400 `nobody:nogroup` in this container and
-  unreadable even under sudo → NPU-vs-GPU perf/W is a host measurement.
-
-## Wheel version
-
-**Wheels capped `<2026.5` (user ruling 12-01, `pyproject.toml`).** 2026.5.0 qualifies — cold `long`
-golden + 3 FLEURS-en turbo decodes on NPU + GPU, both layers, with the pin — yet decodes slower on
-the NPU at equal accuracy (`tests/eval_asr_screen.py`, private warm caches, one session; per-call = 6 paired rotations in
-ABBA order): live-path
-update p50 Japanese 0.507 → 0.565 s (retention VAC), English 0.461 → 0.608 s and max 0.615 → 1.149 s
-(`envac`, 150 clips); decode per token (perf_metrics, 2 processes per arm) 760M ~3.0-3.8 → 4.0-4.3
-ms, turbo ~3.7-4.7 → 13.4-14.3 ms, encoder flat; paired per-call 760M (6 ABBA rotations, retention
-prefixes) +0.019 / +0.061 / +0.127 s at 5 / 12 / 25 s, 0 of 6 rotations faster at 12 + 25 s. GPU
-760M paired per-call 3-4 % faster. Accuracy: NPU retention + `long` golden byte-identical, 760M FLEURS 0 of 150 JA and
-1 of 150 EN hypotheses moved, `envac` 0.0874 → 0.0877; GPU retention 0.0523 → 0.0532, `envac`
-0.0882 → 0.0895. Its cold NPU compile prints 8 `[ERROR] … function-outliner-vertical-fusion …`
-lines on STDOUT (2026.4.1: none), decoding unaffected. Lifting the cap = `.agent/deferred.md` →
-*OpenVINO past 2026.4 re-qualified*.
-
 ## Model cache
 
 `models/openvino/cache` = `OPENVINO_CACHE_DIR`, one subdir per device (`WhisperEngine` passes
