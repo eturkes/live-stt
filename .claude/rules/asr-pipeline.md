@@ -78,6 +78,13 @@ paths:
   removed the spurious segment on all 5 affected probe clips (4 hallucinations, 1 emptied clip)
   and the 300-clip rerun shows 0 in every arm — evidence for that floor, not a proof that no live
   input can open such a segment.
+- **An input that gives nothing is named, once, with its end** (`_log_silent_input`, read by the meter): 3 s
+  without a block, counted from the stream's start → `stopped`; 3 s of samples under one 16-bit step from a
+  microphone → `muted`. The captured samples decide, on the loop, before the queue can refuse them: the
+  screen, the transcript + the recording all look like a quiet room otherwise. `--playback` names the missing
+  block alone, zeros between sounds being normal there (below). A microphone behind a noise gate that puts out
+  exact zeros would be named at each pause > 3 s: none is known here (`live-smoke.md` item 14). Locks:
+  `tests/test_screen_notes.py` (seeded, against a sample-by-sample oracle).
 - **`--save-audio` records at CAPTURE** (`AudioRecording`, opt-in): every resampled block lands in
   `transcripts/<start>.opus` (Ogg Opus via `soundfile`/libsndfile, 16 kHz mono,
   `RECORDING_OPUS_LEVEL`=0.9 → 27-31 kbit/s VBR ~ 13 MB/h vs WAV's 256 kbit/s ~ 115 MB/h) BEFORE the
@@ -903,7 +910,7 @@ Char | kana CER, GPU unless named:
   uncaught traceback bypass `logging`, and the shell redirect kept them. Started at the stamp →
   preflight errors (models, device, the session lock) stay on the terminal; never restored → a crash
   after the stamp lands in the log whole, like every other session message. Log-only, never a tee
-  (user's `2>` workflow), but for the events that explain missing lines: the power cut, translation or
+  (user's `2>` workflow), but for the events that explain missing lines: the power cut, an input that gives nothing, translation or
   hearing off + on, a crash of the worker or the slot print one `-- …` line on the screen as well
   (`show_note`: stdout a terminal, stderr not; on one shared terminal the log line is already there).
   A drain past `STOP_NOTE_S`=2 s says so on any terminal: a second Ctrl+C kills the session and its last

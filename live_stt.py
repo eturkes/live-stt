@@ -63,6 +63,16 @@ POWER_NOTES = {
     False: "the processor has its full power back",
 }
 DIED_NOTE = "live-stt stops: an internal error, see the log"
+# A muted source delivers zeros and a stream that died delivers nothing: the screen then looks
+# like a quiet room, and the recording stays empty too. A live microphone has noise above one
+# step of 16-bit audio; zeros between sounds are normal in what the computer plays.
+INPUT_SILENCE_S = 3.0
+INPUT_SILENCE_PEAK = 1 / 32768
+INPUT_NOTES = {
+    "muted": "the microphone gives no sound at all: is it muted?",
+    "stopped": "no audio arrives: if this does not change, stop live-stt and start it again",
+    "": "the sound is back",
+}
 # The drain after Ctrl+C runs to 30 s at --level best, silent, and the impatient second
 # Ctrl+C is the one that kills the last lines.
 STOP_NOTE_S = 2.0
@@ -1005,6 +1015,9 @@ class State:
         self.provisional = ""  # its unconfirmed tail; meter-only, rewritten each decode
         self.waiting: str | None = None  # local text a second hearer may still replace
         self.local_pieces = 0  # pieces a second hearer left to the local text; meter local=
+        self.playback = False  # what the computer plays, not a microphone
+        self.audio_at: float | None = None  # when the last block came; None = no stream yet
+        self.silent_samples = 0  # the run of captured samples under INPUT_SILENCE_PEAK
         self.stopping = False
         self.stop_event: asyncio.Event = None  # type: ignore[assignment]
 
@@ -1051,6 +1064,12 @@ def enqueue_audio(audio_q: asyncio.Queue, state: State, pcm: np.ndarray) -> bool
     Fresh audio wins while capacity remains; a saturated arrival is dropped and
     surfaced via ``state.dropped``.
     """
+    state.audio_at = time.monotonic()
+    sound = np.flatnonzero(np.abs(pcm) >= INPUT_SILENCE_PEAK)
+    if len(sound):
+        state.silent_samples = len(pcm) - 1 - int(sound[-1])
+    else:
+        state.silent_samples += len(pcm)
     try:
         audio_q.put_nowait(pcm)
     except asyncio.QueueFull:
@@ -3182,15 +3201,32 @@ def _log_power_cut(cut: bool) -> bool:
     return now
 
 
+def _log_silent_input(state: State, last: str) -> str:
+    """Name an input without blocks, or a microphone that gives zeros, once, then its end once."""
+    now = ""
+    if state.audio_at is None:
+        return now
+    if time.monotonic() - state.audio_at >= INPUT_SILENCE_S:
+        now = "stopped"
+    elif not state.playback and state.silent_samples >= INPUT_SILENCE_S * SAMPLE_RATE:
+        now = "muted"
+    if now != last:
+        logger.log(logging.WARNING if now else logging.INFO, INPUT_NOTES[now])
+        show_note(INPUT_NOTES[now])
+    return now
+
+
 async def meter(state, audio_q, translator=None):
     # Self-refreshing status line: backlog/drop counters only (each shown when
     # nonzero). _LINE_CLEAR erases the whole line per tick so a shrinking width
     # (e.g. q= clearing) leaves no residue, and block/log output overwrites it.
     last = ""
     power_cut = False
+    silent = ""
     try:
         while not state.stopping:
             power_cut = _log_power_cut(power_cut)
+            silent = _log_silent_input(state, silent)
             if _STDOUT_TTY:
                 live = _backlog(
                     getattr(audio_q, "queued_samples", 0),
@@ -3485,6 +3521,7 @@ async def run_session(args):
         print(f"Mic: {dev_info['name']} {decoding}")
 
     state = State()
+    state.playback = playback
     state.stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     audio_q: asyncio.Queue = AudioQueue()
@@ -3631,6 +3668,7 @@ async def run_session(args):
 
             with _audio_operation(f"starting the {source}"):
                 stream.start()
+            state.audio_at = time.monotonic()  # a stream that never delivers is named too
             await state.stop_event.wait()
         finally:
             # Order matters: stop the mic first so the queue stops growing, then

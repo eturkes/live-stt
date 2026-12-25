@@ -2,13 +2,17 @@
 
 import asyncio
 import io
+import random
 import sys
+import types
 
+import numpy as np
 import pytest
 
 import live_stt
 from tests.test_audio import _session_failure_parts
 from tests.test_levels import _Backend, _run_slot
+from tests.test_playback import DEFAULT, PIPEWIRE, _run_session
 
 CLEAR = live_stt._LINE_CLEAR
 PAIRS = [(True, False), (True, True), (False, False), (False, True)]
@@ -93,9 +97,59 @@ def worker_crash(monkeypatch, _tmp_path):
     return [live_stt.DIED_NOTE]
 
 
+class Clock:
+    """time.monotonic under the test's hand, for live_stt alone."""
+
+    def __init__(self, monkeypatch):
+        self.now = 1000.0
+        monkeypatch.setattr(
+            live_stt, "time", types.SimpleNamespace(monotonic=lambda: self.now, time=lambda: 0.0)
+        )
+
+
+def play(monkeypatch, steps, *, playback=False):
+    """Steps in: seconds of audio at a peak level, or None for a stream that delivers nothing."""
+    clock, state, last = Clock(monkeypatch), live_stt.State(), ""
+    state.playback, state.audio_at = playback, clock.now
+    for seconds, level in steps:
+        for _ in range(round(seconds * 10)):
+            clock.now += 0.1
+            if level is not None:
+                block = np.full(1600, level, dtype=np.float32)
+                live_stt.enqueue_audio(live_stt.AudioQueue(), state, block)
+            last = live_stt._log_silent_input(state, last)
+
+
+def muted(monkeypatch, _tmp_path):
+    play(monkeypatch, [(5, 0.1), (9, 0.0), (5, 0.1), (2.9, 0.0), (1, 0.1)])
+    return [live_stt.INPUT_NOTES["muted"], live_stt.INPUT_NOTES[""]]
+
+
+def stopped(monkeypatch, _tmp_path):
+    play(monkeypatch, [(9, None), (1, 0.1), (2.9, None), (1, 0.1)])
+    return [live_stt.INPUT_NOTES["stopped"], live_stt.INPUT_NOTES[""]]
+
+
+def playback(monkeypatch, _tmp_path):
+    """Nothing plays between two sounds: only a stream that is gone is news."""
+    play(monkeypatch, [(9, 0.0), (9, None), (9, 0.0)], playback=True)
+    return [live_stt.INPUT_NOTES["stopped"], live_stt.INPUT_NOTES[""]]
+
+
 @pytest.mark.parametrize(("stdout_tty", "stderr_tty"), PAIRS)
 @pytest.mark.parametrize(
-    "event", [power, translation, one_hearer_of_two, hearing, slot_crash, worker_crash]
+    "event",
+    [
+        power,
+        translation,
+        one_hearer_of_two,
+        hearing,
+        slot_crash,
+        worker_crash,
+        muted,
+        stopped,
+        playback,
+    ],
 )
 def test_an_event_reaches_the_screen_only_where_its_log_line_does_not(
     monkeypatch, tmp_path, screen, event, stdout_tty, stderr_tty
@@ -157,3 +211,89 @@ def test_a_finished_drain_takes_its_notice_back(monkeypatch, tmp_path, screen):
     screen(True, True)
     asyncio.run(live_stt.run_session(args))
     assert at_close == [[True]]
+
+
+def input_fault(blocks, started, now, playback):
+    """The contract over the whole capture so far, sample by sample."""
+    if now - max([started, *(at for at, _ in blocks)]) >= 3:
+        return "stopped"
+    if playback:
+        return ""
+    run = 0
+    for sample in reversed(np.concatenate([[], *(pcm for _, pcm in blocks)])):
+        if abs(sample) >= 1 / 32768:
+            break
+        run += 1
+    return "muted" if run >= 3 * live_stt.SAMPLE_RATE else ""
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_a_dead_or_silent_input_is_named_once_and_its_end_once(monkeypatch, caplog, seed):
+    rng = random.Random(seed)  # noqa: S311 -- test data
+    clock = Clock(monkeypatch)
+    caplog.set_level("INFO", logger=live_stt.logger.name)
+    # A rate this low keeps the oracle's sample-by-sample reading cheap.
+    monkeypatch.setattr(live_stt, "SAMPLE_RATE", 100)
+    state = live_stt.State()
+    state.playback = seed % 4 == 3
+    started = state.audio_at = clock.now
+    blocks, last, faults = [], "", [""]
+    for _ in range(60):
+        kind = rng.choice(["sound", "zeros", "zeros", "edge", "gap", "empty"])
+        for _ in range(rng.randrange(1, 24 if kind == "gap" else 12)):
+            clock.now += rng.choice([0.05, 0.3, 0.5])
+            size = 0 if kind == "empty" else rng.randrange(1, 60)
+            pcm = np.zeros(size, dtype=np.float32)
+            if kind == "sound":
+                peak = rng.choice([1 / 32768, rng.uniform(1 / 32768, 1)])
+                pcm[rng.randrange(size)] = rng.choice([-1, 1]) * peak
+            elif kind == "edge":  # the dither of a 16-bit silence, under one step
+                pcm[:] = rng.choice([-1, 1]) * np.nextafter(np.float32(1 / 32768), np.float32(0))
+            if kind != "gap":
+                live_stt.enqueue_audio(asyncio.Queue(), state, pcm)
+                blocks.append((clock.now, pcm))
+            last = live_stt._log_silent_input(state, last)
+            faults.append(input_fault(blocks, started, clock.now, state.playback))
+            assert last == faults[-1]
+    changes = [b for a, b in zip(faults, faults[1:], strict=False) if a != b]
+    assert set(changes) == ({"stopped", ""} if state.playback else {"stopped", "muted", ""})
+    assert [r.getMessage() for r in caplog.records] == [live_stt.INPUT_NOTES[c] for c in changes]
+
+
+def test_an_input_is_judged_from_the_start_of_its_stream_alone(monkeypatch, caplog):
+    """Models load and compile for minutes before it."""
+    Clock(monkeypatch)
+    assert live_stt._log_silent_input(live_stt.State(), "") == ""
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    ("flags", "level", "said"),
+    [
+        ({}, None, "stopped"),
+        ({}, 0.0, "muted"),
+        ({}, 0.25, None),
+        ({"playback": True}, None, "stopped"),
+        ({"playback": True}, 0.0, None),
+    ],
+)
+def test_a_session_names_an_input_that_gives_nothing(
+    monkeypatch, tmp_path, screen, flags, level, said
+):
+    """The real run_session: the stream starts, the meter reads what its callback left."""
+    clock = Clock(monkeypatch)
+    monkeypatch.setattr(live_stt, "METER_INTERVAL", 0)
+    monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", tmp_path / "none")
+    stream = screen(True, False)
+
+    async def feed(callback):
+        for _ in range(400):  # 4 s
+            clock.now += 0.01
+            if level is not None:
+                callback(np.full((441, 1), level, dtype=np.float32), 441, None, None)
+            await asyncio.sleep(0)
+
+    _run_session(monkeypatch, tmp_path, [PIPEWIRE, DEFAULT], blocks=0, feed=feed, **flags)
+    lines = [line.rsplit(CLEAR, 1)[-1] for line in stream.getvalue().split("\n")]
+    notes = [line for line in lines if line.startswith("  -- ")]
+    assert notes == ([f"  -- {live_stt.INPUT_NOTES[said]}"] if said else [])

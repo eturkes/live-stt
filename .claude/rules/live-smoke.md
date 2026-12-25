@@ -86,7 +86,7 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    regression. **M14's `start_new_session=True` fix is VALIDATED on a real mic** over a 26-minute
    143-caption session: `SRC 143` then `TGT 143` six seconds later, drain order SRC 142 → SRC 143 →
    TGT 142 → TGT 143, zero `-- translation` markers, `Stopped.`, no hang, process fully exited. That
-   retires this item's L-004 debt; items 1, 3, 4, 7, 8, 9, 10, 11 and 12 stay outstanding (2 + 5 VALIDATED).
+   retires this item's L-004 debt; items 1, 3, 4 + 7-14 stay outstanding (2 + 5 VALIDATED).
 7. **Ctrl+C mid-decode** — `uv run live-stt --engine parakeet`, speak continuously for >20 s, pause, then
    Ctrl+C while the slower long-block decode runs. Pass: that block's `SRC n:` still lands, its `TGT n:`
    follows if Codex is up, then `Stopped.` with no hang — VAD feeder and sequential decoder both drain
@@ -165,6 +165,12 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    beside a video call. Pass: startup prints `Hearing: Cohere Transcribe 2.0 on OpenVINO GPU`; `SRC n` lands within
    ~2 s of a pause and its `TGT` ~2 s later; `local=` stays absent; `q=` + `drop=` as at `local`; the call's
    picture stays smooth.
+
+14. **A silent microphone** — `uv run live-stt --save-log`, then press the microphone mute key for 10 s and
+   press it again; then the same with the mute switch of the desktop. Pass: ~3 s after each mute one line `-- the
+   microphone gives no sound at all: is it muted?`, one line `-- the sound is back` after it; no such line
+   while the room is only quiet, a Bluetooth headset's pauses included. With a USB microphone: pull it out →
+   either the captions go on from another input or `-- no audio arrives: …` lands within ~3 s.
 
 **Every `SRC n:` criterion above is the ONE-WAY grammar**, and `--two-way` is default OFF → no marker
 can appear without the flag. Under it, an utterance whose language was HELD rather than detected

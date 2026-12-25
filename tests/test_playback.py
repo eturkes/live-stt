@@ -32,14 +32,24 @@ DEFAULT = {"name": "default", "max_input_channels": 64, "default_samplerate": 44
 
 
 def _run_session(
-    monkeypatch, tmp_path, devices, seen=None, *, blocks=1, late=False, caption=None, **flags
+    monkeypatch,
+    tmp_path,
+    devices,
+    seen=None,
+    *,
+    blocks=1,
+    late=False,
+    caption=None,
+    feed=None,
+    **flags,
 ) -> dict[str, Any]:
     """run_session over a fake PortAudio holding `devices`, no models, no codex.
 
     `seen` is the caller's: a session that exits still leaves what it reached there. The
     fake stream resolves and validates its arguments as sounddevice does and feeds `blocks`
     441-frame blocks; the worker stops the session on its first block, or with `late` stops
-    it at once and drains only after shutdown has queued the resampler's tail.
+    it at once and drains only after shutdown has queued the resampler's tail. `feed` is a
+    coroutine function that plays the device through the stream's callback, then the worker stops.
     """
     seen = {} if seen is None else seen
     seen.update(loaded=False, blocks=0, translators=[], refused_after_stop=0)
@@ -102,7 +112,7 @@ def _run_session(
                 "latency": latency,
             }
             seen["env"] = live_stt.os.environ.get("PIPEWIRE_ALSA")
-            self.callback = callback
+            self.callback = seen["callback"] = callback
 
         def start(self):
             for _ in range(blocks):
@@ -144,7 +154,9 @@ def _run_session(
         seen["state"] = state
         if caption is not None:
             live_stt.emit_line("SRC", 1, caption, output_file)
-        if late:
+        if feed is not None:
+            await feed(seen["callback"])
+        if late or feed is not None:
             state.request_stop()
             await asyncio.sleep(0.05)
         while await audio_q.get() is not None:

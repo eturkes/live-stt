@@ -322,7 +322,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - Never met a mic: M14's `_respawn` arm, the `-- translation disabled` marker, the SIGHUP shutdown,
     `LeveledVad` on quiet (−44 dBFS) far speech + an empty room, GPU mode, `--playback` on the host.
     Live-validated: `_probe`, `live-smoke.md` items 2, 5 + 6, the publication screen's latin arm,
-    the VAD segment drain and the `--save-log` peak timeline; items 1, 3, 4 + 7-13 stay
+    the VAD segment drain and the `--save-log` peak timeline; items 1, 3, 4 + 7-14 stay
     the user's to run.
 - [ ] **2** Playback leveling across digital silence
   - Waits on a real call (user ruling): `live-smoke.md` item 11 with `--save-audio` showing
@@ -345,11 +345,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
-- [ ] **7** A muted or dead microphone looks like a quiet room
-  - Accept → `.agent/deferred.md` → *A muted or dead microphone looks like a quiet room*.
-- [ ] **8** Time-sensitive tests
+- [ ] **7** Time-sensitive tests
   - Accept → `.agent/deferred.md` → *Time-sensitive tests*.
-- [ ] **9** Medium after a slow decode, a long piece and in the report
+- [ ] **8** Medium after a slow decode, a long piece and in the report
   - Accept → `.agent/deferred.md` → *Medium after a slow decode, a long piece and in the report*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
