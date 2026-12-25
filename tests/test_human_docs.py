@@ -87,3 +87,19 @@ def test_the_readme_constant_table_names_live_constants_at_their_values() -> Non
         if not same:
             drift.append(f"{name}: README {shown.strip()!r}, code {value!r}")
     assert drift == []
+
+
+def test_the_readme_names_each_screen_message_as_the_screen_shows_it() -> None:
+    """The user looks a line up in its table: one row per fault, each cell the line's start."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    table = readme.split("### Messages on the screen")[1].split("\n#")[0]
+    rows = [
+        m.removesuffix(" ...").removesuffix("...")
+        for m in re.findall(r"^\| `(.+?)` \|", table, re.M)
+    ]
+    ends = {live_stt.POWER_NOTES[False], live_stt.INPUT_NOTES[""]}
+    notes = {*live_stt.POWER_NOTES.values(), *live_stt.INPUT_NOTES.values()} - ends
+    notes |= {live_stt.DIED_NOTE, live_stt.STOP_NOTE, "translation disabled: it did not start"}
+    notes |= {"hearing disabled"}
+    assert {note for note in notes if not any(note.startswith(row) for row in rows)} == set()
+    assert len(rows) == len(notes)

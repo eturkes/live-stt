@@ -14,7 +14,7 @@ in `live_stt.py`. Everything else — `.agent/*`, `.claude/rules/`, code comment
 reports — stays agent-dense, em-dashes deliberate. Keep any literal duplicated between code and
 README in sync.
 
-**The gate decides the dash rule and two literal sets; the rest of the register is judgment.**
+**The gate decides the dash rule and three literal sets; the rest of the register is judgment.**
 `tests/test_human_docs.py` fails on an en or em dash in either README, in the rendered `--help`,
 and in every string part of `live_stt.py`'s `print(...)` / `.error(...)` calls plus the preflight
 messages `check_models` / `check_device` return (an AST scan, whose reach the playback error
@@ -26,7 +26,9 @@ message, and the banner's decode rate drifted to 16001.
 `test_the_readme_constant_table_names_live_constants_at_their_values` holds every `| `NAME` |
 value |` row of README's constants table to `live_stt.NAME`: red on the README that still named
 `TRANSLATE_MAX_RESPAWNS` / `TRANSLATE_RESPAWN_WAIT_S` after their rename, and on a planted
-`VAC_CHUNK_S` of 2 s. **Coverage limit:** a string reaching the user any other way, and every
+`VAC_CHUNK_S` of 2 s. `test_the_readme_names_each_screen_message_as_the_screen_shows_it` holds the table under README's *Messages on the
+screen* to the notes in `live_stt.py`, both ways: red on a reworded note, on a note without a row and on a row
+without a note. **Coverage limit:** a string reaching the user any other way, and every
 other duplicated literal, stay a reader's call.
 
 `README.md` is the user doc: it covers install, CLI, behaviour and the coverage boundary.
