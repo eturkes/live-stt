@@ -345,6 +345,20 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
+- [ ] **7** A failure under --save-log shows on no screen
+  - Accept → `.agent/deferred.md` → *A failure under --save-log shows on no screen*.
+- [ ] **8** Translation that fails at startup stays off
+  - Accept → `.agent/deferred.md` → *Translation that fails at startup stays off*.
+- [ ] **9** Best refuses a piece that holds both languages
+  - Accept → `.agent/deferred.md` → *Best refuses a piece that holds both languages*.
+- [ ] **10** English words fill the glossary under --two-way
+  - Accept → `.agent/deferred.md` → *English words fill the glossary under --two-way*.
+- [ ] **11** A muted or dead microphone looks like a quiet room
+  - Accept → `.agent/deferred.md` → *A muted or dead microphone looks like a quiet room*.
+- [ ] **12** Time-sensitive tests
+  - Accept → `.agent/deferred.md` → *Time-sensitive tests*.
+- [ ] **13** Medium after a slow decode, a long piece and in the report
+  - Accept → `.agent/deferred.md` → *Medium after a slow decode, a long piece and in the report*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 
