@@ -380,7 +380,7 @@ def test_a_note_malformed_inside_its_params_costs_one_strike(monkeypatch, note):
             # The rest of a healthy turn: the malformed note alone decides the outcome.
             + _rpc_note("turn/completed", _COMPLETED)
         )
-        assert await asyncio.wait_for(turn, 5) == ""
+        assert await asyncio.wait_for(turn, 10) == ""
         assert t._failures == 1 and t.enabled and not task.done()
         task.cancel()
 
@@ -425,7 +425,7 @@ def test_failed_control_requests_release_their_pending_slots(monkeypatch, failur
                     },
                 )
             )
-            assert await asyncio.wait_for(fresh, 3) == "fresh"
+            assert await asyncio.wait_for(fresh, 30) == "fresh"
             assert t._pending == {}, "failed RPC futures remain retained after later success"
         finally:
             await t.close()
@@ -457,7 +457,7 @@ def test_turn_wakes_on_eof_under_timeout():
 
         reader.feed_eof()  # codex dies mid-turn
         with pytest.raises(RuntimeError):
-            await asyncio.wait_for(turn_task, timeout=2.0)
+            await asyncio.wait_for(turn_task, timeout=30.0)
         assert t.enabled is False
         await reader_task
 
@@ -486,7 +486,7 @@ def test_translate_degrades_to_ja_only_on_eof_under_timeout():
         proc.returncode = 0  # server is dead -> _abort_turn early-returns
         reader.feed_eof()  # codex dies mid-turn
 
-        en = await asyncio.wait_for(translate_task, timeout=2.0)
+        en = await asyncio.wait_for(translate_task, timeout=10.0)
         assert en == ""  # source-only block, not a hang
         assert t.enabled is False  # session degraded
         assert t._failures == 1
@@ -642,7 +642,7 @@ def test_the_app_server_is_spawned_detached_from_the_terminal(monkeypatch):
             return _FakeProc(reader)
 
         monkeypatch.setattr(live_stt.asyncio, "create_subprocess_exec", fake_exec)
-        started = await asyncio.wait_for(live_stt.CodexTranslator().start(), timeout=3.0)
+        started = await asyncio.wait_for(live_stt.CodexTranslator().start(), timeout=9.0)
         assert started is False
 
     asyncio.run(scenario())
@@ -680,7 +680,7 @@ def test_start_refuses_dead_server_after_warmup(monkeypatch):
             reader.feed_eof()
 
         feeder_task = asyncio.create_task(feeder())
-        ok = await asyncio.wait_for(t.start(), timeout=3.0)
+        ok = await asyncio.wait_for(t.start(), timeout=9.0)
         await feeder_task
 
         assert ok is False  # refused to enable a dead server
@@ -707,7 +707,7 @@ def test_new_thread_requests_service_tier_and_warns_when_not_applied(caplog):
                 reader.feed_data(_rpc_result(rid, {"thread": {"id": "th-1"}, **_ISOLATED, **echo}))
 
             feeder_task = asyncio.create_task(feeder())
-            tid = await asyncio.wait_for(t._new_thread(), timeout=3.0)
+            tid = await asyncio.wait_for(t._new_thread(), timeout=30.0)
             await feeder_task
             return tid
 
@@ -1025,7 +1025,7 @@ async def _live_leg(t: live_stt.CodexTranslator, codex: _Codex) -> _FakeProc:
     """Bring the leg up against spawn 1 and return its process."""
     starter = asyncio.create_task(t.start())
     await _serve_start(t, await _await_spawn(codex, 1))
-    assert await asyncio.wait_for(starter, timeout=3.0) is True
+    assert await asyncio.wait_for(starter, timeout=30.0) is True
     return codex.procs[0]
 
 
@@ -1090,7 +1090,7 @@ def test_an_exited_app_server_is_respawned_and_the_leg_re_enables(tmp_path, monk
         second.stdout.feed_data(_rpc_note("turn/completed", _COMPLETED))
 
         t.submit_sentinel()
-        await asyncio.wait_for(run_task, timeout=3.0)
+        await asyncio.wait_for(run_task, timeout=30.0)
         assert t.enabled is True  # the leg is back, not merely alive
         assert len(codex.procs) == 2  # exactly one respawn
         transcript.close()
@@ -1183,7 +1183,7 @@ def test_the_respawned_thread_carries_the_glossary_learned_before_the_death(monk
         respawn = asyncio.create_task(t._recover())
         second = await _await_spawn(codex, 2)
         await _serve_start(t, second)
-        assert await asyncio.wait_for(respawn, timeout=3.0) is True
+        assert await asyncio.wait_for(respawn, timeout=30.0) is True
 
         assert len(opened(second)) == 1
         assert "標柱" in opened(second)[0]["params"]["developerInstructions"]
@@ -1207,7 +1207,7 @@ def test_a_stale_wake_sentinel_cannot_fail_the_respawn(monkeypatch):
 
         respawn = asyncio.create_task(t._recover())
         await _serve_start(t, await _await_spawn(codex, 2))
-        assert await asyncio.wait_for(respawn, timeout=3.0) is True
+        assert await asyncio.wait_for(respawn, timeout=30.0) is True
         assert t.enabled is True
 
     asyncio.run(scenario())
@@ -1226,7 +1226,7 @@ def test_a_codex_that_keeps_failing_is_still_respawned(monkeypatch):
             t._recover_at = 0.0  # the backoff itself is locked separately
             respawn = asyncio.create_task(t._recover())
             await _serve_start(t, await _await_spawn(codex, attempt + 1), warmup=False)
-            assert await asyncio.wait_for(respawn, timeout=3.0) is False
+            assert await asyncio.wait_for(respawn, timeout=9.0) is False
             assert t._recoverable() is True
 
         t.submit(1, "こんにちは。")  # captions still queue: they are what drives the retry
@@ -1235,7 +1235,7 @@ def test_a_codex_that_keeps_failing_is_still_respawned(monkeypatch):
         t._recover_at = 0.0
         respawn = asyncio.create_task(t._recover())
         await _serve_start(t, await _await_spawn(codex, 12))
-        assert await asyncio.wait_for(respawn, timeout=3.0) is True
+        assert await asyncio.wait_for(respawn, timeout=30.0) is True
         assert t.enabled is True
 
     asyncio.run(scenario())
@@ -1255,7 +1255,7 @@ def test_a_failed_respawn_backs_off_before_the_next(monkeypatch):
 
         respawn = asyncio.create_task(t._recover())
         await _serve_start(t, await _await_spawn(codex, 2), warmup=False)
-        assert await asyncio.wait_for(respawn, timeout=3.0) is False
+        assert await asyncio.wait_for(respawn, timeout=9.0) is False
 
         assert t._recover_at > time.monotonic()  # a deadline, not a free retry
         assert t._recover_wait == live_stt.TRANSLATE_RECOVERY_WAIT_S * 2
@@ -1301,7 +1301,7 @@ def test_the_shutdown_sentinel_stops_recovery(monkeypatch):
         t.submit(1, "こんにちは。")  # queued while recovery was still armed
         assert t.queue.qsize() == 1
         t.submit_sentinel()  # Ctrl+C / SIGHUP: no more captions are coming
-        await asyncio.wait_for(t.run(), timeout=3.0)
+        await asyncio.wait_for(t.run(), timeout=30.0)
         assert len(codex.procs) == 1  # the queued caption started no respawn
 
     asyncio.run(scenario())
@@ -1343,7 +1343,7 @@ def test_the_respawned_leg_starts_with_a_clean_strike_count(monkeypatch):
 
         respawn = asyncio.create_task(t._recover())
         await _serve_start(t, await _await_spawn(codex, 2))
-        assert await asyncio.wait_for(respawn, timeout=3.0) is True
+        assert await asyncio.wait_for(respawn, timeout=30.0) is True
         assert t._failures == 0
         assert t._legs["ja"].turns == 0
 
@@ -1375,7 +1375,7 @@ async def _strike_out(t: live_stt.CodexTranslator, proc: _FakeProc):
         turn = asyncio.create_task(t._translate("失敗する。"))
         await _answer(t, proc.stdout, {}, 0)  # turn/start; nothing else is pending
         proc.stdout.feed_data(_rpc_note("error", {}))
-        assert await asyncio.wait_for(turn, timeout=3.0) == ""
+        assert await asyncio.wait_for(turn, timeout=10.0) == ""
     assert t.enabled is False
     assert t._alive()  # the server outlived the turns: this is not the EOF path
 
@@ -1414,7 +1414,7 @@ def test_a_three_strike_disable_is_probed_on_the_surviving_server(tmp_path, monk
         proc.stdout.feed_data(_rpc_note("turn/completed", _COMPLETED))
 
         t.submit_sentinel()
-        await asyncio.wait_for(run_task, timeout=3.0)
+        await asyncio.wait_for(run_task, timeout=30.0)
         assert t.enabled is True
         assert len(codex.procs) == 1  # the healthy app-server was not replaced
         transcript.close()
@@ -1444,7 +1444,7 @@ def test_recovery_routes_on_the_surviving_process_not_on_the_trigger(monkeypatch
 
         probe = asyncio.create_task(t._recover())
         await _serve_probe(t, proc)
-        assert await asyncio.wait_for(probe, timeout=3.0) is True
+        assert await asyncio.wait_for(probe, timeout=30.0) is True
         assert len(codex.procs) == 1  # alive -> probed
         assert t._proc is proc and t._reader_task is reader  # kept, not abandoned
 
@@ -1452,7 +1452,7 @@ def test_recovery_routes_on_the_surviving_process_not_on_the_trigger(monkeypatch
         t._recover_at = 0.0
         respawn = asyncio.create_task(t._recover())
         await _serve_start(t, await _await_spawn(codex, 2))
-        assert await asyncio.wait_for(respawn, timeout=3.0) is True
+        assert await asyncio.wait_for(respawn, timeout=30.0) is True
         assert len(codex.procs) == 2  # dead -> respawned
 
         assert t._recoveries == 2  # and both arms count on one attempt number
@@ -1479,7 +1479,7 @@ def test_the_probe_opens_a_fresh_thread_carrying_the_current_glossary(monkeypatc
 
         probe = asyncio.create_task(t._recover())
         await _serve_probe(t, proc)
-        assert await asyncio.wait_for(probe, timeout=3.0) is True
+        assert await asyncio.wait_for(probe, timeout=30.0) is True
 
         opened = _sent(proc, "thread/start")
         assert len(opened) == 2 and t._legs["ja"].thread_id != wedged
@@ -1497,6 +1497,16 @@ def test_a_failed_probe_backs_off_before_the_next(monkeypatch):
     async def scenario():
         codex = _Codex()
         monkeypatch.setattr(live_stt.asyncio, "create_subprocess_exec", codex.exec)
+        real_sleep = asyncio.sleep
+        slept: list[float] = []
+
+        async def record_sleep(delay: float, result=None):
+            if delay:
+                slept.append(delay)
+            return await real_sleep(0, result)
+
+        monkeypatch.setattr(live_stt.asyncio, "sleep", record_sleep)
+        monkeypatch.setattr(live_stt.time, "monotonic", lambda: 1000.0)
         t = live_stt.CodexTranslator()
         proc = await _live_leg(t, codex)
         await _strike_out(t, proc)
@@ -1505,14 +1515,15 @@ def test_a_failed_probe_backs_off_before_the_next(monkeypatch):
 
         probe = asyncio.create_task(t._recover())
         await _serve_probe(t, proc, healthy=False)
-        assert await asyncio.wait_for(probe, timeout=3.0) is False
+        assert await asyncio.wait_for(probe, timeout=9.0) is False
         assert t.enabled is False
         # A probe turn that failed is still running server-side, and an
         # un-interrupted one converts every later turn into a timeout (L-026) --
         # which would make the next probe fail for the previous probe's reason.
         assert len(_sent(proc, "turn/interrupt")) == 1
+        assert slept == [1.0]
 
-        assert t._recover_at > time.monotonic()  # a deadline, not a free retry
+        assert t._recover_at > 1000.0  # a deadline, not a free retry
         assert t._recover_wait == live_stt.TRANSLATE_RECOVERY_WAIT_S * 2
         assert await t._recover() is False  # inside the cooldown
         assert len(_sent(proc, "thread/start")) == 2  # and it opened no thread
@@ -1535,13 +1546,13 @@ def test_a_server_that_keeps_failing_is_still_probed(monkeypatch):
             t._recover_at = 0.0  # the backoff itself is locked separately
             probe = asyncio.create_task(t._recover())
             await _serve_probe(t, proc, healthy=False)
-            assert await asyncio.wait_for(probe, timeout=3.0) is False
+            assert await asyncio.wait_for(probe, timeout=9.0) is False
             assert t._recoverable() is True
 
         t._recover_at = 0.0
         probe = asyncio.create_task(t._recover())
         await _serve_probe(t, proc)
-        assert await asyncio.wait_for(probe, timeout=3.0) is True
+        assert await asyncio.wait_for(probe, timeout=30.0) is True
         assert t.enabled is True and len(codex.procs) == 1
 
     asyncio.run(scenario())
@@ -1597,7 +1608,7 @@ def test_the_probed_leg_starts_with_a_clean_strike_count(monkeypatch):
 
         probe = asyncio.create_task(t._recover())
         await _serve_probe(t, proc)
-        assert await asyncio.wait_for(probe, timeout=3.0) is True
+        assert await asyncio.wait_for(probe, timeout=30.0) is True
         assert t._failures == 0
         assert t._legs["ja"].turns == 0
 
@@ -1628,7 +1639,7 @@ def test_the_stalled_turns_late_output_cannot_fail_the_probe(monkeypatch):
 
         probe = asyncio.create_task(t._recover())
         await _serve_probe(t, proc)
-        assert await asyncio.wait_for(probe, timeout=3.0) is True
+        assert await asyncio.wait_for(probe, timeout=30.0) is True
         assert t.enabled is True
 
     asyncio.run(scenario())
@@ -1649,14 +1660,14 @@ def test_a_server_that_dies_under_the_probe_is_respawned_next(monkeypatch):
         probe = asyncio.create_task(t._recover())
         rid = await _answer(t, proc.stdout, {}, 0)  # thread/start, answered by EOF
         proc.stdout.feed_eof()
-        assert await asyncio.wait_for(probe, timeout=3.0) is False
+        assert await asyncio.wait_for(probe, timeout=9.0) is False
         assert rid not in t._pending  # the EOF failed it, not a timeout
         assert len(codex.procs) == 1
 
         t._recover_at = 0.0
         respawn = asyncio.create_task(t._recover())
         await _serve_start(t, await _await_spawn(codex, 2))
-        assert await asyncio.wait_for(respawn, timeout=3.0) is True
+        assert await asyncio.wait_for(respawn, timeout=30.0) is True
         assert t.enabled is True
 
     asyncio.run(scenario())
@@ -1686,7 +1697,7 @@ def test_a_server_that_dies_between_the_probe_turn_and_the_enable_stays_off(monk
         proc.stdout.feed_data(_rpc_note("turn/completed", _COMPLETED))
         proc.stdout.feed_eof()
 
-        assert await asyncio.wait_for(probe, timeout=3.0) is False
+        assert await asyncio.wait_for(probe, timeout=9.0) is False
         assert t.enabled is False  # a completed turn is not a live server
 
     asyncio.run(scenario())

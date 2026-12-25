@@ -78,14 +78,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
 
-7. **Time-sensitive tests** — on a starved machine
-    `test_no_line_waits_past_the_deadline_of_its_own_piece` reddened with the code it guards intact (bound
-    at 1.8 times the real wait). A reading of all 1,788 tests found 20 more whose margin is under
-    25x, and five that a slow machine turns green without their property. Tier `data`.
-    **Accept:** each of those keeps its property, red under its neutralization, with no bound within 25x of the
-    healthy time in either direction, or an event in place of the clock.
-
-8. **Medium after a slow decode, a long piece and in the report** — reviewer-2's red reproducers on
+7. **Medium after a slow decode, a long piece and in the report** — reviewer-2's red reproducers on
     `690fac5`: a decode that never returns holds the interpreter's exit and is reported as an audio fault after
     15 s; an answer 12-13 s after its piece settled clears the strikes, so a too slow GPU costs every line its
     deadline for good; a backoff left over from an old recovery blocks the next one; a slow load leaves no wait

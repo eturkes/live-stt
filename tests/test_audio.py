@@ -711,6 +711,8 @@ def test_shutdown_keeps_the_translator_drains_final_peak(
     logged = []
     monkeypatch.setattr(live_stt, "_STDOUT_TTY", stdout_tty)
     monkeypatch.setattr(live_stt, "_STDERR_TTY", stderr_tty)
+    monkeypatch.setattr(live_stt, "METER_INTERVAL", 3600)
+    monkeypatch.setattr(live_stt, "METER_LOG_INTERVAL", 3600)
     monkeypatch.setattr(live_stt.logger, "info", lambda msg, *a: logged.append(msg % a))
 
     asyncio.run(live_stt.run_session(args))
@@ -889,7 +891,7 @@ def test_the_redirect_takes_logging_native_writes_and_a_crash_off_the_terminal(t
         [sys.executable, "-c", REDIRECT_RUNNER, str(log)],
         cwd=Path(live_stt.__file__).parent,
         capture_output=True,
-        timeout=60,
+        timeout=180,
     )
     assert proc.returncode == 1
     # Bytes: text mode would read _LINE_CLEAR's carriage return as a line break.
@@ -947,7 +949,7 @@ def test_shutdown_sentinel_lands_on_full_audio_queue_without_blocking():
         return q
 
     # wait_for must NOT fire: a regression to a blocking put would hang here.
-    q = asyncio.run(asyncio.wait_for(sentinel_into_full_queue(), 1.0))
+    q = asyncio.run(asyncio.wait_for(sentinel_into_full_queue(), 30.0))
     assert q.qsize() == 4  # still capped
     items = [q.get_nowait() for _ in range(4)]
     assert items[-1] is None  # sentinel landed

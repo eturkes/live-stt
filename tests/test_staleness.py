@@ -132,9 +132,9 @@ def test_a_stale_caption_recovers_the_leg_before_it_is_skipped(monkeypatch):
         clock.now += 1.0
 
         run_task = asyncio.create_task(translator.run())
-        await asyncio.wait_for(fresh_done.wait(), timeout=1.0)
+        await asyncio.wait_for(fresh_done.wait(), timeout=30.0)
         translator.submit_sentinel()
-        await asyncio.wait_for(run_task, timeout=1.0)
+        await asyncio.wait_for(run_task, timeout=30.0)
         return translator, events
 
     translator, events = asyncio.run(scenario())

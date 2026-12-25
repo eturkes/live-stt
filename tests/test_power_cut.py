@@ -42,16 +42,22 @@ def test_a_session_on_a_hot_laptop_says_why_its_captions_stall(monkeypatch, tmp_
     limit.write_text(f"{CUT}\n")
     monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", limit)
     monkeypatch.setattr(live_stt, "_STDOUT_TTY", False)
-    monkeypatch.setattr(live_stt, "METER_LOG_INTERVAL", 0.001)
+    monkeypatch.setattr(live_stt, "METER_LOG_INTERVAL", 0)
+    ticks = 0
+    real_sleep = asyncio.sleep
+
+    async def tick(_delay):
+        nonlocal ticks
+        ticks += 1
+        if ticks >= 5:
+            state.stopping = True
+        await real_sleep(0)
+
+    monkeypatch.setattr(live_stt.asyncio, "sleep", tick)
     state = live_stt.State()
 
-    async def session():
-        task = asyncio.create_task(live_stt.meter(state, live_stt.AudioQueue()))
-        await asyncio.sleep(0.05)
-        state.stopping = True
-        await task
-
-    asyncio.run(session())
+    asyncio.run(live_stt.meter(state, live_stt.AudioQueue()))
+    assert ticks == 5
     assert caplog.text.count("too hot and cut its processor power to 6 W") == 1
 
 

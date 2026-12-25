@@ -83,7 +83,7 @@ def _assert_hook_dispatch(tmp_path, source, status):
         env={"PATH": str(tmp_path), "HOOK_LOG": str(log), "HOOK_RC": str(status)},
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=60,
         check=False,
     )
     calls = log.read_text().splitlines() if log.exists() else []

@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import heapq
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +31,7 @@ class _Model:
     made: list[_Model] = []
     script: dict[int, list] = {}
     load_error: Exception | None = None
+    on_wait: list[Callable[[], None]] = []
 
     def __init__(self, model_dir: Path, device: str, cache_dir: Path) -> None:
         if _Model.load_error:
@@ -47,7 +50,9 @@ class _Model:
         answer = answers.pop(0) if len(answers) > 1 else answers[0]
         if isinstance(answer, tuple):
             held, answer = answer
-            held.wait(10)
+            for callback in _Model.on_wait:
+                callback()
+            held.wait()
         if isinstance(answer, Exception):
             raise answer
         return answer
@@ -58,6 +63,7 @@ def model(monkeypatch, tmp_path: Path) -> type[_Model]:
     monkeypatch.setattr(_Model, "made", [])
     monkeypatch.setattr(_Model, "script", {})
     monkeypatch.setattr(_Model, "load_error", None)
+    monkeypatch.setattr(_Model, "on_wait", [])
     monkeypatch.setattr(live_stt, "CohereTranscriber", _Model)
     monkeypatch.setattr(live_stt, "OPENVINO_CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(live_stt, "HEAR_FLOOR_S", 0.0)
@@ -81,10 +87,10 @@ def _hear(hearer, slot, pieces) -> None:
         for i, (segments, language, held) in enumerate(pieces, 1):
             slot.submit(segments, language, held, SECOND[:i])
         slot.submit_sentinel()
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, 30)
         await slot.close()
 
-    asyncio.run(asyncio.wait_for(scenario(), 30))
+    asyncio.run(asyncio.wait_for(scenario(), 120))
 
 
 def test_the_heard_text_publishes_and_the_text_leg_translates_it(monkeypatch, model) -> None:
@@ -141,37 +147,44 @@ def test_a_text_that_must_not_publish_leaves_the_local_one(monkeypatch, model, a
 
 def test_a_failing_model_is_switched_off_and_comes_back_on_its_backoff(monkeypatch, model) -> None:
     monkeypatch.setattr(live_stt, "TRANSLATE_RECOVERY_WAIT_S", 0.2)
+    now = [0.0]
+    monkeypatch.setattr(live_stt.time, "monotonic", lambda: now[0])
     broken = RuntimeError("[GPU] out of resources")
     model.script = {1: [broken], 2: [broken], 3: ["三です。"], 4: ["四です。"]}
     hearer, slot, lines, state = _medium(monkeypatch)
     model_probe = hearer.start
     probes: list[float] = []
 
-    async def probe() -> bool:
-        probes.append(time.monotonic())
-        return len(probes) > 2 and await model_probe()
-
     async def scenario() -> None:
+        first_probe = asyncio.Event()
+
+        async def probe() -> bool:
+            probes.append(now[0])
+            first_probe.set()
+            return len(probes) > 2 and await model_probe()
+
         assert await model_probe()
         monkeypatch.setattr(hearer, "start", probe)
         task = asyncio.create_task(slot.run())
         for i in (1, 2):  # asked twice each: three strikes switch it off inside the second
             slot.submit(["局所。"], "ja", False, SECOND[:i])
-        while not probes:
-            await asyncio.sleep(0.01)
-        while len(probes) < 3:
+        await first_probe.wait()
+        await slot._recovery[hearer]
+        for step, expected in ((0.19, 1), (0.01, 2), (0.39, 2), (0.01, 3)):
+            now[0] += step
             slot.submit(["局所。"], "ja", False, SECOND[:3])
-            await asyncio.sleep(0.02)
-        while not hearer.enabled:
-            await asyncio.sleep(0.01)
+            await slot._recovery[hearer]
+            assert len(probes) == expected
+        assert hearer.enabled
         slot.submit(["局所。"], "ja", False, SECOND[:4])
         slot.submit_sentinel()
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, 30)
         assert (hearer._failures, hearer._recover_wait) == (0, 0.2)  # a heard piece ends it
         await slot.close()
 
-    asyncio.run(asyncio.wait_for(scenario(), 30))
-    assert probes[1] - probes[0] >= 0.2 and probes[2] - probes[1] >= 0.4
+    asyncio.run(asyncio.wait_for(scenario(), 120))
+    assert probes[1] - probes[0] == pytest.approx(0.2)
+    assert probes[2] - probes[1] == pytest.approx(0.4)
     sources = [line.split(": ")[1] for line in lines if line.startswith("SRC")]
     assert sources[:2] == ["局所。"] * 2 and sources[-1] == "四です。"
     assert lines.index("-- hearing disabled") < lines.index("-- hearing restored")
@@ -195,24 +208,59 @@ def test_a_recovery_that_hears_nothing_keeps_its_backoff(monkeypatch, model) -> 
         await hearer.close()
         return waits
 
-    assert asyncio.run(asyncio.wait_for(scenario(), 30)) == pytest.approx(
+    assert asyncio.run(asyncio.wait_for(scenario(), 120)) == pytest.approx(
         [5.0, 10.0, 20.0], abs=0.5
     )
 
 
 def test_a_decode_that_outlives_its_ask_is_waited_on_not_repeated(monkeypatch, model) -> None:
-    monkeypatch.setattr(live_stt, "HEAR_STALL_S", 0.3)
+    monkeypatch.setattr(live_stt, "HEAR_TIMEOUT_S", 30.0)
+    monkeypatch.setattr(live_stt, "HEAR_STALL_S", 29.0)
     held = threading.Event()
     model.script = {1: [(held, "一です。")]}
     hearer, slot, lines, _ = _medium(monkeypatch)
     strike = hearer._strike
+    real_wait = asyncio.wait
+    real_wait_for = asyncio.wait_for
+    stalled: list[bool] = []
 
     async def first_ask_over(e: Exception) -> None:
         held.set()
         await strike(e)
 
     monkeypatch.setattr(hearer, "_strike", first_ask_over)
-    _hear(hearer, slot, [(["いち。"], "ja", False)])
+
+    async def scenario() -> None:
+        loop = asyncio.get_running_loop()
+        in_decode = asyncio.Event()
+        model.on_wait.append(lambda: loop.call_soon_threadsafe(in_decode.set))
+
+        async def stall_first(awaitable, timeout):
+            if timeout == live_stt.HEAR_STALL_S and not stalled:
+                stalled.append(True)
+                task = asyncio.ensure_future(awaitable)
+                entered = asyncio.create_task(in_decode.wait())
+                done, _ = await real_wait({task, entered}, return_when=asyncio.FIRST_COMPLETED)
+                entered.cancel()
+                if task in done:
+                    return task.result()
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                raise TimeoutError
+            return await real_wait_for(awaitable, timeout)
+
+        monkeypatch.setattr(live_stt.asyncio, "wait_for", stall_first)
+        assert await hearer.start()
+        task = asyncio.create_task(slot.run())
+        slot.submit(["いち。"], "ja", False, SECOND[:1])
+        slot.submit_sentinel()
+        await real_wait_for(task, 30)
+        await slot.close()
+
+    try:
+        asyncio.run(real_wait_for(scenario(), 120))
+    finally:
+        held.set()
 
     assert held.is_set() and lines[1:] == ["SRC 1: 一です。"]
     assert model.made[0].heard == [(1, "ja")]
@@ -236,30 +284,90 @@ def test_a_hung_decode_costs_each_line_its_deadline_until_the_hearer_is_off(
     held = threading.Event()
     model.script = {i: [(held, "遅い。")] for i in range(1, 9)}
     hearer, slot, lines, state = _medium(monkeypatch)
+    real_wait = asyncio.wait
+    real_wait_for = asyncio.wait_for
     waits: list[float] = []
 
     async def scenario() -> None:
+        loop = asyncio.get_running_loop()
+        in_decode = asyncio.Event()
+        model.on_wait.append(lambda: loop.call_soon_threadsafe(in_decode.set))
+        now = 0.0
+        seq = 0
+        timers: list[list] = []
+
+        def alarm(delay: float) -> list:
+            nonlocal seq
+            seq += 1
+            entry = [now + max(0.0, delay), seq, asyncio.Event(), True]
+            heapq.heappush(timers, entry)
+            return entry
+
+        async def virtual_wait_for(awaitable, timeout):
+            if timeout is None or timeout > 10:
+                return await real_wait_for(awaitable, timeout)
+            task = asyncio.ensure_future(awaitable)
+            entry = alarm(timeout)
+            timer = asyncio.create_task(entry[2].wait())
+            done, _ = await real_wait({task, timer}, return_when=asyncio.FIRST_COMPLETED)
+            entry[3] = False
+            timer.cancel()
+            if task in done:
+                return task.result()
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            raise TimeoutError
+
+        async def virtual_wait(fs, *, timeout=None, return_when=asyncio.ALL_COMPLETED):
+            if timeout is None:
+                return await real_wait(fs, return_when=return_when)
+            entry = alarm(timeout)
+            timer = asyncio.create_task(entry[2].wait())
+            done, pending = await real_wait({*fs, timer}, return_when=asyncio.FIRST_COMPLETED)
+            entry[3] = False
+            timer.cancel()
+            done.discard(timer)
+            pending.discard(timer)
+            return done, pending
+
+        async def advance_until(ready) -> None:
+            nonlocal now
+            while not ready():
+                for _ in range(50):
+                    await asyncio.sleep(0)
+                    if ready():
+                        return
+                while timers and not timers[0][3]:
+                    heapq.heappop(timers)
+                assert timers, "no pending timer to advance"
+                deadline, _, fired, _ = heapq.heappop(timers)
+                now = max(now, deadline)
+                fired.set()
+
+        monkeypatch.setattr(live_stt.time, "monotonic", lambda: now)
+        monkeypatch.setattr(live_stt.asyncio, "wait_for", virtual_wait_for)
+        monkeypatch.setattr(live_stt.asyncio, "wait", virtual_wait)
         assert await hearer.start()
         task = asyncio.create_task(slot.run())
         for i in range(1, 6):
-            began = time.monotonic()
+            began = now
             slot.submit(["局所。"], "ja", False, SECOND[:i])
-            while state.local_pieces < i:
-                await asyncio.sleep(0.005)
-            waits.append(time.monotonic() - began)
+            if i == 1:
+                await in_decode.wait()
+            await advance_until(lambda target=i: state.local_pieces >= target)
+            waits.append(now - began)
         slot.submit_sentinel()
-        await asyncio.wait_for(task, 5)
-        began = time.monotonic()
+        await real_wait_for(task, 30)
         await slot.close()
-        assert time.monotonic() - began < 5  # close waits for no decode: this one takes 10 s
+        assert not held.is_set()  # close waits for no decode: held is still blocked
 
     try:
-        asyncio.run(asyncio.wait_for(scenario(), 30))
+        asyncio.run(real_wait_for(scenario(), 120))
     finally:
         held.set()
-    assert 0.9 < waits[0] < 2.0
+    assert waits[0] == pytest.approx(1.0)
     # The next piece is refused at once, the third strike: from it on no line waits.
-    assert max(waits[1:]) < 0.5
+    assert waits[1:] == pytest.approx([0.2, 0.0, 0.0, 0.0])
     assert not hearer.enabled and "-- hearing disabled" in lines
     assert model.made[0].heard == [(1, "ja")]  # nothing was queued behind the hung decode
 
@@ -267,25 +375,40 @@ def test_a_hung_decode_costs_each_line_its_deadline_until_the_hearer_is_off(
 def test_a_model_that_does_not_load_leaves_a_working_session(monkeypatch, model) -> None:
     model.load_error = RuntimeError("[GPU] cannot allocate")
     model.script = {2: ["二です。"]}
-    hearer, slot, lines, _ = _medium(monkeypatch)
+    hearer, slot, lines, state = _medium(monkeypatch)
 
     async def scenario() -> None:
         assert not await hearer.start()
         task = asyncio.create_task(slot.run())
+        pub = slot._publish_local
+        published = [asyncio.Event(), asyncio.Event()]
+
+        def on_local(piece) -> None:
+            pub(piece)
+            published[state.local_pieces - 1].set()
+
+        monkeypatch.setattr(slot, "_publish_local", on_local)
         slot.submit(["いち。"], "ja", False, SECOND[:1])
-        while len(lines) < 4 or not slot._recovery[hearer].done():
-            await asyncio.sleep(0.005)
+        await published[0].wait()
+        await slot._recovery[hearer]
         model.load_error = None  # memory came back
         hearer._recover_at = 0.0
+        real_start = hearer.start
+
+        async def start_after_local() -> bool:
+            await published[1].wait()
+            return await real_start()
+
+        monkeypatch.setattr(hearer, "start", start_after_local)
         slot.submit(["に。"], "ja", False, SECOND[:3])
-        while not hearer.enabled:
-            await asyncio.sleep(0.005)
+        await slot._recovery[hearer]
+        assert hearer.enabled
         slot.submit(["さん。"], "ja", False, SECOND[:2])
         slot.submit_sentinel()
-        await asyncio.wait_for(task, 5)
+        await asyncio.wait_for(task, 30)
         await slot.close()
 
-    asyncio.run(asyncio.wait_for(scenario(), 30))
+    asyncio.run(asyncio.wait_for(scenario(), 120))
     assert lines == [
         "-- level: medium",
         "-- hearing disabled",

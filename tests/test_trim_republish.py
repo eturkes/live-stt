@@ -3,7 +3,6 @@
 import asyncio
 import random
 import sys
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -378,9 +377,9 @@ def test_head_costs_match_one_alignment_per_head():
             assert costs[h] == min(streaming.tail_costs(text[h - 1 :: -1], told[::-1]))
 
 
-def test_a_repeated_opener_over_a_long_cut_stays_inside_one_update():
+def test_a_repeated_opener_over_a_long_cut_stays_inside_one_update(monkeypatch: pytest.MonkeyPatch):
     # 440 trimmed characters and an opener recurring at every position: one alignment per
-    # candidate head took 6.5-7.3 CPU s here against the 1 s update cadence (reviewer-7).
+    # candidate head ran ~43M DP cells (6.5-7.3 CPU s) against the 1 s cadence (reviewer-7).
     frames = [
         _Frame("あ" * 440 + "※"),
         _Frame("あ" * 440 + "ああ後段", 440),
@@ -390,6 +389,15 @@ def test_a_repeated_opener_over_a_long_cut_stays_inside_one_update():
     _step(processor)
     _step(processor)
     assert processor.trims == 1
-    started = time.process_time()
+    cells = 0
+    for name in ("head_costs", "tail_costs"):
+        orig = getattr(streaming, name)
+
+        def count(a: str, b: str, _orig=orig) -> list[int]:
+            nonlocal cells
+            cells += len(a) * len(b)
+            return _orig(a, b)
+
+        monkeypatch.setattr(streaming, name, count)
     _step(processor)
-    assert time.process_time() - started < live_stt.VAC_CHUNK_S
+    assert cells < 1_000_000

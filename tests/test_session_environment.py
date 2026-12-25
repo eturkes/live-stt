@@ -29,7 +29,7 @@ def _shell_env(source, environ, layer, tmp_path):
         ],
         env={"PATH": "/usr/bin:/bin", **environ},
         capture_output=True,
-        timeout=5,
+        timeout=60,
         check=True,
     )
     return dict(entry.split("=", 1) for entry in done.stdout.decode().split("\0") if entry)

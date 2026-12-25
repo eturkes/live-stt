@@ -939,7 +939,7 @@ def test_the_terminal_close_drains_to_the_transcript_over_a_real_pty(tmp_path):
     if pid == 0:  # pragma: no cover - replaced by execv
         os.execv(sys.executable, [sys.executable, "-c", source])
 
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 120
     while time.monotonic() < deadline:  # the child is up once its JA line lands
         if transcript.exists() and "SRC 1" in transcript.read_text(encoding="utf-8"):
             break

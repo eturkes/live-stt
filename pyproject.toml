@@ -136,3 +136,7 @@ ignore = ["S101"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Tests wait on events, not on short real clocks: a defect that loses the event hangs the test,
+# and this bound turns the hang into a red with every thread's traceback.
+faulthandler_timeout = 300
+faulthandler_exit_on_timeout = true

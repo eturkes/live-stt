@@ -345,9 +345,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
-- [ ] **7** Time-sensitive tests
-  - Accept → `.agent/deferred.md` → *Time-sensitive tests*.
-- [ ] **8** Medium after a slow decode, a long piece and in the report
+- [ ] **7** Medium after a slow decode, a long piece and in the report
   - Accept → `.agent/deferred.md` → *Medium after a slow decode, a long piece and in the report*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.

@@ -369,7 +369,7 @@ def test_run_session_passes_its_two_way_flag_to_the_loader(monkeypatch, tmp_path
     )
 
     keep_session_globals(monkeypatch)
-    asyncio.run(asyncio.wait_for(live_stt.run_session(args), 3.0))
+    asyncio.run(asyncio.wait_for(live_stt.run_session(args), 30.0))
 
     assert seen == [("whisper", "GPU", two_way)]
     assert len(captured) == 1

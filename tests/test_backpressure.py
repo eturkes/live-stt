@@ -122,7 +122,7 @@ def test_worker_feeds_vad_and_flushes_while_decode_is_blocked():
             worker_task = asyncio.create_task(
                 worker(object(), vad, window, audio_q, state, None, on_segment=on_segment)
             )
-            await asyncio.wait_for(decode_started.wait(), 1.0)
+            await asyncio.wait_for(decode_started.wait(), 30.0)
 
             # This block and shutdown sentinel arrive during the first decode.
             # The feeder must consume + flush both before the decoder is released.
@@ -135,7 +135,7 @@ def test_worker_feeds_vad_and_flushes_while_decode_is_blocked():
             assert not worker_task.done()
 
             release_decode.set()
-            await asyncio.wait_for(worker_task, 1.0)
+            await asyncio.wait_for(worker_task, 30.0)
 
         assert rows == [
             (0, window, window, "decoded"),
@@ -162,7 +162,7 @@ def test_worker_failure_cancels_both_stages_and_requests_stop(caplog):
 
         assert enqueue_audio(audio_q, state, np.ones(window, dtype=np.float32))
         with mock.patch.object(loop, "run_in_executor", fail_decode):
-            await asyncio.wait_for(worker(object(), _FakeVad(), window, audio_q, state, None), 1.0)
+            await asyncio.wait_for(worker(object(), _FakeVad(), window, audio_q, state, None), 30.0)
 
         assert state.stopping
         assert state.stop_event.is_set()

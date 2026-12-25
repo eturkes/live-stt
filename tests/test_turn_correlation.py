@@ -141,7 +141,7 @@ async def _stop_reader(task: asyncio.Task):
 
 async def _result(task: asyncio.Task) -> str | Exception:
     try:
-        return await asyncio.wait_for(task, timeout=0.5)
+        return await asyncio.wait_for(task, timeout=30.0)
     except Exception as exc:
         return exc
 
@@ -365,7 +365,7 @@ def test_a_timed_out_turn_never_publishes_under_the_next_caption(
                 late_completion()
             proc.stdout.feed_data(_note("item/completed", thread, "next-turn", "own"))
             proc.stdout.feed_data(_note("turn/completed", thread, "next-turn", ""))
-            await asyncio.wait_for(runner, timeout=0.5)
+            await asyncio.wait_for(runner, timeout=30.0)
             transcript.close()
             published = [
                 line.split("] ", 1)[1]
@@ -531,7 +531,7 @@ def test_a_turn_that_starts_a_tool_publishes_nothing(event, kind, monkeypatch: p
             proc.stdout.feed_data(_rpc_note(event, params))
             proc.stdout.feed_data(_note("item/agentMessage/delta", thread, "own-turn", "read"))
             proc.stdout.feed_data(_note("turn/completed", thread, "own-turn", ""))
-            await asyncio.wait_for(run, timeout=2)
+            await asyncio.wait_for(run, timeout=10)
         finally:
             await _stop_reader(reader_task)
         requests = [json.loads(w) for w in proc.stdin.writes]
@@ -573,7 +573,7 @@ def test_only_a_completed_turn_publishes(status, monkeypatch: pytest.MonkeyPatch
             if status == "failed":
                 turn["error"] = {"message": "generation failed"}
             proc.stdout.feed_data(_rpc_note("turn/completed", {"threadId": thread, "turn": turn}))
-            await asyncio.wait_for(run, timeout=2)
+            await asyncio.wait_for(run, timeout=10)
         finally:
             await _stop_reader(reader_task)
         if status == "completed":

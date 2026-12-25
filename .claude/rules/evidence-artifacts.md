@@ -416,6 +416,12 @@ because they replay committed traces — a fresh clone runs them in under a seco
 
 ## Rules that keep the evidence honest
 
+- **A test waits for an event or moves a fake clock; a real clock only bounds a hang, >= 25x past the healthy
+  time.** The suite runs beside other programs, 6 workers wide, on a laptop that drops to 6 W: a bound at twice
+  the healthy time reddens there with the code intact, and a short sleep in place of an event turns a slow run
+  green without its property. A lost event hangs → pytest's `faulthandler_timeout` (300 s per test,
+  `pyproject.toml`) ends it as a red with every traceback.
+
 - **A resource gate declares itself: `absent: <what>`.** Every skip in this suite gates on absent
   weights, corpus or accelerator, and the reason carries that prefix so `gate.py` can tell a live
   case from a demotion — a bare `pytest.mark.skip` or any xfail fails the pytest step

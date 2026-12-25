@@ -28,13 +28,15 @@ live_stt.main()
 """
 # The CLI's own bounds, for cases whose CLI must NOT time out. A contended box can
 # hold a healthy child past 0.5 s in a phase, which reads as the hang under test.
-PATIENT = RUNNER.replace("TIMEOUT_S = 0.5", "TIMEOUT_S = 20.0").replace(
-    "SESSION_STOP_TIMEOUT_S = 1.0", "SESSION_STOP_TIMEOUT_S = 20.0"
+PATIENT = (
+    RUNNER.replace("TIMEOUT_S = 0.5", "TIMEOUT_S = 120.0")
+    .replace("SESSION_STOP_TIMEOUT_S = 1.0", "SESSION_STOP_TIMEOUT_S = 120.0")
+    .replace("SESSION_KILL_WAIT_S = 0.2", "SESSION_KILL_WAIT_S = 1.0")
 )
 # How long a case waits on a child before calling it hung. A hang never ends, so a
 # generous bound costs a green run nothing; 5 s and 8 s failed 2 of 14 cases on one
 # CPU shared by the gate's six workers and six busy loops.
-HANG_S = 60.0
+HANG_S = 180.0
 
 
 def launch(tmp_path, backend, *, runner=RUNNER, uv=False, files=False, env_extra=None):
@@ -171,12 +173,23 @@ def test_the_session_child_resolves_openvino_from_the_venv_alone(tmp_path):
 
 
 def test_device_listing_teardown_is_bounded_too(tmp_path):
+    runner = PATIENT.replace(
+        "live_stt.main()",
+        "import os as _os\n_pread = _os.pread\n"
+        "def _watch(fd, n, off):\n"
+        "    data = _pread(fd, n, off)\n"
+        "    if b'closing audio backend' in data:\n"
+        "        live_stt.AUDIO_OPERATION_TIMEOUT_S = 0.5\n"
+        "    return data\n"
+        "live_stt.os.pread = _watch\nlive_stt.main()",
+    )
     proc = launch(
         tmp_path,
         "import atexit, time\n"
         "def close():\n    while True: time.sleep(1)\n"
         "atexit.register(close)\n"
         "def query_devices(): return 'test microphone'\n",
+        runner=runner,
     )
     out, err = finish(proc, tmp_path)
     assert "test microphone" in out
@@ -273,11 +286,22 @@ def test_forced_cleanup_stops_a_detached_descendant_too(tmp_path):
         f"Path({str(marker)!r}).write_text(str(os.getpid()))\n"
         "while True: time.sleep(1)\n"
     )
+    runner = PATIENT.replace(
+        "live_stt.main()",
+        "import time as _time\nfrom pathlib import Path as _Path\n_sleep = _time.sleep\n"
+        "def _watch(delay):\n"
+        f"    p = _Path({str(marker)!r})\n"
+        "    if p.exists() and p.stat().st_size:\n"
+        "        live_stt.AUDIO_OPERATION_TIMEOUT_S = 0.5\n"
+        "    _sleep(delay)\n"
+        "live_stt.time.sleep = _watch\nlive_stt.main()",
+    )
     proc = launch(
         tmp_path,
         "import subprocess, sys, time\n"
         f"subprocess.Popen([sys.executable, '-c', {helper!r}], start_new_session=True)\n"
         "while True: time.sleep(1)\n",
+        runner=runner,
     )
     try:
         _, err = finish(proc, tmp_path)
