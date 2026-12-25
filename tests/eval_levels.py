@@ -13,7 +13,8 @@ Reported per leg: SRC and TGT counts, pieces left to the local text, reading-lev
 the published source (characters for English), and the settling of a piece → its lines.
 Exit 1 when a leg misses its bar: a TGT per SRC, p50 <= 4 s and p90 <= 6 s, whisper's update p90
 inside its cadence, Japanese CER at most 0.005 over the hearer's clip record (BARS), English no
-worse than turbo's 0.0247.
+worse than turbo's 0.0247. Exit 2 = void, whatever the bars say: the laptop cut its power during
+a leg (openvino-accel.md) → again, from under 63 °C with nothing else running.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ import eval_asr_screen as screen  # noqa: E402
 
 import live_stt  # noqa: E402
 import replay  # noqa: E402
+from tests import eval_power_cut as power  # noqa: E402
 
 BLOCK = live_stt.SAMPLE_RATE // 10
 GAP_S = 1.5
@@ -223,13 +225,19 @@ def main() -> None:
             with tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "session.txt"
                 two_way = leg == "bilingual"
-                run = asyncio.run(run_leg(pcm, two_way, args.device, path, args.level))
+                with power.watch() as limits:
+                    begin = time.monotonic()
+                    run = asyncio.run(run_leg(pcm, two_way, args.device, path, args.level))
+                    end = time.monotonic()
                 transcript = path.read_text("utf-8")
             report = grade(args.level, leg, run, transcript, refs, kana)
+            report["power_cut"] = power.cut_during(limits, begin, end)
             print(leg, json.dumps(report, ensure_ascii=False))
             reports[leg] = {**report, **run, "transcript": transcript}
             if args.json:
                 args.json.write_text(json.dumps(reports, ensure_ascii=False, indent=1), "utf-8")
+    if any(report["power_cut"] for report in reports.values()):
+        sys.exit(2)
     sys.exit(any(report["missed"] for report in reports.values()))
 
 

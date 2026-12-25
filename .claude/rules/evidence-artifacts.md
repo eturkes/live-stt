@@ -225,8 +225,9 @@ because they replay committed traces — a fresh clone runs them in under a seco
   real hearers (medium: + the GPU, at a time the user names), the real text leg, audio fed at the speed of
   speech; legs `long_form` (§01 + §03, one-way) + `bilingual` (30 + 30 FLEURS clips in turn, `--two-way`). Exit 1 = a missed bar, printed; `drop` > 0 voids the CER, not the latency:
   the machine lost the audio (`decode_s` max names the span); whisper's update p90 past `VAC_CHUNK_S` is a missed bar too. The CLI's
-  preflight runs first, which names the GPU's OpenCL vendors on the host. ~20 min, NPU + network + ChatGPT quota.
-  `test_eval_levels.py` fires each bar + the preflight.
+  preflight runs first, which names the GPU's OpenCL vendors on the host. Exit 2 = void: `watch` (`eval_power_cut.py`) saw the
+  laptop's power cut during a leg, and no bar then speaks of the level. ~20 min, NPU + network + ChatGPT quota.
+  `test_eval_levels.py` fires each bar, the void + the preflight.
 - `eval_cohere_gpu.py` + `cohere_pieces.json` + `test_eval_cohere_gpu.py` — which change makes `--level medium`'s
   recogniser faster on this GPU at equal text: 16 settled pieces (the shipped path's own cuts of the pinned
   narration + pause-free probe; texts = the shipped arm on OpenVINO CPU, renewed by `--device CPU --write`) through

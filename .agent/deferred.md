@@ -59,10 +59,10 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
 5. **Cloud hearing beside the local recogniser** — `--level best` (gpt-6.3-astra in the cloud) and
    `--level medium` (Cohere Transcribe 2.0 on this machine's GPU, user ruling 12-25) are built + locked
    (`levels.md`); each owes one run of the real thing. Best: two runs void so far, the audio lost to the
-   laptop's power cut (`openvino-accel.md`). Medium: never ran on the GPU; the user says when (12-25: "I
+   laptop's power cut (`openvino-accel.md`). Medium: never ran on the GPU. The user names the time of both (12-25: "I
    will tell you when"). Its speed there is a guess, and the likely causes of a slow decode are already coded as arms.
    Tier `kernel`.
-   **Accept, Best:** `tests/eval_levels.py` exits 0, started under 63 °C with no other heavy job (both legs: `drop` 0, a
+   **Accept, Best:** `tests/eval_levels.py` exits 0 (2 = void, the power cut), started under 63 °C with no other heavy job (both legs: `drop` 0, a
    `TGT` per `SRC`, reading CER within 0.005 of astra's clip record — narration 0.0412, FLEURS-ja 0.0167 — English
    no worse than turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s).
    **Accept, Medium:** first `tests/eval_cohere_gpu.py` (~6 min): each arm it calls `ships` goes into

@@ -235,7 +235,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   09-24 capture's drops; shapes, numbers and the `live` backpressure arm → `asr-pipeline.md`.
 - **A hot laptop stalls every level, and live-stt says so**: beside other programs, a light load
   included, the firmware cuts the chip from 20 W to 6 W for ~110 s, one NPU decode then takes 10-46 s and
-  captured audio is lost, above Local too → the meter logs the cut and its end, nothing more (`openvino-accel.md`).
+  captured audio is lost, above Local too → the meter logs the cut and its end, nothing more; the power limit stays,
+  live-stt is not meant to run under load (user ruling 12-25, `openvino-accel.md`).
 - **`--playback` captions what the computer plays** (user request: a Zoom call), default OFF:
   PortAudio's exact-name `pipewire` input (PipeWire's ALSA plugin) under
   `PIPEWIRE_ALSA='{ stream.capture.sink=true }'`, no target → WirePlumber links the default
@@ -334,14 +335,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **4** Export recipe at the latest transformers
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
-- [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; the
-  user's later rulings verbatim + the resume checklist (order, commands, final-message list, cleanup) =
-  `.scratch/tasks.md`, its last block = authoritative
-  - Next: `tests/eval_levels.py` both legs on a cool, quiet machine = Best's owed acceptance; the
-    user's word on a GPU time → `tests/eval_levels.py --level medium`, beam search.
 - [ ] **5** Cloud hearing beside the local recogniser
-  - Both levels are built; owed = one run each of `tests/eval_levels.py`: Best on a cool, quiet laptop,
-    Medium (`--level medium`, loads the GPU) at a time the user names; accept →
+  - Both levels are built; owed = one run each of `tests/eval_levels.py`, both at a time the user names: Best on a
+    cool, quiet laptop, Medium (`--level medium`, loads the GPU) after `tests/eval_cohere_gpu.py`; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;

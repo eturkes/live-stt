@@ -20,6 +20,8 @@ import statistics
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +44,22 @@ def sample(limits: list[tuple[float, float, float]], stop: threading.Event) -> N
     while not stop.wait(0.2):
         watts = int(live_stt.POWER_LIMIT_FILE.read_text()) / 1e6
         limits.append((time.monotonic(), watts, int(SENSOR.read_text()) / 1e3))
+
+
+@contextmanager
+def watch() -> Iterator[list[tuple[float, float, float]]]:
+    """The limit read beside a run (`cut_during` asks it); nothing where the file is absent."""
+    limits: list[tuple[float, float, float]] = []
+    stop = threading.Event()
+    sampler = threading.Thread(target=sample, args=(limits, stop), daemon=True)
+    if live_stt.POWER_LIMIT_FILE.exists():
+        sampler.start()
+    try:
+        yield limits
+    finally:
+        stop.set()
+        if sampler.is_alive():
+            sampler.join()
 
 
 def cut_during(limits, start: float, end: float) -> bool:
@@ -73,42 +91,39 @@ def main() -> int:
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     audio = replay.load_wav_f32_16k(WAV)
-    rate, rows, limits, stop = live_stt.SAMPLE_RATE, [], [], threading.Event()
+    rate, rows = live_stt.SAMPLE_RATE, []
     hogs = [multiprocessing.Process(target=burn, daemon=True) for _ in range(args.hogs)]
     with NPU_LOCK.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         engine = live_stt.load_recognizer(ENGINE, live_stt.ASR_DEVICE)
         assert isinstance(engine, live_stt.WhisperEngine)
-        sampler = threading.Thread(target=sample, args=(limits, stop), daemon=True)
-        sampler.start()
-        try:
-            for hog in hogs:
-                hog.start()
-            begin = time.monotonic()
-            while (start := time.monotonic()) - begin < args.seconds:
-                # 2-9 s windows, the buffer lengths the live path decodes.
-                at = len(rows) * rate % (len(audio) - 10 * rate)
-                clip = audio[at : at + (2 + len(rows) % 8) * rate]
-                metrics = engine.generate(clip, timestamps=True).perf_metrics
-                end = time.monotonic()
-                steps = [us / 1e3 for us in metrics.raw_metrics.token_infer_durations]
-                rows.append(
-                    {
-                        "at": round(start - begin, 1),
-                        "seconds": round(end - start, 2),
-                        "encoder_ms": round(metrics.get_encode_inference_duration().mean),
-                        "step_ms": round(statistics.median(steps), 1),
-                        "cut": cut_during(limits, start, end),
-                    }
-                )
-                time.sleep(max(0.0, 1 - (end - start)))
-        finally:
-            stop.set()
-            sampler.join()
-            for hog in hogs:
-                if hog.pid is not None:
-                    hog.kill()
-                    hog.join()
+        with watch() as limits:
+            try:
+                for hog in hogs:
+                    hog.start()
+                begin = time.monotonic()
+                while (start := time.monotonic()) - begin < args.seconds:
+                    # 2-9 s windows, the buffer lengths the live path decodes.
+                    at = len(rows) * rate % (len(audio) - 10 * rate)
+                    clip = audio[at : at + (2 + len(rows) % 8) * rate]
+                    metrics = engine.generate(clip, timestamps=True).perf_metrics
+                    end = time.monotonic()
+                    steps = [us / 1e3 for us in metrics.raw_metrics.token_infer_durations]
+                    rows.append(
+                        {
+                            "at": round(start - begin, 1),
+                            "seconds": round(end - start, 2),
+                            "encoder_ms": round(metrics.get_encode_inference_duration().mean),
+                            "step_ms": round(statistics.median(steps), 1),
+                            "cut": cut_during(limits, start, end),
+                        }
+                    )
+                    time.sleep(max(0.0, 1 - (end - start)))
+            finally:
+                for hog in hogs:
+                    if hog.pid is not None:
+                        hog.kill()
+                        hog.join()
     report: dict = {"hogs": args.hogs, "onset_sensor_c": onsets(limits), "rows": rows}
     for name, cut in (("full power", False), ("power cut", True)):
         if group := [row for row in rows if row["cut"] is cut]:

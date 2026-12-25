@@ -81,6 +81,32 @@ def test_lean_io_keeps_the_last_row_and_halves_the_cross_tensors(before) -> None
     np.testing.assert_allclose(lean["cross_key.0"], numbers["cross_key.0"], atol=1e-3)
 
 
+def test_an_arm_times_a_first_pass_and_the_repeats_and_reads_every_text(monkeypatch) -> None:
+    clips = [np.zeros(16000, np.float32), np.zeros(32000, np.float32)]
+    answers = {16000: ["一。"] * 3, 32000: ["二。", "三。", "二。"]}
+    cores = []
+
+    class Transcriber:
+        def __init__(self, model_dir, device) -> None:
+            assert (model_dir, device) == (live_stt.COHERE_DIR, "CPU")
+            cores.append(openvino.Core())  # what cohere_asr.py builds its graphs with
+
+        def transcribe(self, samples, language) -> str:
+            assert (language, bench.cohere_asr.FRAME_STEP) == ("ja", bench.STEP)
+            return answers[len(samples)].pop(0)
+
+    rows = [("a", 0, clips[0], "一。"), ("a", 1, clips[1], "二。")]
+    monkeypatch.setattr(bench, "pieces", lambda: rows)
+    monkeypatch.setattr(bench.cohere_asr, "FRAME_STEP", bench.cohere_asr.FRAME_STEP)
+    monkeypatch.setattr(bench.cohere_asr, "CohereTranscriber", Transcriber)
+    monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", live_stt.COHERE_DIR / "absent")
+    report = bench.run_arm("mask+steps", "CPU")
+    assert [core.changes for core in cores] == [["mask", "steps"]]
+    assert (report["same"], report["of"], report["cut"]) == (1, 2, False)  # a repeat counts too
+    assert [len(row["decode_s"]) for row in report["rows"]] == [1 + bench.REPEATS] * 2
+    assert openvino.Core is type(openvino.Core())  # the patch ends with the arm
+
+
 def arm(name: str = "mask", first: float = 10.0, repeat: float = 8.0, **rest) -> dict:
     return {
         "arm": name,

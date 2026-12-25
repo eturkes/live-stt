@@ -29,7 +29,6 @@ import os
 import statistics
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 from unittest import mock
@@ -146,27 +145,22 @@ def run_arm(arm: str, device: str) -> dict:
     changes = [] if arm == "shipped" else arm.split("+")
     if unknown := set(changes) - set(CHANGES):
         raise SystemExit(f"unknown change: {', '.join(sorted(unknown))}")
-    limits: list[tuple[float, float, float]] = []
-    stop = threading.Event()
-    sampler = threading.Thread(target=power.sample, args=(limits, stop), daemon=True)
-    if live_stt.POWER_LIMIT_FILE.exists():
-        sampler.start()
     if "steps" in changes:
         cohere_asr.FRAME_STEP = STEP
     core = EditedCore(openvino.Core(), changes)
-    begin = time.monotonic()
-    with mock.patch.object(openvino, "Core", lambda: core):
-        model = cohere_asr.CohereTranscriber(live_stt.COHERE_DIR, device)
-    loaded = time.monotonic()
-    rows = [{"s": len(x) / live_stt.SAMPLE_RATE, "decode_s": []} for _, _, x, _ in pieces()]
-    for _ in range(1 + REPEATS):
-        for row, (_, _, samples, text) in zip(rows, pieces(), strict=True):
-            start = time.monotonic()
-            row["text"] = model.transcribe(samples, "ja")
-            row["decode_s"].append(round(time.monotonic() - start, 3))
-            row["same"] = row.get("same", True) and row["text"] == text
-    end = time.monotonic()
-    stop.set()
+    with power.watch() as limits:
+        begin = time.monotonic()
+        with mock.patch.object(openvino, "Core", lambda: core):
+            model = cohere_asr.CohereTranscriber(live_stt.COHERE_DIR, device)
+        loaded = time.monotonic()
+        rows = [{"s": len(x) / live_stt.SAMPLE_RATE, "decode_s": []} for _, _, x, _ in pieces()]
+        for _ in range(1 + REPEATS):
+            for row, (_, _, samples, text) in zip(rows, pieces(), strict=True):
+                start = time.monotonic()
+                row["text"] = model.transcribe(samples, "ja")
+                row["decode_s"].append(round(time.monotonic() - start, 3))
+                row["same"] = row.get("same", True) and row["text"] == text
+        end = time.monotonic()
     return {
         "arm": arm,
         "load_s": round(loaded - begin, 1),

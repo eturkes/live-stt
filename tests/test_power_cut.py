@@ -3,6 +3,8 @@
 import asyncio
 import logging
 import random
+import threading
+import time
 
 import pytest
 
@@ -84,3 +86,23 @@ def test_a_decode_belongs_to_the_cut_it_overlaps():
     assert reproducer.cut_during(limits, 2.5, 3.5)  # ends after it
     assert not reproducer.cut_during(limits, 3.1, 4.0)
     assert reproducer.onsets(limits) == [73.0]
+
+
+def test_a_watched_run_knows_its_cut_and_leaves_no_thread(monkeypatch, tmp_path):
+    limit, sensor = tmp_path / "limit", tmp_path / "sensor"
+    monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", limit)
+    monkeypatch.setattr(reproducer, "SENSOR", sensor)
+    before = threading.active_count()
+    with reproducer.watch() as limits:  # another machine: no such file
+        assert threading.active_count() == before
+    assert limits == [] and not reproducer.cut_during(limits, 0.0, time.monotonic())
+
+    limit.write_text(f"{CUT}\n")
+    sensor.write_text("73050\n")
+    begin = time.monotonic()
+    with reproducer.watch() as limits:
+        while not limits:
+            time.sleep(0.01)
+    assert threading.active_count() == before
+    assert limits[0][1:] == (6.0, 73.05)
+    assert reproducer.cut_during(limits, begin, time.monotonic())

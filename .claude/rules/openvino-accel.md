@@ -160,8 +160,8 @@ p50 25 | max 46 s, no slow decode outside one.
   outlasts any queue (8 s), and `--level best` loses pieces too: the ones it left to local text sat in a cut or
   in a real outage of the uplink, all 17 of them. The GPU + the CPU engines share the 6 W, so they stall as well
   (inference: no decode of theirs was timed in a cut).
-- **A run that hits a cut is void, never a missed bar**: read SEN1 before a timed run (start it under 63 °C) and
-  the limit beside it, the CER last. `eval_levels.py` over 22 min with 7 cuts: 1,792 blocks lost.
+- **A run that hits a cut is void, never a missed bar**: read SEN1 before a timed run (start it under 63 °C);
+  `eval_levels.py` + `eval_cohere_gpu.py` read the limit beside theirs and exit 2. `eval_levels.py` over 22 min with 7 cuts: 1,792 blocks lost.
 - 6 W is the one value seen in a cut. The `low-power` profile's own limit is unread on the machine (the services put
   `performance` back at once): were it <= 6 W, a battery session would warn for nothing; its table says 10.5 W (below),
   and the 09-24 `low-power` session decoded at 950 MHz in 0.6-1.4 s, no cut's pace (`live-smoke.md` item 2).
@@ -169,18 +169,15 @@ p50 25 | max 46 s, no slow decode outside one.
   (`INTC1068:00/data_vault`, decoded by researcher-2) lets Intel's Windows driver lower the sustained limit from 20 W
   to 12-20 W once the board sensor SEN3 reaches 49 °C; nothing does that here (`thermald` refuses a ThinkPad that has
   `dytc_lapmode`). The same table: `balanced` 14-17 W, `low-power` 10.5 W → a battery session should draw no warning.
-- **What may keep it away = the user's machine settings, his to rule; all untested here, best first.** Test = `eval_power_cut.py
-  --seconds 420 --hogs 2` from under 63 °C: exit 2 (no cut) with SEN1 under 72 °C = it works.
-  1. A sustained cap of 14-16 W on AC: `/sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw`, the register
-     the firmware leaves alone (it writes `intel-rapl-mmio:0`; the chip obeys the lower one). Today's 20 W and 6 W in
-     turn average ~12.5 W, so a steady cap should lose nothing. Resets at boot + wake.
-  2. Background jobs under a quota on the efficiency cores: `systemd-run --user --scope -p CPUQuota=150% -p
-     AllowedCPUs=4-7 -- <cmd>`; `nice` lowers no power.
-  3. The `balanced` profile (`power-toggle` puts `performance` back on AC); a report of 400 MHz stutter under it on a
-     sibling model.
-  4. BIOS 1.34 → 1.50 (EC 1.35 → 1.41), whose 2026/08/11 step reads "Updated Thermal management to improve
-     performance"; no report says it ends the cut, and there is **no way back** below 1.40.
-  5. Lid open on a hard stand; tablet, tent + lap posture lower the limits.
+- **The power limit stays as it is** (user ruling 12-25: full performance on AC, his own profiles on battery, and live-stt is
+  not meant to run while the machine is under load) → an acceptance run belongs on a quiet machine, and no remedy is queued.
+  10 min of his other jobs alone: 39 % of the time at 6 W, mean limit 14.5 W. His `power-toggle` project is no part of it: it sets
+  profile, energy preference + clock ceilings, leaves the watt limits to the firmware, and none of its settings moved in 83
+  s of cut out of 200 (profile + preference `performance`, on AC). Known levers, none tested, should he ask: a
+  steady cap of 14-16 W on `/sys/class/powercap/intel-rapl:0/constraint_0_power_limit_uw` (the firmware writes
+  `intel-rapl-mmio:0`, the chip obeys the lower one); background jobs under `systemd-run --user --scope -p CPUQuota=150% -p
+  AllowedCPUs=4-7` (`nice` lowers no power); BIOS 1.34 → 1.50, "Updated Thermal management to improve performance", with **no way
+  back** below 1.40. Test = `eval_power_cut.py --seconds 420 --hogs 2` from under 63 °C, exit 2 = no cut.
 
 ## Wheel version
 
