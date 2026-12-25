@@ -2,11 +2,11 @@
 
 Real-time Japanese speech-to-text + English translation. **No API keys.**
 
-- **STT** runs fully local: [silero VAD](https://github.com/snakers4/silero-vad) controls a streaming decode of [Whisper](https://github.com/openai/whisper) on the Intel NPU through OpenVINO: the Japanese-tuned whisper-ja-760M (INT8) for Japanese, and large-v3-turbo (INT8) for English. [GPU mode](#gpu-mode) runs the same models on the Intel GPU, faster. Japanese appears on the status line while you are still speaking. The [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) CPU engines stay available with `--engine`.
-- **Translation** rides a ChatGPT/Codex subscription via a persistent `codex app-server` subprocess (zero marginal cost, GPT-5.x quality). Without it, the tool falls back to source-only.
+- **Speech recognition** runs on this computer by default: [silero VAD](https://github.com/snakers4/silero-vad) controls a streaming decode of [Whisper](https://github.com/openai/whisper) on the Intel NPU through OpenVINO: the Japanese-tuned whisper-ja-760M (INT8) for Japanese, and large-v3-turbo (INT8) for English. [GPU mode](#gpu-mode) runs the same models on the Intel GPU, faster. Japanese appears on the status line while you are still speaking. The [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) CPU engines stay available with `--engine`.
+- **Translation** rides a ChatGPT/Codex subscription via a persistent `codex app-server` subprocess (`gpt-6.1-terra`, no extra cost). Without it, the tool shows the source lines only.
 - **Quality level.** The text above describes the default level, `local`. At `--level medium`, a larger model on the Intel GPU hears your speech again and writes the source line. At `--level best`, a stronger model on the same subscription hears your audio and writes both lines. See [Quality levels](#quality-levels).
 
-On the measured NPU clip, the first dim preview trails your voice by a median of 1.2 s. Settled text trails it by a median of 2.4 s. The numbered `SRC n:` line lands when you stop, and its `TGT n:` line follows. In live sessions the translation took a median of 2 to 3 s. When you speak for longer than about 8 s, live-stt does not wait for you to stop. It publishes each settled part of the speech as its own numbered line, with its own translation. The cause is not known: only 13 of 143 captions in the measured session were waiting behind an earlier translation. The sherpa engines show no partial text: they wait for the pause, then print `SRC n:` about 0.6 s after you stop.
+On the measured NPU clip, the first dim preview trails your voice by a median of 1.2 s. Settled text trails it by a median of 2.4 s. The numbered `SRC n:` line lands when you stop, and its `TGT n:` line follows. In live sessions the translation took a median of 2 to 3 s. When you speak for longer than about 8 s, live-stt does not wait for you to stop. It publishes each settled part of the speech as its own numbered line, with its own translation. The sherpa engines show no partial text: they wait for the pause, then print `SRC n:` about 0.6 s after you stop.
 
 ## Requirements
 
@@ -124,7 +124,7 @@ If the translation leg stops, live-stt writes one marker line and names the caus
 [2026-08-31T13:52:13+09:00] -- translation restored: codex app-server respawned (attempt 1)
 ```
 
-A marker holds `--` in place of the number. SRC lines continue after it. The transcript is the record that outlives the terminal, so read the markers to see why the TGT lines stopped and whether they came back.
+A marker holds `--` in place of the number. SRC lines continue after it. If the translation did not start at all, the marker says `it did not start`, and live-stt keeps trying. The transcript is the record that outlives the terminal, so read the markers to see why the TGT lines stopped and whether they came back.
 
 live-stt also skips a translation that waited too long. A caption that sits in the queue for more than 15 seconds gets no `TGT` line. The transcript holds this marker instead:
 
@@ -166,7 +166,7 @@ Use `--save-log` to keep the warnings and diagnostics of a session. live-stt the
 Log: /home/you/Projects/live-stt/transcripts/2026-08-31T13-40-55.log
 ```
 
-The log starts when the session starts. From that point until live-stt exits, warnings go to the log and not to the terminal. The status line and the captions stay on the terminal. An error that occurs before the session starts, for example a missing model, still goes to the terminal. If live-stt stops because of an error during the session, the error is at the end of the log.
+The log starts when the session starts. From that point until live-stt exits, warnings go to the log and not to the terminal. The status line and the captions stay on the terminal. The few messages that explain why captions stop appear on both. See [Messages on the screen](#messages-on-the-screen). An error that occurs before the session starts, for example a missing model, still goes to the terminal. If live-stt stops because of an error during the session, the error is at the end of the log.
 
 The log holds the backlog counters (`backlog peak:`), each caption that the screen refused, and the reason when translation stops. `session_report.py` reads it. See [Session report](#session-report). The log always goes to `transcripts/`, also with `-o` or `--no-save`.
 
@@ -174,7 +174,7 @@ The log holds the backlog counters (`backlog peak:`), each caption that the scre
 
 ## How it works
 
-### Audio → JA pipeline (all local)
+### Audio → JA pipeline (level `local`, all on this computer)
 
 1. **Capture.** `sounddevice` records the microphone, or with `--playback` the default output through PipeWire, at the device's native rate; each block is resampled to 16 kHz by a band-limited streaming resampler (`soxr`) that keeps its filter state from block to block, and enters a queue capped at 8 seconds of PCM, independent of callback block size.
 2. **Endpoint.** Capture drains into silero VAD, which splits speech on ≥0.5 s silences. silero misses quiet speech that Whisper still transcribes, so silero hears a boosted copy of each window. The gain lifts the loud part of the last 10 s toward -25 dBFS, with a limit of 16x. Loud input keeps a gain of 1. A quiet 44-minute meeting, replayed through live-stt, published 11,292 characters instead of 753. Whisper alone hears about 12,300 characters in that audio. Every fed sample also lands in a 60 s `RingBuffer` with absolute indexing. The ring, the recognizer and saved audio get the raw samples, never the boosted copy.
@@ -229,11 +229,12 @@ The translator declines a repeated caption independently, as a backstop to the p
 
 Degradation, in order:
 
-- codex CLI missing, older than 0.179, or init fails → session runs source-only from the start.
+- codex CLI missing or older than 0.179 → the whole session runs source-only.
+- The app-server does not start for another reason, for example a missing network → the session starts source-only. live-stt tries again on the next captions.
 - A caption that repeats one short unit for 40 characters or more → not translated, and no failure is counted.
 - A turn exceeds 15 s → it is aborted and skipped. After 3 consecutive failures, translation stops. The next caption probes a fresh thread on the same app-server.
 - The app-server exits or its output pipe fails → the next caption closes it and starts a new one.
-- A successful probe or new-server handshake costs that caption about 2 to 6 s. Closing an unresponsive server can add 5 s before it is killed. A failed attempt doubles the wait before the next one, up to 60 s. live-stt keeps trying for the whole session, so the translation returns by itself after a network outage of any length. If `codex` cannot be started at all, recovery ends at once and the session stays source-only.
+- A successful probe or new-server handshake costs that caption about 2 to 6 s. Closing an unresponsive server can add 5 s before it is killed. A failed attempt doubles the wait before the next one, up to 60 s. live-stt keeps trying for the whole session, so the translation returns by itself after a network outage of any length. If the `codex` program is no longer there, recovery ends at once and the session stays source-only.
 - Backlog over 50 utterances → oldest dropped.
 - The thread is rotated every 100 turns to keep the cached prompt prefix small.
 
@@ -265,32 +266,58 @@ live-stt rejects two invocations at parse time:
 
 `--level` selects who hears your speech.
 
-- `local` is the default. Whisper hears the speech on this computer, and `gpt-6.1-terra` translates the text. No audio leaves the computer.
-- `medium` hears better and costs nothing. Whisper still shows the text while you speak. Then Cohere Transcribe 2.0, a model about 2.5 times larger, hears each settled piece of speech on the Intel GPU and writes the source line. `gpt-6.1-terra` translates that text. No audio leaves the computer. This level needs a [separate download](models/README.md) of 2.3 GB.
-- `best` is for a session where accuracy matters most. live-stt sends the audio of each settled piece of speech to `gpt-6.3-astra`, which writes the source line and its translation in one step. It uses your ChatGPT subscription and needs no API key.
+| | `local` (default) | `medium` | `best` |
+|---|---|---|---|
+| Writes the source line | Whisper on the Intel NPU | Cohere Transcribe 2.0 on the Intel GPU | `gpt-6.3-astra` in the cloud |
+| Translates it | `gpt-6.1-terra` | `gpt-6.1-terra` | `gpt-6.3-astra` |
+| English lines with a wrong meaning, of 24 | 9 | 2 | 0 |
+| Leaves the computer | text only | text only | the audio of the speech |
+| Uses | a little of the ChatGPT plan | the same, and a [2.3 GB download](models/README.md) | about 1 % of the weekly limit of the ChatGPT plan for 2 hours of audio |
+| Use it for | daily work | better captions while the GPU is free | a session where accuracy matters most |
 
-In a blind test on 24 pieces of real Japanese meetings, 9 English lines of the `local` level had a seriously wrong meaning. With the text of Cohere Transcribe 2.0, 2 had. With `gpt-6.3-astra`, none had. The words that Whisper hears wrong decide most of the errors, so a better translator alone does not help.
+The third row is a blind test on 24 pieces of real Japanese meetings. It counts the lines with a seriously wrong meaning. The words that Whisper hears wrong cause most of these errors, so a better translator alone does not help.
 
 At `medium` and `best`, Whisper still runs on this computer. It shows the text on the status line while you speak, and it stands in when the better answer does not come:
 
 - All text on the status line is dim, because the better answer can still change it.
 - At `best`, the `SRC n:` line and its `TGT n:` line appear together, about 3 to 4 seconds after a piece of speech settles. At `medium`, the `SRC n:` line appears first, and its translation follows as at `local`.
 - If the answer is late, live-stt publishes the text of Whisper, and `gpt-6.1-terra` translates it. No source line waits longer than 12 seconds. `local=N` on the status line counts these pieces, and the transcript names each one: `-- heard locally: 12`.
-- If the network fails at `best`, or the GPU fails at `medium`, live-stt continues with the text of Whisper. It tries to reach the model again until the session ends. The transcript shows `-- hearing disabled` and `-- hearing restored`.
+- If the network fails at `best`, or the GPU fails at `medium`, live-stt continues with the text of Whisper. The screen and the transcript show `-- hearing disabled`. live-stt tries to reach the model again until the session ends, and then shows `-- hearing restored`.
 
 The two languages work in one session with `--two-way`. At `medium`, the language detector of live-stt decides the language of each utterance, as at `local`. At `best`, the model hears the language itself, so the held-label marker appears on the lines of Whisper only. Without `--two-way`, English speech that the model hears at `best` appears in English on both lines. The two other levels drop it.
 
 At `best`, `--context TEXT` also goes to the model that hears. Name the topic and the persons, so that it spells them correctly. At `medium`, it goes to the translator only.
 
-`medium` has not run on the GPU of this computer yet, so its delay is not measured. A video call uses the same GPU. If `local=N` keeps growing, the GPU is too slow for this level at that moment. Use `local` instead.
+When a level does not work as you expect:
 
-Before an important session, close other heavy programs (see [A laptop that gets too hot](#a-laptop-that-gets-too-hot)). Then do a rehearsal in the same room, with the same microphone and network:
+- A small `local=N` at `best` is normal: about 1 of 100 answers comes too late.
+- If `local=N` keeps growing at `medium`, the GPU is too slow for this level at that moment. A video call uses the same GPU. Use `local` instead. `medium` has not run on the GPU of this computer yet, so its delay is not measured.
+- If startup prints `Hearing: unavailable`, live-stt starts with the text of Whisper and keeps trying. The log names the cause, for example a missing network or an expired login.
+- If the captions of every level stop at the same time, the laptop is probably too hot. See [A laptop that gets too hot](#a-laptop-that-gets-too-hot).
+
+live-stt refuses `medium` and `best` with a sherpa engine. It refuses `medium` with `--asr-device GPU`, because the larger model needs the GPU. It refuses `best` with `--source-lang en` and with `--no-translate`.
+
+### Before an important session
+
+Do a rehearsal in the same room, with the same microphone and network, some days before the session:
 
 ```sh
-uv run live-stt --level best --two-way --save-audio --save-log
+uv run live-stt --level best --two-way --save-audio --save-log --context "会議の話題, 田中太郎 (Taro Tanaka)"
 ```
 
-live-stt refuses `medium` and `best` with a sherpa engine. It refuses `medium` with `--asr-device GPU`, because the larger model needs the GPU. It refuses `best` with `--source-lang en` and with `--no-translate`. Get the consent of the other persons before you send their speech to a cloud service.
+On the day:
+
+1. Close other heavy programs, and put the laptop on a hard surface. See [A laptop that gets too hot](#a-laptop-that-gets-too-hot).
+2. Connect the charger. Make sure that the screen stays on without keyboard input, for example with the Caffeine extension of GNOME. On battery, GNOME can suspend the computer after 15 minutes without input.
+3. Connect to the network of the room. If its Wi-Fi has a login page, open a web page and log in first.
+4. Turn Bluetooth off, so that a headset does not become the microphone. Make sure that the microphone is not muted.
+5. Put the laptop nearer to the person with the quieter voice.
+6. Set the font size of the terminal before you start live-stt.
+7. Get the consent of the other persons before you record their speech or send it to a cloud service.
+8. Start live-stt 2 minutes early. In `--context`, give the topic and the names, each name in both scripts. Startup must print `Translation: gpt-6.1-terra via codex app-server` and `Hearing: gpt-6.3-astra via codex app-server`.
+9. Say one full sentence, and wait for `SRC 1:` and `TGT 1:`.
+
+At the end, press `Ctrl+C` once and wait for `Stopped.`. The last lines can take up to 30 seconds. A second `Ctrl+C` loses them.
 
 ### GPU mode
 
@@ -307,7 +334,7 @@ Both modes use the same models: whisper-ja-760M for Japanese and large-v3-turbo 
 | Voice to the settled character | 1.97 s | 2.35 s |
 | End of speech to the last `SRC n:` line | 0.80 s | 1.22 s |
 
-Larger models were tested on this computer and did not improve Japanese: whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B and Cohere Transcribe. Cohere Transcribe was more accurate on short read sentences, but less accurate on continuous speech, and it gives no timestamps for the streaming decode. Haas-ja-v1.0 and Haas-ja-v1.5 were more accurate on short read sentences and faster, but less accurate on a long narration, and Haas-ja-v1.0 was also less accurate on recordings of real meetings. For English, large-v3 was more accurate than turbo on whole clips, but not through the streaming decode, where it was also twice as slow. Beam search is not available on the GPU in this OpenVINO release, and more frequent decodes made the captions less accurate. The measurements are in `.claude/rules/asr-pipeline.md`.
+Larger models were tested on this computer and did not improve Japanese: whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B and the first Cohere Transcribe. That model was more accurate on short read sentences, but less accurate on continuous speech, and it gives no timestamps for the streaming decode. Haas-ja-v1.0 and Haas-ja-v1.5 were more accurate on short read sentences and faster, but less accurate on a long narration, and Haas-ja-v1.0 was also less accurate on recordings of real meetings. For English, large-v3 was more accurate than turbo on whole clips, but not through the streaming decode, where it was also twice as slow. Beam search on the GPU is not measured yet. More frequent decodes made the captions less accurate. The measurements are in `.claude/rules/asr-pipeline.md`.
 
 The session terms from `--context` and from the learned glossary go to the translator only, in both modes. On the GPU, the recognizer can take them too, but they made the Japanese captions less accurate.
 
@@ -321,7 +348,7 @@ Runtime warnings/errors go to stderr via Python `logging`. On a terminal each me
 
 When other programs work hard, the laptop can get too hot. Its firmware then cuts the power of the whole processor from 20 W to 6 W for about 2 minutes. Every program becomes slow. One decode takes 10 to 46 seconds instead of 1, so the captions stop and live-stt loses speech. The GPU is part of the same processor, so GPU mode does not avoid this, and the levels `medium` and `best` do not either.
 
-live-stt cannot prevent the cut. It prints a warning when the cut starts and a message when it ends. If you see the warning, close the other heavy programs. Before an important session, close them first. `--save-audio` keeps all the audio, also the part that the captions lost.
+live-stt cannot prevent the cut. It shows a warning when the cut starts and a message when it ends. If you see the warning, close the other heavy programs. Before an [important session](#before-an-important-session), close them first. `--save-audio` keeps all the audio, also the part that the captions lost.
 
 ### Session report
 
@@ -373,6 +400,20 @@ The last line is the status line. It rewrites itself in place and holds two thin
 - `local=N`: pieces published from the text of Whisper at `--level medium` or `best` (appears once non-zero)
 
 Numbered lines tie SRC/TGT pairs together even when the next source prints before the previous target arrives.
+
+### Messages on the screen
+
+live-stt says why captions stop. With `--save-log`, such a message is one line that starts with `--`. Without it, the same text appears as a warning.
+
+| Message | What to do |
+|---|---|
+| `the microphone gives no sound at all: is it muted?` | Turn the microphone on. The message comes after 3 seconds of complete silence. A quiet room is not complete silence. |
+| `no audio arrives: ...` | If `the sound is back` does not follow, stop live-stt and start it again. |
+| `the laptop is too hot ...` | Close other heavy programs. See [A laptop that gets too hot](#a-laptop-that-gets-too-hot). |
+| `translation disabled: ...` | Nothing. The source lines continue, and live-stt tries again until `translation restored` appears. |
+| `hearing disabled` | Nothing. The text of Whisper continues, and live-stt tries again until `hearing restored` appears. |
+| `live-stt stops: an internal error, see the log` | Start live-stt again. The end of the log holds the cause. |
+| `stopping: the last lines are still coming; ...` | Wait for `Stopped.`. A second `Ctrl+C` loses the last lines. |
 
 ## Project structure
 

@@ -399,6 +399,27 @@ def test_a_failure_nobody_waits_for_is_no_error_of_the_loop(monkeypatch, model) 
     assert errors == []
 
 
+def test_a_decode_that_ends_after_the_session_is_silent(monkeypatch, model) -> None:
+    """Its loop is closed: a traceback of that thread would be the last thing on the screen."""
+    held, crashes = threading.Event(), []
+    model.script = {1: [(held, "一です。")]}
+    monkeypatch.setattr(threading, "excepthook", crashes.append)
+
+    async def scenario() -> None:
+        hearer = live_stt.CohereHearer()
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(hearer.hear(SECOND[:1], "ja", 60.0), 0.01)
+
+    try:
+        asyncio.run(asyncio.wait_for(scenario(), 120))
+    finally:
+        held.set()
+    for thread in threading.enumerate():
+        if thread.name == "cohere":
+            thread.join()
+    assert crashes == []
+
+
 def test_the_wait_after_a_failed_load_counts_from_its_end(monkeypatch, model) -> None:
     now = [100.0]
     monkeypatch.setattr(live_stt.time, "monotonic", lambda: now[0])

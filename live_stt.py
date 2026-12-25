@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Live Japanese speech-to-text with English translation. STT is fully local
-(silero VAD + OpenVINO Whisper on the NPU or the GPU, or a sherpa-onnx engine;
-no API keys); translation rides the Codex subscription via a persistent
-`codex app-server` (D-011), degrading to source-only when unavailable. At
---level best, a stronger model on that subscription also hears the audio.
+"""Live Japanese speech-to-text with English translation. STT is fully local by
+default (silero VAD + OpenVINO Whisper on the NPU or the GPU, or a sherpa-onnx
+engine; no API keys); translation rides the Codex subscription via a persistent
+`codex app-server` (D-011), degrading to source-only when unavailable. A second
+model can hear each settled piece again: at --level medium a larger one on this
+computer's GPU, at --level best a stronger one on that subscription.
 
 Japanese appears on the status line while the speaker is still talking. On the
 measured NPU clip, the first dim preview trails the voice by a median of 1.2 s;
@@ -3875,7 +3876,8 @@ def main():
         help=(
             f"Write warnings and diagnostics to a log file in {TRANSCRIPT_DIR.name}/, "
             "named like the default transcript, instead of to the terminal. "
-            "The log starts when the session starts."
+            "The log starts when the session starts. The messages that explain why "
+            "captions stop appear on the terminal too."
         ),
     )
     parser.add_argument(
