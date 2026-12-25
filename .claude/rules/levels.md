@@ -106,9 +106,10 @@ Local, under the piece's own label + held mark; order, deadline, local floor, ma
   kernels per input length. Padded = unpadded text on 206 of 210 clips, narration 0.0484 | 0.0480. The step is
   a guess until the GPU has run it.
 - **A decode cannot be interrupted**, and one that outlives its ask (`HEAR_STALL_S`) runs on: the second ask of
-  the same piece waits on for the same decode, any other piece is refused at once (a strike), so nothing queues
+  the same piece waits on for the same decode, however little time is left (`clip`; `HEAR_FLOOR_S` holds for a new answer alone), any other piece is refused at once (a strike), so nothing queues
   behind a hung GPU. Three strikes → off, pieces go local without a wait; one probe (load what is not loaded +
-  1 s of silence) per backoff, counted from the probe's end, none while a decode still runs. **Only a piece heard
+  1 s of silence) per backoff, counted from the probe's end, or from the strike-out where no piece was heard after the probe:
+  a slow GPU strikes out over ~25 s, longer than the first waits. None while a decode still runs. **Only a piece heard
   before its line is out ends the strikes + the backoff; a later text is a strike itself**: a slow machine answers
   the probe and each piece too late, and would cost every line its 12 s for the whole session.
 - **Each decode has a daemon thread of its own**, never an executor's: Python joins those at exit, and a decode

@@ -2303,6 +2303,7 @@ class CodexHearer(CodexTranslator):
     """
 
     role = "hearing"
+    clip = None  # a turn that outlived its ask is interrupted, never waited on
     model = HEAR_MODEL
     line_limit = 1 << 24  # codex 0.179.0 sends the inline clip back in two item notes
     banner = f"{HEAR_MODEL} via codex app-server"
@@ -2408,7 +2409,7 @@ class CohereHearer:
         self.enabled = False
         self._closing = False
         self._model: CohereTranscriber | None = None
-        self._clip: np.ndarray | None = None  # what the last decode heard
+        self.clip: np.ndarray | None = None  # what the last decode heard, unless it failed
         self._decode: asyncio.Future[str] | None = None
         self._failures = 0
         self._recover_at = 0.0
@@ -2460,15 +2461,15 @@ class CohereHearer:
         return self._decode is not None and not self._decode.done()
 
     async def _transcribe(self, pcm: np.ndarray, language: str) -> str:
-        if self._decode is None or pcm is not self._clip:
+        if self._decode is None or pcm is not self.clip:
             if self._running():
                 raise RuntimeError("the decode before this one still runs")
-            self._clip, self._decode = pcm, self._begin(pcm, language)
+            self.clip, self._decode = pcm, self._begin(pcm, language)
         try:
             # Shielded: a cancelled future would read as done while its thread runs on.
             return await asyncio.shield(self._decode)
         except Exception:
-            self._clip = None  # asked again, it is decoded again
+            self.clip = None  # asked again, it is decoded again
             raise
 
     async def hear(self, pcm: np.ndarray, language: str, left: float) -> tuple[str, None] | None:
@@ -2490,6 +2491,10 @@ class CohereHearer:
         self._failures += 1
         if self._failures >= TRANSLATE_MAX_FAILURES and self.enabled:
             self.enabled = False
+            if self._recover_at:  # no piece was heard since the last probe
+                # A GPU too slow for the deadline takes ~25 s to strike out, longer than the
+                # first waits, which counted from the probe: it went off and on without a pause.
+                self._recover_at = time.monotonic() + self._recover_wait
             logger.error("the second hearer is off: %s", failure_cause(e))
         else:
             logger.warning("hearing failed (%s)", failure_cause(e))
@@ -2503,6 +2508,8 @@ class CohereHearer:
         started = await self.start()
         self._recover_at = time.monotonic() + self._recover_wait  # a failed load takes minutes too
         self._recover_wait = min(self._recover_wait * 2, TRANSLATE_RECOVERY_WAIT_MAX_S)
+        if started:
+            logger.warning("hearing restored: %s", self.banner)
         return started
 
     async def close(self) -> None:
@@ -2589,7 +2596,9 @@ class SecondHearer:
                 continue
             while self._todo and backend not in self._busy:
                 piece = self._todo.pop(0)
-                if piece.left() >= HEAR_FLOOR_S:
+                # The floor = the least a new answer takes; a decode that already runs may
+                # end inside it, and left alone it would refuse the next piece.
+                if piece.left() >= HEAR_FLOOR_S or backend.clip is piece.pcm:
                     self._busy[backend] = asyncio.create_task(self._ask(backend, piece))
                 else:
                     self._settle(piece, None)

@@ -57,3 +57,12 @@ def test_the_devices_of_the_level_are_checked_before_anything_loads(
     with pytest.raises(SystemExit, match="absent: no such device"):
         eval_levels.main()
     assert devices == asked
+
+
+def test_absent_weights_are_named_before_a_device_is_touched(monkeypatch) -> None:
+    def check(*_a) -> None:
+        raise AssertionError("a device was asked for a model that is not there")
+
+    monkeypatch.setattr(live_stt, "check_models", lambda *_a: "no weights")
+    monkeypatch.setattr(live_stt, "check_device", check)
+    assert eval_levels.preflight("medium", "NPU") == "no weights"

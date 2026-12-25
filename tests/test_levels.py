@@ -132,6 +132,8 @@ class _Backend:
     An entry is what successive asks get: a pair, None (no speech), an exception, or "hang".
     """
 
+    clip = None
+
     def __init__(self, script: dict[int, list], enabled: bool = True):
         self.script = script
         self.enabled = enabled

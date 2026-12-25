@@ -420,7 +420,7 @@ def test_a_decode_that_ends_after_the_session_is_silent(monkeypatch, model) -> N
     assert crashes == []
 
 
-def test_the_wait_after_a_failed_load_counts_from_its_end(monkeypatch, model) -> None:
+def test_the_wait_after_a_failed_load_counts_from_its_end(monkeypatch, model, caplog) -> None:
     now = [100.0]
     monkeypatch.setattr(live_stt.time, "monotonic", lambda: now[0])
 
@@ -434,8 +434,73 @@ def test_the_wait_after_a_failed_load_counts_from_its_end(monkeypatch, model) ->
         hearer = live_stt.CohereHearer()
         assert not await hearer._recover()
         assert hearer._recover_at == now[0] + live_stt.TRANSLATE_RECOVERY_WAIT_S
+        assert "restored" not in caplog.text
 
     asyncio.run(asyncio.wait_for(scenario(), 900))
+
+
+def test_a_decode_that_runs_past_its_ask_keeps_its_piece_inside_the_floor(
+    monkeypatch, model
+) -> None:
+    """Less time left than a new answer needs, but this one is on its way: it publishes, and no
+    piece after it is refused by a decode that nobody waits for."""
+    held = threading.Event()
+    model.script = {1: [(held, "一です。")], 2: ["二です。"]}
+    monkeypatch.setattr(live_stt, "HEAR_STALL_S", 0.05)
+    model.on_wait = [lambda: monkeypatch.setattr(live_stt, "HEAR_FLOOR_S", 60.0)]
+    hearer, slot, lines, state = _medium(monkeypatch)
+    hear, asked = hearer.hear, []
+
+    async def heard(pcm, language, left):
+        asked.append(len(pcm))
+        if asked == [1, 1]:
+            monkeypatch.setattr(live_stt, "HEAR_FLOOR_S", 0.0)
+            held.set()
+        return await hear(pcm, language, left)
+
+    monkeypatch.setattr(hearer, "hear", heard)
+    try:
+        _hear(hearer, slot, [(["いち。"], "ja", False), (["に。"], "ja", False)])
+    finally:
+        held.set()
+    assert lines == ["-- level: medium", "SRC 1: 一です。", "SRC 2: 二です。"]
+    assert state.local_pieces == 0
+
+
+def test_a_hearer_that_strikes_out_after_a_probe_waits_from_there(
+    monkeypatch, model, caplog
+) -> None:
+    """A slow GPU needs longer to strike out than the first waits last."""
+    now = [100.0]
+    monkeypatch.setattr(live_stt.time, "monotonic", lambda: now[0])
+    model.script = {1: ["一です。"]}
+    hearer = live_stt.CohereHearer()
+
+    async def strike_out() -> float:
+        now[0] += 25.0
+        for _ in range(live_stt.TRANSLATE_MAX_FAILURES):
+            await hearer._strike(TimeoutError("late"))
+        assert not hearer.enabled
+        return hearer._recover_at - now[0]
+
+    async def scenario() -> list[float]:
+        assert await hearer.start()
+        waits = []
+        for _ in range(5):
+            waits.append(await strike_out())
+            if waits[-1] > 0:
+                assert not await hearer._recover()
+                now[0] = hearer._recover_at
+            assert await hearer._recover()
+        await hearer.hear(SECOND[:1], "ja", 12.0)
+        waits.append(await strike_out())
+        return waits
+
+    waits = asyncio.run(asyncio.wait_for(scenario(), 90_000))  # of the fake clock
+    assert waits[1:5] == [10.0, 20.0, 40.0, 60.0]
+    assert max(waits[0], waits[5]) <= 0  # the first probe after a piece was heard is at once
+    restored = [r for r in caplog.records if "hearing restored" in r.getMessage()]
+    assert len(restored) == 5  # a shared terminal shows log lines alone
 
 
 def test_a_load_that_ends_after_the_session_enables_nothing(monkeypatch, model) -> None:

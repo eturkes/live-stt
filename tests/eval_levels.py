@@ -200,9 +200,9 @@ def grade(level: str, leg: str, run: dict, transcript: str, refs: dict[str, str]
 def preflight(level: str, device: str) -> str | None:
     """What the CLI checks before it loads; on the host it also names the GPU's OpenCL vendors."""
     devices = [device, *([live_stt.COHERE_DEVICE] if level == "medium" else [])]
-    errors = [live_stt.check_models("whisper", True, level)]
-    errors += [live_stt.check_device("whisper", name) for name in devices]
-    return next((e for e in errors if e), None)
+    return live_stt.check_models("whisper", True, level) or next(
+        filter(None, (live_stt.check_device("whisper", name) for name in devices)), None
+    )
 
 
 def main() -> None:
