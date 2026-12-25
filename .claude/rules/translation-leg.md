@@ -461,6 +461,9 @@ Learned from the session's own captions, held in memory, discarded at exit. Lock
   same 81 caption lines, unrestricted n-grams produced 9,613 candidates against 100 for script runs,
   nearly all of the excess being grammar fragments. Cost 4.46 µs/line → runs inline, never a
   background pass.
+- **A line of English changes nothing** (`--two-way`; `_plain_language`): the latin term rule is there for
+  loanwords inside Japanese, and six English sentences had put `plan, team, the, is` in the brief. A line with
+  any Japanese in it still counts. Lock: `test_an_english_line_changes_neither_the_terms_nor_their_lease`.
 - **Promotion + lease.** A candidate is promoted after `CONTEXT_TERM_SUPPORT`=3 sightings in distinct
   segments, and trust is a lease (`CONTEXT_TERM_LEASE`=60 segments) each sighting renews, so a term
   the session stops saying leaves the glossary. Every sighting counts as evidence only because

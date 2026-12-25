@@ -1387,7 +1387,13 @@ class SessionContext:
         self._seq = 0
 
     def observe_ja(self, text: str) -> None:
-        """Fold one accepted caption into the session picture."""
+        """Fold one accepted caption into the session picture.
+
+        An English line (--two-way) is no caption of this picture: the latin term rule is
+        there for loanwords inside Japanese, and every plain word of English passes it.
+        """
+        if _plain_language(text) == "en":
+            return
         self._seq += 1
         for term in dict.fromkeys(_TERM_RUN.findall(text)):
             if term in self.seed_terms:
@@ -2228,14 +2234,23 @@ def _script(text: str) -> str | None:
     return "en" if latin > CAPTION_LATIN_RATIO * japanese else "ja"
 
 
+def _plain_language(text: str) -> str | None:
+    """The one language a line is plainly in; None = it holds both, or no letter at all.
+
+    A quoted word, a sentence of each or Latin names around two particles decide nothing.
+    """
+    japanese, latin = len(_JAPANESE_RUN.findall(text)), len(_LATIN_RUN.findall(text))
+    if japanese:
+        return "ja" if japanese >= latin else None
+    return "en" if latin else None
+
+
 def heard_lines(reply: str, seconds: float, two_way: bool = False) -> tuple[str, str] | None:
     """The second hearer's reply as (source line, translation); None = it heard no speech.
 
     Raises on anything that is not two lines of plausible speech in the right languages:
     the caller then publishes the local text. The translation's script is checked, the
-    source's is not -- an English sentence in a one-way session is what was spoken. A line
-    that holds both languages (a quoted word, a sentence of each, Latin names around two
-    particles) says nothing about its own; only two lines plainly in one language do.
+    source's is not -- an English sentence in a one-way session is what was spoken.
     """
     lines = [line for part in reply.splitlines() if (line := part.strip())]
     if lines and set(lines) == {"-"}:
@@ -2248,16 +2263,9 @@ def heard_lines(reply: str, seconds: float, two_way: bool = False) -> tuple[str,
     for line in lines:
         if defect := caption_defect(line, "en"):  # the loop rule alone, for either language
             raise RuntimeError(defect)
-
-    def language(line: str) -> str | None:
-        japanese, latin = len(_JAPANESE_RUN.findall(line)), len(_LATIN_RUN.findall(line))
-        if japanese:
-            return "ja" if japanese >= latin else None
-        return "en" if latin else None
-
-    meant = language(target)
+    meant = _plain_language(target)
     echo = source == target and _JAPANESE_RUN.search(source)
-    if echo or (meant and meant == (language(source) if two_way else "ja")):
+    if echo or (meant and meant == (_plain_language(source) if two_way else "ja")):
         raise RuntimeError("the translation is not in the target language")
     return source, target
 

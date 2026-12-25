@@ -16,6 +16,8 @@ object knows nothing.
 
 from __future__ import annotations
 
+import random
+
 import pytest
 
 from live_stt import (
@@ -192,6 +194,34 @@ def test_grammar_fragments_are_not_terms():
     for _ in range(CONTEXT_TERM_SUPPORT * 2):
         ctx.observe_ja("それではこちらをごらんください")
     assert ctx.terms() == []
+
+
+def test_an_english_line_changes_neither_the_terms_nor_their_lease():
+    """--two-way publishes both languages; only the Japanese ones name this session.
+
+    Seeded: the same session with English lines anywhere inside it ends in the same picture.
+    """
+    japanese = [
+        ONLY_DRUG,
+        FILLER,
+        "MRIの検査です",
+        "Kubernetes の Deployment を rolling update",
+        "320",
+    ]
+    english = ["The plan is that the team ships it.", "Is the MRI at eight?", "OK.", "Predonine."]
+    rng = random.Random(20261225)  # noqa: S311
+    learned = 0
+    for _ in range(60):
+        plain, mixed = SessionContext(), SessionContext()
+        for _ in range(rng.randint(1, CONTEXT_TERM_LEASE + 20)):
+            for _ in range(rng.randrange(4)):
+                mixed.observe_ja(rng.choice(english))
+            line = rng.choice(japanese[: rng.randint(1, len(japanese))])
+            for ctx in (plain, mixed):
+                ctx.observe_ja(line)
+        assert vars(mixed) == vars(plain)
+        learned += "Kubernetes" in mixed.terms()
+    assert learned > 5  # loanwords inside Japanese still are what the latin rule is for
 
 
 def test_a_two_character_katakana_term_is_learned():
