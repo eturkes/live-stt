@@ -122,8 +122,14 @@ Local, under the piece's own label + held mark; order, deadline, local floor, ma
 - Preflight: the weights dir + the GPU, at this level alone. Parse errors: a sherpa engine, `--asr-device GPU` (the
   chip is Cohere's). `--no-translate` + `--source-lang en` stand: this hearer only hears.
 - **Unmeasured until the user names a GPU time**: decode latency, the first decode of each padded length, whether it
-  keeps up beside whisper on the NPU, a video call or a power cut; GPU f16 against this record's CPU f32. One
-  command: `tests/eval_levels.py --level medium`.
+  keeps up beside whisper on the NPU, a video call or a power cut; GPU f16 against this record's CPU f32. Two
+  commands: `tests/eval_cohere_gpu.py`, then `tests/eval_levels.py --level medium`.
+- **What should slow it down, from the source of OpenVINO 2026.5.1** (researcher-1, unmeasured): the published graph has
+  boolean attention masks with `causal=false`, which the GPU plugin leaves out of its fused attention → plain matrix
+  products, which this GPU builds anew for each length, so **every new decoder length costs a build**; encoder → decoder
+  tensors are converted f32 → f16 at every token; prefill computes the head for six positions and reads one; 4 s steps
+  pad a 2 s piece by 100 %. Each = an arm of `eval_cohere_gpu.py`; none ships before its number. Text: every arm
+  keeps 16 of 16 on the real weights (Colab, OpenVINO CPU), where the shorter steps save 17 % of the time and the rest nothing.
 
 Locks: `tests/test_medium_level.py`, `tests/test_cohere_asr.py` (features against rows of the reference extractor,
 `tests/cohere_features.json`).

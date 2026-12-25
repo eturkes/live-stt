@@ -33,8 +33,9 @@ isolated `uv build --offline` cannot resolve uncached hatchling. No backend impo
 or editable-install result stands in for package membership.
 
 **D-007 — pre-commit via `.githooks/` + `core.hooksPath`, not the `pre-commit` framework.** The hook
-is one line (`uv run pytest -q -n 6`, the gate's `PYTEST_WORKERS`, which `test_gate.py` holds
-equal); the framework adds schema, per-hook venv cache and network bootstrap for nothing at this
+runs one command (`uv run pytest -q -n 6`, the gate's `PYTEST_WORKERS`, which `test_gate.py` holds
+equal) after `unset PYTHONPATH`, as the gate does: `test_eval_cohere_gpu.py` imports the real OpenVINO wheel,
+which a host login's entry hides (`openvino-accel.md`); the framework adds schema, per-hook venv cache and network bootstrap for nothing at this
 scope. Each clone opts in once (`git config --local core.hooksPath .githooks`); `--no-verify`
 bypasses in an emergency. Revisit if the hook grows past one or two commands. **Coverage limit: the
 hook runs the suite, not `gate.py`**, so the skip-declaration check (`toolchain.md`) reaches a

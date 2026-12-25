@@ -12,7 +12,8 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
 1. **Live-mic validation pass** — user-only (L-004): M14's `_respawn` arm, the degrade marker and
    the SIGHUP shutdown have never met a mic (`_probe` has); standing debt = `live-smoke.md` items 1,
    3, 4 (latency feel), 7 (Ctrl+C mid-decode), 8 (`-o`), 9 (quiet far speech + empty room), 10 (GPU
-   mode), 11 (`--playback` in a real call), 12 + 13 (`--level best`, `--level medium` in the room) and a multi-hour soak. No tier applies: the row ships
+   mode), 11 (`--playback` in a real call), 12 + 13 (`--level best`, `--level medium` in the room), 14 (a silent microphone)
+   and a multi-hour soak. No tier applies: the row ships
    nothing, and a defect it finds becomes its own row with its own tier.
    **Accept:** the user runs `live-smoke.md` and reports; each item lands verified or defective.
 
@@ -59,11 +60,13 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    `--level medium` (Cohere Transcribe 2.0 on this machine's GPU, user ruling 12-25) are built + locked
    (`levels.md`); each owes one run of the real thing. Best: two runs void so far, the audio lost to the
    laptop's power cut (`openvino-accel.md`). Medium: never ran on the GPU; the user says when (12-25: "I
-   will tell you when"). Tier `kernel`.
+   will tell you when"). Its speed there is a guess, and the likely causes of a slow decode are already coded as arms.
+   Tier `kernel`.
    **Accept, Best:** `tests/eval_levels.py` exits 0, started under 63 °C with no other heavy job (both legs: `drop` 0, a
    `TGT` per `SRC`, reading CER within 0.005 of astra's clip record — narration 0.0412, FLEURS-ja 0.0167 — English
    no worse than turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s).
-   **Accept, Medium:** `tests/eval_levels.py --level medium` exits 0 under the same conditions, over the same legs, CER
+   **Accept, Medium:** first `tests/eval_cohere_gpu.py` (~5 min): each arm it calls `ships` goes into
+   `cohere_asr.py`, one whose text differs from the CPU's stays out; then `tests/eval_levels.py --level medium` exits 0 under the same conditions, over the same legs, CER
    within 0.005 of Cohere's record on the same pieces (narration 0.0484, FLEURS-ja 0.0192), whisper's NPU update p90
    inside its 1 s cadence beside it. A miss on latency → `FRAME_STEP` + a warm-up of each padded length first,
    then the fallback build `levels.md` names; a miss that stands → the level goes back to the user.

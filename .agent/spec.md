@@ -58,13 +58,14 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   row per `backlog peak:` drop increase. `uv run python session_report.py [--log F] [--json]
   [--source-lang L | --two-way]`. Smoke: a bare run → rc 0, `N sessions, … captions` over the
   saved transcripts.
-- `tests/` — fast locks (`uv run pytest -q`) + eighteen on-demand evaluators, inventory and per-file
+- `tests/` — fast locks (`uv run pytest -q`) + nineteen on-demand evaluators, inventory and per-file
   contract in `evidence-artifacts.md`: `eval_cer.py`, `eval_long_form.py`, `eval_backpressure.py`,
   `eval_retention.py`, `eval_asr_screen.py` (the GPU-mode recogniser screen),
   `eval_playback_silence.py` (playback's digital-silence arms), `eval_translate_repeat.py`,
   `eval_translator_ab.py` (the translation leg's model × effort latency screen),
   `eval_thread_isolation.py` (what a translator thread can reach), `eval_levels.py` (`--level best|medium` over
   two real-time sessions: CER, latency, fallbacks, the NPU's cadence; `test_eval_levels.py` locks its bars),
+  `eval_cohere_gpu.py` (what makes Medium's GPU decode faster),
   `eval_power_cut.py` (slow NPU decodes against the laptop's power cut) need weights, a corpus or the real translator; `eval_playback_routing.py` drives `--playback` against a private
   PipeWire graph (sudo + PipeWire tools, no audio hardware), `--e2e two-way --asr-device GPU
   --translate` included;

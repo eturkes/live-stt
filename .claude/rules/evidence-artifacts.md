@@ -6,8 +6,8 @@ paths:
 
 # Evidence artifacts — corpora, traces, evaluators
 
-Fast locks run in the gate. **The eighteen `eval_*.py` scripts are ON-DEMAND and never gate steps**:
-eleven need gitignored weights, a corpus or the real translator plus minutes of compute, so run one
+Fast locks run in the gate. **The nineteen `eval_*.py` scripts are ON-DEMAND and never gate steps**:
+twelve need gitignored weights, a corpus or the real translator plus minutes of compute, so run one
 when a decode change raises an accuracy question; `eval_playback_routing.py` needs sudo and the
 PipeWire tools instead. `eval_latency.py`, `eval_two_way_settled.py`,
 `eval_term_census.py`, `eval_en_pairing.py` (default mode) and `eval_lag.py` need none of that,
@@ -227,6 +227,13 @@ because they replay committed traces — a fresh clone runs them in under a seco
   the machine lost the audio (`decode_s` max names the span); whisper's update p90 past `VAC_CHUNK_S` is a missed bar too. The CLI's
   preflight runs first, which names the GPU's OpenCL vendors on the host. ~20 min, NPU + network + ChatGPT quota.
   `test_eval_levels.py` fires each bar + the preflight.
+- `eval_cohere_gpu.py` + `cohere_pieces.json` + `test_eval_cohere_gpu.py` — which change makes `--level medium`'s
+  recogniser faster on this GPU at equal text: 16 settled pieces (the shipped path's own cuts of the pinned
+  narration + pause-free probe; texts = the shipped arm on OpenVINO CPU, renewed by `--device CPU --write`) through
+  `cohere_asr.py`'s decode loop, one process per arm, the graph edited between read and compile (`EditedCore`),
+  so a change ships only after it was measured. Arms add up: `mask` | `io` | `steps` | `low` (its docstring says what
+  each is). `judge` = the rule fixed before the first run. ~5 min of the GPU, on the user's word; exit 2 = a power
+  cut fell in. The test runs both graph edits on a small model on the CPU: equal numbers before + after.
 - `eval_power_cut.py` + `test_power_cut.py` — are slow NPU decodes the firmware's power cut
   (`openvino-accel.md`)? One decode per second beside a 0.2 s reading of the limit; `--hogs N` makes the heat,
   a loaded machine needs none. Exit 0 = every decode over 3.5 s overlaps a cut, 1 = one does not → another
@@ -560,6 +567,7 @@ uv run python tests/gen_replay_goldens.py               # regenerate goldens aft
 uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls a real turn (~15 min)
 uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
 uv run python tests/eval_thread_isolation.py            # does a translator thread hold a tool, ~1 min
+uv run python tests/eval_cohere_gpu.py [--arms A,B]     # what makes medium's GPU decode faster, 5 min
 uv run python tests/eval_power_cut.py [--hogs N]        # slow decodes = the laptop's power cut?, 5 min
 uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--level best|medium] [--legs L] [--json F]  # ~20 min
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]
