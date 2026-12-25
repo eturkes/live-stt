@@ -382,6 +382,7 @@ live-stt/
 ├── streaming.py             # streaming hypothesis buffer for the default engine
 ├── replay.py                # deterministic WAV replay through the live pipeline (dev/regression)
 ├── cer.py                   # character-error-rate scorer shared by the evaluators
+├── cohere_asr.py            # the recognizer of --level medium
 ├── session_report.py        # what a live session did, from its transcript + stderr log
 ├── gate.py                  # the quality gate (dev tool, not shipped in the wheel)
 ├── models/                  # STT weights (gitignored; README.md has download cmds)

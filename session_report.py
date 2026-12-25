@@ -564,10 +564,12 @@ def hearing(s: Session) -> dict | None:
 
 
 def text_turns(s: Session) -> dict[int, Caption]:
-    """The translation leg's targets: a second hearer's come with their source, and say
-    nothing about that leg or its lag."""
+    """The translation leg's targets: at best the hearer's come with their source, and say
+    nothing about that leg or its lag. Below best that leg translates every line."""
     above = hearing(s)
-    return s.tgt if above is None else {n: s.tgt[n] for n in above["local"] if n in s.tgt}
+    if above is None or above["level"] != "best":
+        return s.tgt
+    return {n: s.tgt[n] for n in above["local"] if n in s.tgt}
 
 
 def lags(s: Session) -> list[tuple[int, float]]:

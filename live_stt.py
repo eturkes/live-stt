@@ -26,12 +26,12 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 from collections import deque
 from collections.abc import Mapping, MutableMapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import AsyncExitStack, contextmanager
+from contextlib import AsyncExitStack, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +43,7 @@ import sherpa_onnx
 import soundfile
 import soxr
 
+from cohere_asr import MAX_SECONDS as COHERE_MAX_S
 from cohere_asr import CohereTranscriber
 from streaming import Segment, StreamingProcessor
 
@@ -296,8 +297,11 @@ HEAR_STREAMS = 2  # app-servers hearing at once
 HEAR_TIMEOUT_S = 12.0
 HEAR_FLOOR_S = 2.5  # no answer comes faster; with less time left the local text goes out at once
 # A turn answers within 7 s or hangs for 10-30 s (307 turns: 94 % | 6 %). Past this the
-# piece is asked again, which still answers inside its deadline.
+# piece is asked again, which still answers inside its deadline. A turn also takes 0.13 s per
+# second of speech, so a piece longer than those turns' (1-9 s) gets that much more.
 HEAR_STALL_S = 6.5
+HEAR_STALL_CLIP_S = 8.0
+HEAR_STALL_PER_S = 0.13
 HEAR_OPUS_LEVEL = 0.8  # ~57 kbit/s; the scale is RECORDING_OPUS_LEVEL's
 # Fresh thread cadence: a turn over 5 s of speech took 3.0 s in a thread's first ten turns
 # and 4.6 s past its sixtieth, while a new thread's first turns cost nothing extra.
@@ -2364,7 +2368,9 @@ class CodexHearer(CodexTranslator):
         wrote = self._last("outputTokens") - self._last("reasoningOutputTokens")
         return self._last("inputTokens") + wrote
 
-    async def hear(self, pcm: np.ndarray, _language: str = "") -> tuple[str, str] | None:
+    async def hear(
+        self, pcm: np.ndarray, _language: str = "", _left: float = 0.0
+    ) -> tuple[str, str] | None:
         """One settled piece → (source line, translation), or None when it holds no speech."""
         leg = self._active_leg
         # A turn the server never named cannot be interrupted, and the next one on its thread
@@ -2389,9 +2395,10 @@ class CodexHearer(CodexTranslator):
 class CohereHearer:
     """The second hearer of --level medium: a larger recogniser on the GPU → the source line.
 
-    A decode cannot be interrupted, so one that outlives its ask keeps the thread: the same
-    piece asked again waits on for it, and any other piece is refused at once. Strikes,
-    backoff and their constants are the codex legs'.
+    A decode cannot be interrupted, so one that outlives its ask runs on: the same piece asked
+    again waits on for it, and any other piece is refused at once. Strikes, backoff and their
+    constants are the codex legs'; a text that comes after its line is out is a strike too, or
+    a GPU too slow for the deadline would cost every line that deadline for the whole session.
     """
 
     banner = f"Cohere Transcribe 2.0 on OpenVINO {COHERE_DEVICE}"
@@ -2400,7 +2407,6 @@ class CohereHearer:
         self.enabled = False
         self._closing = False
         self._model: CohereTranscriber | None = None
-        self._thread = ThreadPoolExecutor(1, "cohere")
         self._clip: np.ndarray | None = None  # what the last decode heard
         self._decode: asyncio.Future[str] | None = None
         self._failures = 0
@@ -2413,8 +2419,8 @@ class CohereHearer:
         except Exception as e:
             logger.warning("no second hearer (%s); local text until it answers", failure_cause(e))
             return False
-        self.enabled = True
-        return True
+        self.enabled = not self._closing  # the session can end inside a load of minutes
+        return self.enabled
 
     def _load_and_decode(self, pcm: np.ndarray, language: str) -> str:
         if self._model is None:
@@ -2423,25 +2429,56 @@ class CohereHearer:
             self._model = CohereTranscriber(COHERE_DIR, COHERE_DEVICE, cache)
         return self._model.transcribe(pcm, language)
 
+    def _begin(self, pcm: np.ndarray, language: str) -> asyncio.Future[str]:
+        """Decode on a daemon thread: an executor's is joined when Python exits, and a decode
+        that never returns would hold the exit until the supervisor blames the audio backend."""
+        loop = asyncio.get_running_loop()
+        decode: asyncio.Future[str] = loop.create_future()
+        # A failure that comes when nobody asks any more is read here, or asyncio logs it.
+        decode.add_done_callback(lambda done: done.cancelled() or done.exception())
+
+        def land(text: str, error: Exception | None) -> None:
+            if error is None:
+                decode.set_result(text)
+            else:
+                decode.set_exception(error)
+
+        def run() -> None:
+            text, error = "", None
+            try:
+                text = self._load_and_decode(pcm, language)
+            except Exception as e:
+                error = e
+            with suppress(RuntimeError):  # the session is over and its loop closed
+                loop.call_soon_threadsafe(land, text, error)
+
+        threading.Thread(target=run, name="cohere", daemon=True).start()
+        return decode
+
+    def _running(self) -> bool:
+        return self._decode is not None and not self._decode.done()
+
     async def _transcribe(self, pcm: np.ndarray, language: str) -> str:
         if self._decode is None or pcm is not self._clip:
-            if self._decode is not None and not self._decode.done():
+            if self._running():
                 raise RuntimeError("the decode before this one still runs")
-            self._clip = pcm
-            self._decode = asyncio.get_running_loop().run_in_executor(
-                self._thread, self._load_and_decode, pcm, language
-            )
+            self._clip, self._decode = pcm, self._begin(pcm, language)
         try:
-            # Shielded: a cancelled executor future reads as done while its thread runs on.
+            # Shielded: a cancelled future would read as done while its thread runs on.
             return await asyncio.shield(self._decode)
         except Exception:
             self._clip = None  # asked again, it is decoded again
             raise
 
-    async def hear(self, pcm: np.ndarray, language: str) -> tuple[str, None] | None:
+    async def hear(self, pcm: np.ndarray, language: str, left: float) -> tuple[str, None] | None:
         """One settled piece → (source line, None), or None when the local text must stand."""
+        if len(pcm) > COHERE_MAX_S * SAMPLE_RATE:
+            return None  # longer than the model hears: no failure of it
+        due = time.monotonic() + left
         text = await self._transcribe(pcm, language)
-        self._failures = 0
+        if time.monotonic() > due:
+            raise TimeoutError("the text came after its line was out")
+        self._failures, self._recover_at = 0, 0.0
         self._recover_wait = TRANSLATE_RECOVERY_WAIT_S
         if defect := caption_defect(text, language):
             logger.warning("the second hearer's text is refused: %s", defect)
@@ -2457,18 +2494,19 @@ class CohereHearer:
             logger.warning("hearing failed (%s)", failure_cause(e))
 
     async def _recover(self) -> bool:
-        """One attempt per backoff; only a piece that is heard ends the backoff."""
-        if self._closing or time.monotonic() < self._recover_at:
+        """One attempt per backoff, none beside a decode that still runs; only a piece heard in
+        time ends the backoff."""
+        if self._closing or self._running() or time.monotonic() < self._recover_at:
             return False
-        self._recover_at = time.monotonic() + self._recover_wait
-        self._recover_wait = min(self._recover_wait * 2, TRANSLATE_RECOVERY_WAIT_MAX_S)
         self._failures = 0
-        return await self.start()
+        started = await self.start()
+        self._recover_at = time.monotonic() + self._recover_wait  # a failed load takes minutes too
+        self._recover_wait = min(self._recover_wait * 2, TRANSLATE_RECOVERY_WAIT_MAX_S)
+        return started
 
     async def close(self) -> None:
         self.enabled = False
         self._closing = True
-        self._thread.shutdown(wait=False, cancel_futures=True)
 
 
 @dataclass(eq=False)
@@ -2572,8 +2610,10 @@ class SecondHearer:
         failure = None
         try:
             try:
-                heard = backend.hear(piece.pcm, piece.language)
-                lines = await asyncio.wait_for(heard, HEAR_STALL_S)
+                longer = max(0.0, len(piece.pcm) / SAMPLE_RATE - HEAR_STALL_CLIP_S)
+                stall = HEAR_STALL_S + HEAR_STALL_PER_S * longer
+                heard = backend.hear(piece.pcm, piece.language, piece.left())
+                lines = await asyncio.wait_for(heard, stall)
                 self._settle(piece, lines)
             except Exception as e:
                 failure = e
@@ -3761,9 +3801,9 @@ def main():
         choices=LEVELS,
         default=LEVELS[0],
         help=(
-            f"Quality level (default: {LEVELS[0]}). At local, speech recognition runs on this "
-            "computer's NPU alone. At medium, a larger model on the GPU of this computer hears "
-            "each settled piece of speech again and writes the source line. "
+            f"Quality level (default: {LEVELS[0]}). At local, only the speech engine "
+            "(see --engine) hears the speech. At medium, a larger model on the GPU of this "
+            "computer hears each settled piece of speech again and writes the source line. "
             f"At best, {HEAR_MODEL} hears the audio of each settled piece of "
             "speech and writes both lines. This uses much more of the ChatGPT plan, and the "
             "lines come later. When the answer is late, the local text is used."

@@ -144,7 +144,7 @@ class _Backend:
         self.hung: asyncio.Event | None = None
         self.recover: asyncio.Event | None = None
 
-    async def hear(self, pcm: np.ndarray, _language: str):
+    async def hear(self, pcm: np.ndarray, _language: str, _left: float):
         self.heard.append(len(pcm))
         answers = self.script[len(pcm)]
         answer = answers.pop(0) if len(answers) > 1 else answers[0]
@@ -342,6 +342,36 @@ def test_a_turn_that_hangs_is_asked_again_by_the_hearer_that_is_free(monkeypatch
     assert (first.strikes, second.strikes, state.local_pieces) == (1, 0, 0)
 
 
+def test_a_longer_clip_gets_a_longer_turn(monkeypatch) -> None:
+    """A turn takes 0.13 s more per second of speech: a fixed bound cut every clip past 25 s."""
+    monkeypatch.setattr(live_stt, "HEAR_FLOOR_S", 0.0)
+    bounds: list[float] = []
+    real_wait_for = asyncio.wait_for
+
+    async def wait_for(awaitable, timeout):
+        bounds.append(timeout)
+        return await real_wait_for(awaitable, None)
+
+    clips = {
+        seconds: np.full(seconds * live_stt.SAMPLE_RATE, 0.1, np.float32) for seconds in (1, 8, 28)
+    }
+    backend = _Backend({len(clip): [("一です。", "One.")] for clip in clips.values()})
+    hearer, lines, _ = _slot(monkeypatch, backend)
+
+    async def scenario() -> None:
+        monkeypatch.setattr(live_stt.asyncio, "wait_for", wait_for)
+        task = asyncio.create_task(hearer.run())
+        for clip in clips.values():
+            hearer.submit(["局所。"], "ja", False, clip)
+        hearer.submit_sentinel()
+        await task
+        await hearer.close()
+
+    asyncio.run(scenario())
+    assert bounds == pytest.approx([6.5, 6.5, 9.1])
+    assert len(_only(lines, "TGT")) == 3
+
+
 def test_two_hearers_share_the_pieces_and_the_lines_keep_their_order(monkeypatch) -> None:
     """The first answer is the slowest: the second piece is heard beside it and waits for it."""
 
@@ -349,10 +379,10 @@ def test_two_hearers_share_the_pieces_and_the_lines_keep_their_order(monkeypatch
         release = asyncio.Event()
 
         class Gated(_Backend):
-            async def hear(self, pcm: np.ndarray, language: str):
+            async def hear(self, pcm: np.ndarray, language: str, left: float):
                 if len(pcm) == 1:
                     await release.wait()
-                answer = await super().hear(pcm, language)
+                answer = await super().hear(pcm, language, left)
                 if len(pcm) == 3:
                     release.set()
                 return answer
@@ -380,10 +410,10 @@ def test_a_piece_that_waited_too_long_goes_local_without_a_turn_or_a_strike(monk
     monkeypatch.setattr(live_stt.time, "monotonic", lambda: now[0])
 
     class Advancing(_Backend):
-        async def hear(self, pcm: np.ndarray, language: str):
+        async def hear(self, pcm: np.ndarray, language: str, left: float):
             if len(pcm) == 1:
                 now[0] += 0.4
-            return await super().hear(pcm, language)
+            return await super().hear(pcm, language, left)
 
     backend = Advancing({1: [("聞いた1。", "Heard 1.")], 2: [("聞いた2。", "Heard 2.")]})
     hearer, lines, _ = _slot(monkeypatch, backend)
@@ -450,7 +480,7 @@ def test_a_server_that_dies_in_a_turn_recovers_after_that_turn_is_wound_up(monke
         in_windup, release, recovered = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
         class Dying(_Backend):
-            async def hear(self, pcm: np.ndarray, _language: str):
+            async def hear(self, pcm: np.ndarray, _language: str, _left: float):
                 self.enabled = False
                 raise RuntimeError("codex app-server exited")
 
@@ -1185,7 +1215,7 @@ class _Hearer:
     async def start(self) -> bool:
         return self.starts
 
-    async def hear(self, _pcm, _language) -> tuple[str, str]:
+    async def hear(self, _pcm, _language, _left) -> tuple[str, str]:
         return "聞きました。", "Heard."
 
     async def _recover(self) -> bool:
@@ -1336,6 +1366,25 @@ def test_the_report_says_which_lines_the_local_text_stood_in_for(tmp_path: Path)
     assert session["lag_s"] == {"pairs": 1, "p50": 3.0, "p90": 3.0, "max": 3.0}
     assert session["degrades"] == []
     assert "level best: 1 of 2 from the local text (n=2)" in session_report.render(report)
+
+
+def test_a_medium_run_keeps_its_translation_turns(tmp_path: Path) -> None:
+    """There the text leg translates every line: its lag, and a last line lost at the end."""
+    sessions = _saved(
+        tmp_path,
+        "01+09:00] -- level: medium",
+        "01+09:00] SRC 1: 一です。",
+        "04+09:00] TGT 1: One.",
+        "05+09:00] SRC 2: に。",
+        "05+09:00] -- heard locally: 2",
+        "08+09:00] TGT 2: Two.",
+        "10+09:00] SRC 3: 三です。",
+    )
+    report = session_report.build(sessions, [])
+    [run] = report["sessions"]
+    assert run["lag_s"] == {"pairs": 2, "p50": 3.0, "p90": 3.0, "max": 3.0}
+    assert [(m["n"], m["why"]) for m in run["missing"]] == [(3, session_report.SHUTDOWN)]
+    assert "level medium: 1 of 3 from the local text (n=2)" in session_report.render(report)
 
 
 def test_a_local_run_reports_no_level_and_keeps_its_lags(tmp_path: Path) -> None:

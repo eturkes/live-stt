@@ -77,14 +77,3 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    against greedy, whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
-
-7. **Medium after a slow decode, a long piece and in the report** — reviewer-2's red reproducers on
-    `690fac5`: a decode that never returns holds the interpreter's exit and is reported as an audio fault after
-    15 s; an answer 12-13 s after its piece settled clears the strikes, so a too slow GPU costs every line its
-    deadline for good; a backoff left over from an old recovery blocks the next one; a slow load leaves no wait
-    before the next; a clip past 29.7 s can run past the decoder's 512 positions; a piece past 35 s costs two
-    strikes; `session_report.py` drops every translation of a `medium` session; `eval_levels.py` reaches the GPU
-    without naming the OpenCL vendors and does not grade the NPU's p90. Best: a clip past ~25 s outlasts the fixed
-    stall bound. Tier `kernel`.
-    **Accept:** each reproducer green, red under its neutralization; Local + Best otherwise unchanged; the
-    documents say what the code does.

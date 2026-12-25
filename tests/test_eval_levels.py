@@ -1,0 +1,59 @@
+"""eval_levels.py: the bars of a level's live session, and what it checks before it loads."""
+
+from __future__ import annotations
+
+import pytest
+
+import live_stt
+from tests import eval_levels
+
+RUN = {
+    "rows": [{"s": 3.0, "at": 0.0, "src": 1.0, "tgt": 2.5}],
+    "drop": 0,
+    "q_s": 0.2,
+    "decode_s": [0.6, 0.9, 1.1],
+}
+LINES = "[t] -- level: medium\n[t] SRC 1: こんにちは\n[t] TGT 1: Hello.\n"
+
+
+def missed(run: dict, transcript: str = LINES, ref: str = "こんにちは") -> list[str]:
+    row = {**RUN, **run}
+    return eval_levels.grade("medium", "long_form", row, transcript, {"ja": ref}, str)["missed"]
+
+
+def test_a_session_inside_its_bars_misses_nothing() -> None:
+    assert missed({}) == []
+
+
+@pytest.mark.parametrize(
+    ("run", "transcript", "ref", "named"),
+    [
+        ({"decode_s": [0.6, 1.01, 1.1]}, LINES, "こんにちは", "whisper falls behind its cadence"),
+        ({"drop": 1}, LINES, "こんにちは", "audio dropped"),
+        ({"rows": [{"s": 3.0, "at": 0.0, "src": 1.0, "tgt": 4.1}]}, LINES, "こんにちは", "latency"),
+        ({}, LINES.replace("TGT 1", "SRC 2"), "こんにちはHello.", "a TGT per SRC"),
+        ({}, LINES, "さようなら", "CER ja"),
+    ],
+)
+def test_each_missed_bar_is_named(run, transcript, ref, named) -> None:
+    assert named in missed(run, transcript, ref)
+
+
+@pytest.mark.parametrize(("level", "asked"), [("best", ["NPU"]), ("medium", ["NPU", "GPU"])])
+def test_the_devices_of_the_level_are_checked_before_anything_loads(
+    monkeypatch, level, asked
+) -> None:
+    """On the host the GPU check names the OpenCL vendors, without which the loader crashes."""
+    devices: list[str] = []
+
+    def check(_engine: str, device: str) -> str | None:
+        devices.append(device)
+        return "no such device" if device == asked[-1] else None
+
+    monkeypatch.setattr(live_stt, "check_models", lambda *_a: None)
+    monkeypatch.setattr(live_stt, "check_device", check)
+    monkeypatch.setattr(eval_levels.screen, "_kana", None)  # never reached
+    monkeypatch.setattr(eval_levels.sys, "argv", ["eval_levels.py", "--level", level])
+    with pytest.raises(SystemExit, match="absent: no such device"):
+        eval_levels.main()
+    assert devices == asked

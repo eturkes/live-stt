@@ -11,8 +11,9 @@ at medium the GPU's.
 
 Reported per leg: SRC and TGT counts, pieces left to the local text, reading-level CER of
 the published source (characters for English), and the settling of a piece → its lines.
-Exit 1 when a leg misses its bar: a TGT per SRC, p50 <= 4 s and p90 <= 6 s, Japanese CER at
-most 0.005 over the hearer's clip record (BARS), English no worse than turbo's 0.0247.
+Exit 1 when a leg misses its bar: a TGT per SRC, p50 <= 4 s and p90 <= 6 s, whisper's update p90
+inside its cadence, Japanese CER at most 0.005 over the hearer's clip record (BARS), English no
+worse than turbo's 0.0247.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ BARS = {
     "medium": {"long_form": {"ja": 0.0484}, "bilingual": {"ja": 0.0192, "en": 0.0247 - MARGIN}},
 }
 LATENCY_BAR = (4.0, 6.0)
+CADENCE_S = live_stt.VAC_CHUNK_S  # whisper's updates beside the second hearer, p90
 
 
 class _Timed(live_stt.SecondHearer):
@@ -190,7 +192,17 @@ def grade(level: str, leg: str, run: dict, transcript: str, refs: dict[str, str]
         report["missed"].append("a TGT per SRC")
     if report["wait_s"][0] > LATENCY_BAR[0] or report["wait_s"][1] > LATENCY_BAR[1]:
         report["missed"].append("latency")
+    if run["decode_s"][1] > CADENCE_S:
+        report["missed"].append("whisper falls behind its cadence")
     return report
+
+
+def preflight(level: str, device: str) -> str | None:
+    """What the CLI checks before it loads; on the host it also names the GPU's OpenCL vendors."""
+    devices = [device, *([live_stt.COHERE_DEVICE] if level == "medium" else [])]
+    errors = [live_stt.check_models("whisper", True, level)]
+    errors += [live_stt.check_device("whisper", name) for name in devices]
+    return next((e for e in errors if e), None)
 
 
 def main() -> None:
@@ -201,6 +213,8 @@ def main() -> None:
     ap.add_argument("--device", default=live_stt.ASR_DEVICE)
     ap.add_argument("--json", type=Path, help="Write the report here, with the transcripts.")
     args = ap.parse_args()
+    if error := preflight(args.level, args.device):
+        raise SystemExit(f"absent: {error}")
     kana, reports = screen._kana(), {}
     with screen.NPU_LOCK.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

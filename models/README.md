@@ -105,7 +105,10 @@ EOF
 ```
 
 The larger model of `--level medium` is optional. Download it only if you use
-that level. It adds about 2.3 GB. The revision in the command is pinned.
+that level. It adds about 2.3 GB. It is
+[Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0),
+under the Apache 2.0 license, which Malbit-M converted to the OpenVINO IR format:
+an INT8 encoder and an FP16 decoder. The revision in the command is pinned.
 
 ```sh
 uvx --from huggingface_hub hf download \
@@ -181,8 +184,9 @@ the SHA-256 sums above instead. They cover all three files.
 device: `NPU/` and `GPU/`. live-stt creates them and fills them on the first
 run of each model and device. An empty NPU folder costs about 100 seconds of
 compile time per model on the next Whisper run on the NPU. A warm run takes
-about 7 seconds. With `--asr-device GPU`, the models compile in seconds. The
-cache grows to about 2 GB for the default model.
+about 7 seconds. With `--asr-device GPU`, the Whisper models compile in seconds.
+The first compile of the model of `--level medium` can take minutes. Nobody has
+measured it yet. The cache grows to about 2 GB for the default model.
 
 The `NPU/` folder is read-only on purpose. On the development machine, the host
 and the dev container have different NPU compilers. A model that the host's
@@ -208,7 +212,8 @@ To update the compiled NPU models:
 3. Run `chmod -R a-w models/openvino/cache/NPU`.
 
 The `GPU/` folder stays writable. A graphics driver update makes its compiled
-models stale, and live-stt then rebuilds them in seconds. It is safe to delete.
+models stale, and live-stt then compiles them again at the next start. It is safe
+to delete.
 
 Both Whisper models are INT8 weight-compressed to the OpenVINO IR format. The
 Japanese model comes from `efwkjn/whisper-ja-760M`, which declares no license.

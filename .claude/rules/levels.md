@@ -32,7 +32,8 @@ The first line of a run is preceded by `-- level: best`.
 - **Two at a time, one retry.** Pieces settle every ~4 s and a turn takes ~3.5 → over 18,738 settle times of 31
   saved sessions one stream leaves p90 at 10 s + 5-10 % local; two with a hung turn (`HEAR_STALL_S`=6.5) asked
   once more by whichever is free: p50 3.6, p90 6.6-7.0, ~1 % local at 6 % hangs, p90 5.1 at 1 %; a third stream
-  adds 0.1 s. A clip past ~25 s outlasts the stall bound → local.
+  adds 0.1 s. The bound grows by 0.13 s per second of a clip past 8 s, as the turn does: fixed, it cut each clip
+  past ~25 s.
 - **Clips are cut exactly at the trims**, contiguous within an utterance. 0.2 s either side doubles words:
   reading CER §01 0.0184 → 0.0241, §03 0.0291 → 0.0367, pause-free probe 0.0026 → 0.0241 (local 0.0387 |
   0.0690 | 0.0143). A piece whose head left the 60 s ring goes local; a label accepted past it re-anchors
@@ -104,11 +105,17 @@ Local, under the piece's own label + held mark; order, deadline, local floor, ma
 - **Input padded to whole steps of `FRAME_STEP`=4 s**, one masked frame at least as the reference has: the GPU builds
   kernels per input length. Padded = unpadded text on 206 of 210 clips, narration 0.0484 | 0.0480. The step is
   a guess until the GPU has run it.
-- **A decode cannot be interrupted** → one thread, and a decode that outlives its ask (`HEAR_STALL_S`) keeps it: the
-  second ask of the same piece waits on for the same decode, any other piece is refused at once (a strike), so
-  nothing queues behind a hung GPU. Three strikes → off, pieces go local without a wait; one probe (load what is
-  not loaded + 1 s of silence) per backoff, and **only a piece that was heard ends the backoff**: a slow machine
-  answers the probe and fails every piece, which would cost three deadlines per 5 s cycle.
+- **A decode cannot be interrupted**, and one that outlives its ask (`HEAR_STALL_S`) runs on: the second ask of
+  the same piece waits on for the same decode, any other piece is refused at once (a strike), so nothing queues
+  behind a hung GPU. Three strikes → off, pieces go local without a wait; one probe (load what is not loaded +
+  1 s of silence) per backoff, counted from the probe's end, none while a decode still runs. **Only a piece heard
+  before its line is out ends the strikes + the backoff; a later text is a strike itself**: a slow machine answers
+  the probe and each piece too late, and would cost every line its 12 s for the whole session.
+- **Each decode has a daemon thread of its own**, never an executor's: Python joins those at exit, and a decode
+  that never returns held the exit until the supervisor blamed the audio backend. Leaving during a CPU
+  `infer` of OpenVINO exits 0 (5 of 5); on the GPU unmeasured.
+- **A piece past the model's 35 s goes local without a strike**, and the token cap stops at the decoder's 512
+  positions, which 32 + 16 per second pass from 29.7 s on.
 - **A text the caption screen refuses, an empty one or bare punctuation → the local text, no strike**: English in
   a one-way session is not the hearer's failure. The latin rule therefore holds here as at Local.
 - Preflight: the weights dir + the GPU, at this level alone. Parse errors: a sherpa engine, `--asr-device GPU` (the

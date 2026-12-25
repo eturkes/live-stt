@@ -64,7 +64,7 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   `eval_playback_silence.py` (playback's digital-silence arms), `eval_translate_repeat.py`,
   `eval_translator_ab.py` (the translation leg's model × effort latency screen),
   `eval_thread_isolation.py` (what a translator thread can reach), `eval_levels.py` (`--level best|medium` over
-  two real-time sessions: CER, latency, fallbacks),
+  two real-time sessions: CER, latency, fallbacks, the NPU's cadence; `test_eval_levels.py` locks its bars),
   `eval_power_cut.py` (slow NPU decodes against the laptop's power cut) need weights, a corpus or the real translator; `eval_playback_routing.py` drives `--playback` against a private
   PipeWire graph (sudo + PipeWire tools, no audio hardware), `--e2e two-way --asr-device GPU
   --translate` included;
@@ -311,7 +311,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   at every commit.
 - **Out of scope, do not redebate:** config files / YAML / TOML for tunables · multi-mic mixing ·
   speaker diarization · web UI · auth / multi-user · metrics beyond the backlog/drop counters ·
-  package split beyond `streaming.py` · CI mirroring the local hook · NPU for the sherpa fallbacks ·
+  package split beyond `streaming.py` + `cohere_asr.py` · CI mirroring the local hook · NPU for the sherpa fallbacks ·
   perf/W (RAPL unreadable in-container).
 
 ## Tasks
@@ -345,8 +345,6 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
-- [ ] **7** Medium after a slow decode, a long piece and in the report
-  - Accept → `.agent/deferred.md` → *Medium after a slow decode, a long piece and in the report*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

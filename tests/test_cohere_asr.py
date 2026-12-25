@@ -157,6 +157,15 @@ def test_a_decode_loop_ends_at_the_cap_its_seconds_allow(monkeypatch, tmp_path) 
     assert 32 + 16 * seconds <= len(decoder.calls) < 33 + 16 * seconds
 
 
+def test_a_loop_over_the_longest_clip_stays_inside_the_position_tables(
+    monkeypatch, tmp_path
+) -> None:
+    hears, _, decoder = _transcriber(monkeypatch, tmp_path, [11])
+    hears.transcribe(np.ones(35 * 16000, np.float32), "ja")
+    last = max(int(call["position_ids"].max()) for call in decoder.calls)
+    assert 500 < last < 512  # the graph's cosine, sine and causal tables hold 512 rows
+
+
 @pytest.mark.parametrize("frames", [2, 399, 400, 401, 3500])
 def test_the_padding_is_whole_steps_and_never_empty(monkeypatch, tmp_path, frames) -> None:
     hears, encoder, _ = _transcriber(monkeypatch, tmp_path, [END])

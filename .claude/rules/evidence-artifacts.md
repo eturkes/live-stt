@@ -224,7 +224,9 @@ because they replay committed traces — a fresh clone runs them in under a seco
 - `eval_levels.py` — `--level best|medium` as a live session (`levels.md`): the real worker on the NPU, the level's
   real hearers (medium: + the GPU, at a time the user names), the real text leg, audio fed at the speed of
   speech; legs `long_form` (§01 + §03, one-way) + `bilingual` (30 + 30 FLEURS clips in turn, `--two-way`). Exit 1 = a missed bar, printed; `drop` > 0 voids the CER, not the latency:
-  the machine lost the audio (`decode_s` max names the span). ~20 min, NPU + network + ChatGPT quota.
+  the machine lost the audio (`decode_s` max names the span); whisper's update p90 past `VAC_CHUNK_S` is a missed bar too. The CLI's
+  preflight runs first, which names the GPU's OpenCL vendors on the host. ~20 min, NPU + network + ChatGPT quota.
+  `test_eval_levels.py` fires each bar + the preflight.
 - `eval_power_cut.py` + `test_power_cut.py` — are slow NPU decodes the firmware's power cut
   (`openvino-accel.md`)? One decode per second beside a 0.2 s reading of the limit; `--hogs N` makes the heat,
   a loaded machine needs none. Exit 0 = every decode over 3.5 s overlaps a cut, 1 = one does not → another

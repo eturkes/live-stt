@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import gc
 import heapq
+import os
+import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -274,6 +278,215 @@ def test_a_decode_that_fails_once_is_made_again_and_ends_the_strikes(monkeypatch
     assert lines[1:] == [f"SRC {i}: {i}番です。" for i in range(1, 6)]
     assert model.made[0].heard == [(i, "ja") for i in range(1, 6) for _ in range(2)]
     assert state.local_pieces == 0
+
+
+def test_a_gpu_too_slow_for_the_deadline_is_switched_off(monkeypatch, model) -> None:
+    """Each decode ends 0.5 s after its line is out, inside its second ask: never a success."""
+    now = [100.0]
+    monkeypatch.setattr(live_stt.time, "monotonic", lambda: now[0])
+    model.script = {i: ["遅い。"] for i in range(1, 6)}
+    transcribe, asked_again = model.transcribe, threading.Event()
+    hearer, slot, lines, state = _medium(monkeypatch)
+    hear, asked = hearer.hear, set()
+
+    async def scenario() -> None:
+        loop = asyncio.get_running_loop()
+
+        def slow(self, samples: np.ndarray, language: str) -> str:
+            if samples.any():
+                now[0] += 7.0  # past the first ask's bound
+                loop.call_soon_threadsafe(lambda: None)
+                asked_again.wait()
+                asked_again.clear()
+                now[0] += 5.5  # past the line's deadline
+            return transcribe(self, samples, language)
+
+        async def watched(pcm: np.ndarray, language: str, left: float):
+            if len(pcm) in asked:
+                loop.call_soon(asked_again.set)  # once this ask waits
+            asked.add(len(pcm))
+            return await hear(pcm, language, left)
+
+        monkeypatch.setattr(model, "transcribe", slow)
+        monkeypatch.setattr(hearer, "hear", watched)
+        assert await hearer.start()
+        task = asyncio.create_task(slot.run())
+        for i in range(1, 6):
+            slot.submit(["局所。"], "ja", False, SECOND[:i])
+            while state.local_pieces < i or slot._busy:
+                await asyncio.sleep(0)
+        slot.submit_sentinel()
+        await asyncio.wait_for(task, 30)
+        await slot.close()
+
+    try:
+        asyncio.run(asyncio.wait_for(scenario(), 900))
+    finally:
+        asked_again.set()
+    assert asked == {1, 2}, "two pieces cost their wait, the rest go local at once"
+    assert "-- hearing disabled" in lines
+    assert [line for line in lines if line.startswith("SRC")] == [
+        f"SRC {i}: 局所。" for i in range(1, 6)
+    ]
+
+
+def test_a_piece_heard_in_time_ends_the_strikes_and_the_backoff(monkeypatch, model) -> None:
+    model.script = {1: ["はい。"]}
+
+    async def scenario() -> None:
+        hearer = live_stt.CohereHearer()
+        hearer._recover_wait = 60.0
+        assert await hearer._recover()
+        assert hearer._recover_at > time.monotonic()
+        hearer._failures = 2
+        assert await hearer.hear(SECOND[:1], "ja", 60.0) == ("はい。", None)
+        assert (hearer._failures, hearer._recover_wait) == (0, live_stt.TRANSLATE_RECOVERY_WAIT_S)
+        for _ in range(3):
+            await hearer._strike(RuntimeError("x"))
+        assert not hearer.enabled
+        assert await hearer._recover(), "the old minute's wait outlived the piece that ended it"
+
+    asyncio.run(asyncio.wait_for(scenario(), 120))
+
+
+def test_no_probe_is_spent_on_a_decode_that_still_runs(monkeypatch, model) -> None:
+    held = threading.Event()
+    model.script = {1: [(held, "一です。")]}
+
+    async def scenario() -> None:
+        hearer = live_stt.CohereHearer()
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(hearer.hear(SECOND[:1], "ja", 60.0), 0.01)
+        before = hearer._recover_at, hearer._recover_wait
+        assert not await hearer._recover()
+        assert (hearer._recover_at, hearer._recover_wait) == before
+        held.set()
+        assert hearer._decode is not None
+        await hearer._decode
+        assert await hearer._recover()
+
+    try:
+        asyncio.run(asyncio.wait_for(scenario(), 120))
+    finally:
+        held.set()
+
+
+def test_a_failure_nobody_waits_for_is_no_error_of_the_loop(monkeypatch, model) -> None:
+    held = threading.Event()
+    model.script = {1: [(held, RuntimeError("late"))]}
+    errors: list[dict] = []
+
+    async def scenario() -> None:
+        asyncio.get_running_loop().set_exception_handler(lambda _, context: errors.append(context))
+        hearer = live_stt.CohereHearer()
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(hearer.hear(SECOND[:1], "ja", 60.0), 0.01)
+        held.set()
+        assert hearer._decode is not None
+        while not hearer._decode.done():
+            await asyncio.sleep(0)
+        for thread in threading.enumerate():
+            if thread.name == "cohere":
+                thread.join()
+        hearer._decode = None
+        model.script.clear()  # its exception holds the frames that hold the future
+        gc.collect()
+
+    try:
+        asyncio.run(asyncio.wait_for(scenario(), 120))
+    finally:
+        held.set()
+    assert errors == []
+
+
+def test_the_wait_after_a_failed_load_counts_from_its_end(monkeypatch, model) -> None:
+    now = [100.0]
+    monkeypatch.setattr(live_stt.time, "monotonic", lambda: now[0])
+
+    def load(self, *_args) -> None:
+        now[0] += 90.0
+        raise RuntimeError("[GPU] cannot allocate")
+
+    monkeypatch.setattr(model, "__init__", load)
+
+    async def scenario() -> None:
+        hearer = live_stt.CohereHearer()
+        assert not await hearer._recover()
+        assert hearer._recover_at == now[0] + live_stt.TRANSLATE_RECOVERY_WAIT_S
+
+    asyncio.run(asyncio.wait_for(scenario(), 900))
+
+
+def test_a_load_that_ends_after_the_session_enables_nothing(monkeypatch, model) -> None:
+    hearer = live_stt.CohereHearer()
+
+    async def scenario() -> None:
+        hearer._closing = True
+        assert not await hearer.start()
+
+    asyncio.run(asyncio.wait_for(scenario(), 120))
+    assert not hearer.enabled and len(model.made) == 1
+
+
+def test_a_piece_longer_than_the_model_hears_is_local_and_no_strike(monkeypatch, model) -> None:
+    hearer, slot, lines, _ = _medium(monkeypatch)
+    strikes: list[Exception] = []
+
+    async def strike(e: Exception) -> None:
+        strikes.append(e)
+
+    monkeypatch.setattr(hearer, "_strike", strike)
+
+    async def scenario() -> None:
+        assert await hearer.start()
+        task = asyncio.create_task(slot.run())
+        slot.submit(["いち。"], "ja", False, np.ones(35 * 16000 + 1, np.float32))
+        slot.submit_sentinel()
+        await asyncio.wait_for(task, 30)
+        await slot.close()
+
+    asyncio.run(asyncio.wait_for(scenario(), 120))
+    assert lines[1:] == ["SRC 1: いち。", "-- heard locally: 1"]
+    assert (strikes, model.made[0].heard) == ([], [])
+
+
+ROOT = Path(__file__).resolve().parent.parent
+HUNG = """
+import asyncio, threading, numpy as np, live_stt
+
+class Hung:
+    def __init__(self, *_): pass
+    def transcribe(self, samples, _language):
+        if samples.any():
+            print("hearing", flush=True)
+            threading.Event().wait()
+        return ""
+
+async def main():
+    live_stt.CohereTranscriber = Hung
+    hearer = live_stt.CohereHearer()
+    assert await hearer.start()
+    try:
+        await asyncio.wait_for(hearer.hear(np.ones(1600, np.float32), "ja", 1.0), 0.5)
+    except TimeoutError:
+        print("closing", flush=True)
+    await hearer.close()
+
+asyncio.run(main())
+"""
+
+
+def test_a_decode_that_never_returns_does_not_hold_the_exit(tmp_path: Path) -> None:
+    """The supervisor would kill the session after 15 s and blame the audio backend."""
+    done = subprocess.run(
+        [sys.executable, "-c", HUNG],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert (done.returncode, done.stdout) == (0, "hearing\nclosing\n"), done.stderr
 
 
 def test_a_hung_decode_costs_each_line_its_deadline_until_the_hearer_is_off(

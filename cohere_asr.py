@@ -20,9 +20,10 @@ PREEMPHASIS = 0.97
 # The encoder's input is padded to whole steps of this many 10 ms frames: every new length costs
 # the GPU plugin a kernel build.
 FRAME_STEP = 400
-# A decode loop would otherwise run to the model's 512 positions.
+# A decode loop runs to this cap; the decoder's position tables hold POSITIONS rows.
 TOKENS_PER_S = 16
 TOKENS_FLOOR = 32
+POSITIONS = 512
 
 
 def _mel_filters() -> np.ndarray:
@@ -116,7 +117,8 @@ class CohereTranscriber:
             self._decoder.set_tensor(name, self._encoder.get_tensor(name))
         self._decoder.reset_state()
         step, heard, position = self._prompts[language], [], 0
-        while len(heard) < TOKENS_FLOOR + TOKENS_PER_S * seconds:
+        cap = min(TOKENS_FLOOR + TOKENS_PER_S * seconds, POSITIONS - len(step))
+        while len(heard) < cap:
             self._decoder.infer(
                 {
                     "input_ids": np.array([step], dtype=np.int64),
