@@ -235,8 +235,8 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   `_reader_task.done()` / `returncode` immediately before `enabled=True`, so a warm-up health check
   that completes just before the child dies cannot strand later turns over a dead reader.
 - Both disable paths run through `_disable` → one stderr line **plus one
-  `-- translation disabled: <reason>` marker in the transcript**, so a session stays diagnosable once
-  the scrollback is gone. Reasons: `N consecutive failures (<type>)` = the 3-strike path;
+  `-- translation disabled: <reason>` marker in the transcript**, on the screen too where stderr is not
+  (`show_note`, `asr-pipeline.md`), so a session stays diagnosable once the scrollback is gone. Reasons: `N consecutive failures (<type>)` = the 3-strike path;
   `codex app-server exited` = a codex EOF in an idle gap, which also wakes a mid-flight turn promptly.
   Startup failure deliberately marks nothing — nothing is decoded yet and a write would defeat
   `TranscriptFile`'s lazy creation. A per-block failure stays stderr-only and names its exception

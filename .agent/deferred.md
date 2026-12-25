@@ -78,47 +78,38 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
 
-7. **A failure under --save-log shows on no screen** — `--save-log` (and `2> file`) moves every log
-   line off the terminal, and `emit_note` skips stdout because "the logger already carries the same event
-   there" → the power cut, translation off/on and hearing off/on reach the log alone; README's rehearsal
-   command carries that flag. Also mute: up to 30 s of drain after Ctrl+C, where a second Ctrl+C kills the
-   last lines. Tier `kernel`.
-   **Accept:** with stdout a terminal and stderr elsewhere, each of those events prints one `-- …` line on
-   the screen, once per transition; both on one terminal, or stdout redirected → today's bytes; a drain
-   past 2 s says so on the terminal.
-
-8. **Translation that fails at startup stays off** — `run_session` drops a `CodexTranslator` whose
+7. **Translation that fails at startup stays off** — `run_session` drops a `CodexTranslator` whose
    `start()` returned False, so a network that comes up a minute later never translates, while the hearers
    beside it recover and D-011's recovery holds for the whole session. Tier `kernel`.
    **Accept:** startup fails with codex present → the leg stays, the first captions are source-only, and the
    leg translates once codex answers; codex missing → source-only for the session, no recovery attempt.
 
-9. **Best refuses a piece that holds both languages** — `heard_lines` under `--two-way` calls a line
+8. **Best refuses a piece that holds both languages** — `heard_lines` under `--two-way` calls a line
    Japanese or English as a whole: gpt-6.3-astra's right answer to one clip with "See you tomorrow. また
    明日。" was refused 2 of 2, and so are "What is 症例数?" → "症例数とは何ですか?" and "OpenVINO GPU設定" →
    "OpenVINO GPU settings". Each refusal costs a second turn, two strikes and the local text. Tier `kernel`.
    **Accept:** those three pairs and every pair accepted today pass; a pair with both lines in one language
    (either) is still refused.
 
-10. **English words fill the glossary under --two-way** — every published line feeds `observe_ja`, whose
+9. **English words fill the glossary under --two-way** — every published line feeds `observe_ja`, whose
     latin term rule exists for loanwords inside Japanese: six English sentences put `plan, team, the, is` in the
     translator's brief, evicting real terms and rotating the thread. Tier `kernel`.
     **Accept:** an English line changes neither the terms nor their lease, at every level; Japanese lines
     with loanwords learn as today.
 
-11. **A muted or dead microphone looks like a quiet room** — a muted source delivers zeros and a stream
+10. **A muted or dead microphone looks like a quiet room** — a muted source delivers zeros and a stream
     that stopped delivers nothing; both leave the screen blank, and the recording too. Tier `kernel`.
     **Accept:** 3 s without a callback, or 3 s of audio under one 16-bit step from a microphone, is named
     once, its end once; `--playback` (zeros between sounds are normal) names the missing callback alone.
 
-12. **Time-sensitive tests** — on a starved machine
+11. **Time-sensitive tests** — on a starved machine
     `test_no_line_waits_past_the_deadline_of_its_own_piece` reddened with the code it guards intact (bound
     at 1.8 times the real wait). A reading of all 1,788 tests found 20 more whose margin is under
     25x, and five that a slow machine turns green without their property. Tier `data`.
     **Accept:** each of those keeps its property, red under its neutralization, with no bound within 25x of the
     healthy time in either direction, or an event in place of the clock.
 
-13. **Medium after a slow decode, a long piece and in the report** — reviewer-2's red reproducers on
+12. **Medium after a slow decode, a long piece and in the report** — reviewer-2's red reproducers on
     `690fac5`: a decode that never returns holds the interpreter's exit and is reported as an audio fault after
     15 s; an answer 12-13 s after its piece settled clears the strikes, so a too slow GPU costs every line its
     deadline for good; a backoff left over from an old recovery blocks the next one; a slow load leaves no wait

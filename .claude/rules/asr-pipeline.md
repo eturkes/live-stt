@@ -903,7 +903,11 @@ Char | kana CER, GPU unless named:
   uncaught traceback bypass `logging`, and the shell redirect kept them. Started at the stamp →
   preflight errors (models, device, the session lock) stay on the terminal; never restored → a crash
   after the stamp lands in the log whole, like every other session message. Log-only, never a tee
-  (user's `2>` workflow). Locks: `tests/test_audio.py` `test_save_log_*` (fake mic through
+  (user's `2>` workflow), but for the events that explain missing lines: the power cut, translation or
+  hearing off + on, a crash of the worker or the slot print one `-- …` line on the screen as well
+  (`show_note`: stdout a terminal, stderr not; on one shared terminal the log line is already there).
+  A drain past `STOP_NOTE_S`=2 s says so on any terminal: a second Ctrl+C kills the session and its last
+  lines. Locks: `tests/test_screen_notes.py`, `tests/test_audio.py` `test_save_log_*` (fake mic through
   `run_session`) + `test_the_redirect_takes_*` (subprocess: handler, native write, traceback).
 - **L-010 — keep device-backend imports at device entry points.** PortAudio probes host audio controls
   during `sounddevice` import, so an eager app-module import can hang model-only evaluators on an

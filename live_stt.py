@@ -57,6 +57,16 @@ METER_LOG_INTERVAL = 1.0
 # priority escapes it, so the meter names it: the status line alone shows a frozen caption.
 POWER_LIMIT_FILE = Path("/sys/class/powercap/intel-rapl-mmio:0/constraint_0_power_limit_uw")
 POWER_CUT_UW = 6_000_000
+POWER_NOTES = {
+    True: "the laptop is too hot and cut its processor power to 6 W: captions stall and speech "
+    "can be lost for about 2 minutes; close other heavy programs",
+    False: "the processor has its full power back",
+}
+DIED_NOTE = "live-stt stops: an internal error, see the log"
+# The drain after Ctrl+C runs to 30 s at --level best, silent, and the impatient second
+# Ctrl+C is the one that kills the last lines.
+STOP_NOTE_S = 2.0
+STOP_NOTE = "stopping: the last lines are still coming; a second Ctrl+C loses them"
 # PortAudio chooses callback block sizes, so a chunk-count cap has no stable
 # duration. Bound captured PCM directly. The VAC path drains nothing while it
 # decodes, so this must outlast the longest blocking span, not an event-loop
@@ -1247,13 +1257,28 @@ def emit_note(text, output_file):
     absence: one live session went source-only at n=194 and its last 47 turns simply
     had no target line, the cause recoverable only from scrollback that was gone.
     The `--` tag keeps the marker out of the `SRC n:`/`TGT n:` grammar every reader
-    of these files parses, and stdout is skipped because the logger already
-    carries the same event there.
+    of these files parses.
     """
     if output_file:
         ts = datetime.now().astimezone().isoformat(timespec="seconds")
         output_file.write(f"[{ts}] -- {text}\n")
         output_file.flush()
+
+
+def show_note(text):
+    """Put one `-- ` line on a screen that the log lines do not reach.
+
+    With --save-log (or `2> file`) a leg that went off, or the power cut, was named in
+    the log alone while the captions just changed or stopped. On a shared terminal the
+    log line itself is on the screen, and a redirected stdout holds captions only.
+    """
+    if _STDOUT_TTY and not _STDERR_TTY:
+        write_stdout(f"{_LINE_CLEAR}  -- {_CONTROL_CHARS.sub('', text)}\n")
+
+
+def show_stop_note():
+    if _STDOUT_TTY:
+        write_stdout(f"{_LINE_CLEAR}  -- {STOP_NOTE}\n")
 
 
 def drop_caption(state, text, defect):
@@ -1694,7 +1719,11 @@ class CodexTranslator:
             return
         self.enabled = False
         self._say_disabled(reason)
-        emit_note(f"{self.role} disabled: {reason}", self.output_file)
+        self._mark(f"{self.role} disabled: {reason}")
+
+    def _mark(self, event: str) -> None:
+        emit_note(event, self.output_file)
+        show_note(event)
 
     def _say_disabled(self, reason: str) -> None:
         logger.error("translation disabled: %s; source-only while translation is off", reason)
@@ -1710,7 +1739,7 @@ class CodexTranslator:
         tell a recovered session from a corrupt one.
         """
         logger.warning("%s restored: %s", self.role, reason)
-        emit_note(f"{self.role} restored: {reason}", self.output_file)
+        self._mark(f"{self.role} restored: {reason}")
 
     def _recoverable(self) -> bool:
         """Is a recovery still on the table at all?
@@ -2237,7 +2266,7 @@ class CodexHearer(CodexTranslator):
     banner = f"{HEAR_MODEL} via codex app-server"
 
     def __init__(self, seed: str = "", two_way: bool = False):
-        super().__init__()  # no transcript: SecondHearer marks the leg, not each process
+        super().__init__()
         self.two_way = two_way
         role = HEARER_INSTRUCTIONS_TWO_WAY if two_way else HEARER_INSTRUCTIONS
         # The user's words alone: a term learned from this hearer's own captions would
@@ -2263,6 +2292,9 @@ class CodexHearer(CodexTranslator):
 
     def _say_failed(self, cause: str) -> None:
         logger.warning("hearing failed (%s)", cause)
+
+    def _mark(self, event: str) -> None:
+        pass  # SecondHearer marks the leg, not each of its processes
 
     async def _handshake(self, source: str | None = None):
         """The translator's handshake, after the server says the model takes audio."""
@@ -2538,6 +2570,7 @@ class SecondHearer:
                     self._publish_local(piece)
         except Exception:
             logger.exception("second hearer died")
+            show_note(DIED_NOTE)
             self.state.request_stop()
 
     def _next(self) -> int:
@@ -2546,7 +2579,9 @@ class SecondHearer:
         on = any(backend.enabled for backend in self.backends)
         if on != self._on:
             self._on = on
-            emit_note(f"hearing {'restored' if on else 'disabled'}", self.output_file)
+            event = f"hearing {'restored' if on else 'disabled'}"
+            emit_note(event, self.output_file)
+            show_note(event)
         self._seq += 1
         return self._seq
 
@@ -3023,6 +3058,7 @@ async def worker(
             )
     except Exception:
         logger.exception("worker died")
+        show_note(DIED_NOTE)
         state.segment_queue_depth = 0
         state.request_stop()
 
@@ -3117,18 +3153,14 @@ def _log_backlog_peak(state, audio_q, translator, last):
 
 
 def _log_power_cut(cut: bool) -> bool:
-    """Log each cut of the chip's power and each return once; an unreadable limit is no news."""
+    """Name each cut of the chip's power and each return once; an unreadable limit is no news."""
     try:
         now = int(POWER_LIMIT_FILE.read_text()) <= POWER_CUT_UW
     except (OSError, ValueError):
         return cut
-    if now and not cut:
-        logger.warning(
-            "the laptop is too hot and cut its processor power to 6 W: captions stall and speech "
-            "can be lost for about 2 minutes; close other heavy programs"
-        )
-    elif cut and not now:
-        logger.info("the processor has its full power back")
+    if now != cut:
+        logger.log(logging.WARNING if now else logging.INFO, POWER_NOTES[now])
+        show_note(POWER_NOTES[now])
     return now
 
 
@@ -3584,6 +3616,8 @@ async def run_session(args):
             # sentinel the worker and let it flush the VAD — a mid-utterance Ctrl+C
             # still decodes and persists what was already spoken (T1.4 behavior).
             # The translator drains last so flushed tail blocks still get TGT lines.
+            stop_note = loop.call_later(STOP_NOTE_S, show_stop_note)
+            cleanup.callback(stop_note.cancel)  # runs first: a finished drain says nothing
             try:
                 try:
                     with _audio_operation(f"stopping the {source}"):

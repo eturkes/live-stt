@@ -155,7 +155,8 @@ p50 25 | max 46 s, no slow decode outside one.
 - **The firmware does it, no program**: 4 SMIs at each change against 0 in any other 0.2 s, no kernel call of
   `rapl_mmio_write_raw` | `set_power_limit` in 330 s, and it runs without live-stt. Refuted on the way: a
   starved host thread, NPU contention, memory bandwidth, a driver reset (0), swap (0 pressure).
-- The log line = the whole mitigation: `meter` reads the limit each tick (`_log_power_cut`). A decode
+- The notice (log, + the screen under `--save-log`) = the whole mitigation: `meter` reads the limit each tick
+  (`_log_power_cut`). A decode
   outlasts any queue (8 s), and `--level best` loses pieces too: the ones it left to local text sat in a cut or
   in a real outage of the uplink, all 17 of them. The GPU + the CPU engines share the 6 W, so they stall as well
   (inference: no decode of theirs was timed in a cut).
