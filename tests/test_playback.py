@@ -67,7 +67,8 @@ def _run_session(
 
         async def start(self):
             self.events.append("start")
-            return True
+            self._gone = seen.get("codex") == "missing"
+            return "codex" not in seen
 
         async def run(self):
             await self._done.wait()
@@ -216,6 +217,25 @@ def test_a_mic_session_leaves_the_capture_property_unset(monkeypatch, tmp_path, 
     assert seen["env"] is None
     assert seen["translators"] == []
     assert "Mic: default @ 44100 Hz" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("codex", "kept", "says"),
+    [
+        ("silent", True, "unavailable (source-only until it answers, see log)"),
+        ("missing", False, "unavailable (source-only, see log)"),
+    ],
+)
+def test_a_leg_that_fails_at_startup_stays_unless_codex_is_missing(
+    monkeypatch, tmp_path, capsys, codex, kept, says
+):
+    seen = _run_session(monkeypatch, tmp_path, [DEFAULT], seen={"codex": codex}, no_translate=False)
+    (leg,) = seen["translators"]
+    assert seen["worker_translator"] is (leg if kept else None)
+    assert leg.events == (["start", "drained", "close"] if kept else ["start", "close"])
+    assert f"Translation: {says}" in capsys.readouterr().out.splitlines()
+    readme = (Path(live_stt.__file__).resolve().parent / "README.md").read_text(encoding="utf-8")
+    assert f"`{says}`" in readme
 
 
 @pytest.mark.parametrize(

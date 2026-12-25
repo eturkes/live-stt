@@ -100,6 +100,7 @@ def test_a_stale_caption_recovers_the_leg_before_it_is_skipped(monkeypatch):
         monkeypatch.setattr(live_stt, "time", clock)
         translator = live_stt.CodexTranslator()
         translator.enabled = False
+        translator._marked = True  # down since a marker, not since startup
         events: list[str] = []
         fresh_done = asyncio.Event()
 

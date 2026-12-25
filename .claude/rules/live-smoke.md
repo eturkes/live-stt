@@ -26,7 +26,7 @@ agent-covered**: `test_shipped_path.py` forks a real pty, closes the master, and
 Codex cadence, multi-hour soak, `--playback` against the host's PipeWire and a real call.
 
 **Setup:** models downloaded; `codex` installed on the PATH of the machine running live-stt; `codex
-login` there once for the EN leg (without it: `Translation: unavailable (source-only, see log)`,
+login` there once for the EN leg (without it: `Translation: unavailable (source-only until it answers, see log)`,
 TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
 
 ## Live-mic pass (~5 min)

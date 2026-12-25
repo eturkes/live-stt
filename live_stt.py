@@ -1554,7 +1554,8 @@ class CodexTranslator:
     Newline-delimited JSON-RPC 2.0 on stdio; one immutable thread per direction,
     one sequential turn per block (ordering guarantee). Transient failures make
     that block source-only; EOF or TRANSLATE_MAX_FAILURES consecutive failures
-    disable translation until bounded recovery succeeds. Startup failure stays source-only.
+    disable translation until bounded recovery succeeds. A startup that failed is the
+    same outage from its first caption on, unless codex is missing.
     """
 
     # What CodexHearer changes: the leg's name in markers + log lines, its model, and the
@@ -1589,6 +1590,7 @@ class CodexTranslator:
         self.degenerate_captions = 0  # captions declined as repetition (M13.1 tskip=)
         self.enabled = False
         self._recoveries = 0  # attempts this session; numbers the restore markers (M14.2)
+        self._marked = False  # an outage is on record; a failed startup has no line to follow
         self._gone = False  # the codex binary is missing: the one failure no wait outlasts
         self._recover_at = 0.0  # monotonic deadline; 0 = attempt on the next caption
         self._recover_wait = TRANSLATE_RECOVERY_WAIT_S
@@ -1710,10 +1712,10 @@ class CodexTranslator:
         """Disable the leg once per transition, recording both channels.
 
         Bounded recovery may restore the leg. Both disable paths land here so the
-        marker cannot double-write or go missing. Startup failure routes elsewhere:
-        it has no marker to write, because nothing has been transcribed yet and
-        TranscriptFile creates its file on the first write, so a marker there
-        would leave a file behind every silent session.
+        marker cannot double-write or go missing. A startup failure waits for its
+        marker until run() takes the first caption: TranscriptFile creates its file
+        on the first write, so one written at startup would leave a file behind every
+        silent session.
         """
         if not self.enabled:
             return
@@ -1722,6 +1724,7 @@ class CodexTranslator:
         self._mark(f"{self.role} disabled: {reason}")
 
     def _mark(self, event: str) -> None:
+        self._marked = True
         emit_note(event, self.output_file)
         show_note(event)
 
@@ -2033,6 +2036,8 @@ class CodexTranslator:
             # attempt costs this one turn ~5 s and needs no task of its own, so
             # close() and the SIGHUP path keep the shutdown ordering they have.
             if not self.enabled:
+                if not self._marked:
+                    self._mark("translation disabled: it did not start")
                 recovered = await (self._recover() if source is None else self._recover(source))
                 if not recovered:
                     continue  # still down: source-only for this caption
@@ -3528,8 +3533,11 @@ async def run_session(args):
             if await t.start():
                 translator = t
                 print(f"Translation: {TRANSLATE_MODEL} via codex app-server")
-            else:
+            elif t._gone:
                 print("Translation: unavailable (source-only, see log)")
+            else:
+                translator = t  # the network may come up a minute later: run() keeps trying
+                print("Translation: unavailable (source-only until it answers, see log)")
         else:
             print("Translation: disabled (--no-translate)")
 

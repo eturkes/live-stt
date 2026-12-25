@@ -273,7 +273,7 @@ def test_a_model_that_does_not_load_leaves_a_working_session(monkeypatch, model)
         assert not await hearer.start()
         task = asyncio.create_task(slot.run())
         slot.submit(["いち。"], "ja", False, SECOND[:1])
-        while len(lines) < 4:
+        while len(lines) < 4 or not slot._recovery[hearer].done():
             await asyncio.sleep(0.005)
         model.load_error = None  # memory came back
         hearer._recover_at = 0.0

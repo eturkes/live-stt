@@ -65,7 +65,7 @@ uv run live-stt                   # transcribe + translate
 uv run python live_stt.py         # equivalent
 ```
 
-Startup prints the translation status: `Translation: gpt-6.1-terra via codex app-server` (a ~3 s warm-up turn runs first), `unavailable (source-only, see log)`, or `disabled (--no-translate)`.
+Startup prints the translation status: `Translation: gpt-6.1-terra via codex app-server` (a ~3 s warm-up turn runs first), `unavailable (source-only until it answers, see log)`, `unavailable (source-only, see log)` when `codex` is not installed, or `disabled (--no-translate)`.
 
 ### CLI
 

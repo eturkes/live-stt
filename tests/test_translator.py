@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 import live_stt
+import session_report
 
 TESTS = Path(__file__).resolve().parent
 
@@ -1100,6 +1101,59 @@ def test_an_exited_app_server_is_respawned_and_the_leg_re_enables(tmp_path, monk
     assert events[0] == "-- translation disabled: codex app-server exited"
     assert events[1].startswith("-- translation restored: ")
     assert events[2] == "TGT 7: Hello."  # the caption that paid for the respawn
+
+
+def test_a_leg_that_did_not_start_translates_once_codex_answers(tmp_path, monkeypatch):
+    # The network that comes up a minute after live-stt does: startup's handshake fails,
+    # the first caption finds the leg down, the second finds codex answering.
+    async def scenario():
+        codex = _Codex()
+        monkeypatch.setattr(live_stt.asyncio, "create_subprocess_exec", codex.exec)
+        transcript = live_stt.TranscriptFile(tmp_path / "session.txt")
+        t = live_stt.CodexTranslator(output_file=transcript)
+        starter = asyncio.create_task(t.start())
+        await _serve_start(t, await _await_spawn(codex, 1), warmup=False)
+        assert await asyncio.wait_for(starter, timeout=3.0) is False
+        assert not (tmp_path / "session.txt").exists()  # a silent session leaves no file
+
+        run_task = asyncio.create_task(t.run())
+        live_stt.publish_source(1, "一です。", "ja", False, transcript, t)
+        await _serve_start(t, await _await_spawn(codex, 2), warmup=False)
+        async with asyncio.timeout(30):
+            while t._recover_at == 0.0:
+                await asyncio.sleep(0)
+        t._recover_at = 0.0  # the backoff itself is locked separately
+        live_stt.publish_source(2, "二です。", "ja", False, transcript, t)
+        third = await _await_spawn(codex, 3)
+        await _answer(t, third.stdout, {}, await _serve_start(t, third))
+        item = {"item": {"type": "agentMessage", "text": "Two."}}
+        third.stdout.feed_data(_rpc_note("item/completed", item))
+        third.stdout.feed_data(_rpc_note("turn/completed", _COMPLETED))
+        t.submit_sentinel()
+        await asyncio.wait_for(run_task, timeout=3.0)
+        transcript.close()
+        await t.close()
+
+    asyncio.run(scenario())
+    path = tmp_path / "session.txt"
+    lines = [ln.split("] ", 1)[1] for ln in path.read_text(encoding="utf-8").splitlines()]
+    assert lines == [
+        "SRC 1: 一です。",
+        "-- translation disabled: it did not start",
+        "SRC 2: 二です。",
+        "-- translation restored: codex app-server respawned (attempt 2)",
+        "TGT 2: Two.",
+    ]
+    # The report reads whole seconds, so the run above is spread over its real ones.
+    path.write_text(
+        "".join(
+            f"[2026-12-25T09:32:{s}+09:00] {ln}\n"
+            for s, ln in zip((29, 29, 35, 39, 42), lines, strict=True)
+        ),
+        encoding="utf-8",
+    )
+    (row,) = session_report.explain_missing(session_report.read_session(path))
+    assert (row["n"], row["why"]) == (1, session_report.DISABLED)
 
 
 def test_the_respawned_thread_carries_the_glossary_learned_before_the_death(monkeypatch):

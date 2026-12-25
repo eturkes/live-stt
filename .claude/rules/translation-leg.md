@@ -238,8 +238,8 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   `-- translation disabled: <reason>` marker in the transcript**, on the screen too where stderr is not
   (`show_note`, `asr-pipeline.md`), so a session stays diagnosable once the scrollback is gone. Reasons: `N consecutive failures (<type>)` = the 3-strike path;
   `codex app-server exited` = a codex EOF in an idle gap, which also wakes a mid-flight turn promptly.
-  Startup failure deliberately marks nothing — nothing is decoded yet and a write would defeat
-  `TranscriptFile`'s lazy creation. A per-block failure stays stderr-only and names its exception
+  A failed startup marks nothing until the first caption (a write then would defeat `TranscriptFile`'s
+  lazy creation), then `it did not start`. A per-block failure stays stderr-only and names its exception
   TYPE, because `TimeoutError` stringifies to `''` and `%s` alone logged `translation failed ()`.
 - **Recovery is `_recover()`, driven inline from `run()` on the caption that finds the leg down, and
   `_alive()` picks its arm (M14.2, M14.3).** Both degrades share one gate, backoff and marker pair. Liveness = a running process WITH a working reader, not OS survival alone.
@@ -297,6 +297,11 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
     recovery (`_gone`); any other refusal (out of processes) is retried. A server that exits
     under a probe routes the next attempt to `_respawn`. `(attempt N)` counts over the session, so
     `session_report.py` keeps matching markers to log lines one for one.
+  - **A leg that did not start recovers the same way**: `run_session` keeps it unless codex is missing, so a
+    network that comes up after live-stt does translates from the next attempt on. Real codex, held down for
+    a second at startup: first caption source-only, the second translated 7 s after its line. Locks:
+    `test_a_leg_that_did_not_start_translates_once_codex_answers`,
+    `test_a_leg_that_fails_at_startup_stays_unless_codex_is_missing`.
   - **Shutdown latches recovery off at both ends**, `submit_sentinel` and `close()`, each with its own
     lock: the drain window between them is the one place `run()` is alive with recovery armed, and a
     respawn there would spend a handshake on a session that is ending. `start()`'s own failure path
