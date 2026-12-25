@@ -18,8 +18,9 @@ in the shipped file yet:
 Per arm: the first decode of each piece in a fresh process without the driver's kernel cache (the
 worst a session meets), two repeats, texts against the CPU's. Each arm is judged against the one
 before it by a rule fixed before the first run (`judge`). Exit 0 = every text of the first arm is
-the CPU's, 1 = one is not, 2 = a power cut (openvino-accel.md) fell into a run: void.
-On-demand, ~5 min of the GPU at a time the user names. `--device CPU --write` renews the texts.
+the CPU's, 1 = one is not, 2 = void: a power cut (openvino-accel.md), or the first arm run again at
+the end differs by more than the margin the rule reads.
+On-demand, ~6 min of the GPU at a time the user names. `--device CPU --write` renews the texts.
 """
 
 import argparse
@@ -45,7 +46,8 @@ from tests import eval_asr_screen as screen  # noqa: E402
 from tests import eval_power_cut as power  # noqa: E402
 
 PIECES = ROOT / "tests" / "cohere_pieces.json"
-ARMS = ("shipped", "mask", "mask+io", "mask+io+steps", "mask+io+steps+low")
+# The first arm again at the end: what heat or another program did to the times in between.
+ARMS = ("shipped", "mask", "mask+io", "mask+io+steps", "mask+io+steps+low", "shipped")
 CHANGES = ("mask", "io", "steps", "low")
 STEP = 128  # frames; 16 encoder positions, the block the GPU's matrix units take
 REPEATS = 2
@@ -193,6 +195,12 @@ def judge(before: dict, after: dict) -> str:
     return "ships: costs nothing" if after["arm"].endswith("low") else "refused: no gain"
 
 
+def still(first: dict, again: dict) -> str:
+    """The same arm twice: did the machine hold its speed over the run?"""
+    moved = max(abs(1 - again[k] / first[k]) for k in ("first_s", "repeat_s"))
+    return "void: the machine changed its speed" if moved > MARGIN else "the machine held its speed"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--arms", default=",".join(ARMS), help="Arms, in order (default: all).")
@@ -219,9 +227,10 @@ def main() -> int:
             check=True,
         ).stdout.splitlines()[-1]
         reports.append(json.loads(line))
-        shown = {k: v for k, v in reports[-1].items() if k != "rows"}
-        shown["verdict"] = judge(reports[-2], reports[-1]) if reports[:-1] else "-"
-        print(json.dumps(shown), flush=True)
+        *before, now = reports
+        twin = next((r for r in before if r["arm"] == arm), None)
+        now["verdict"] = still(twin, now) if twin else judge(before[-1], now) if before else "-"
+        print(json.dumps({k: v for k, v in now.items() if k != "rows"}), flush=True)
         if args.json:
             args.json.write_text(json.dumps(reports, ensure_ascii=False, indent=1), "utf-8")
     if args.write:
@@ -229,7 +238,7 @@ def main() -> int:
         spans = json.loads(PIECES.read_text(encoding="utf-8"))
         renewed = {w: [[a, b, next(texts)] for a, b, _ in rows] for w, rows in spans.items()}
         PIECES.write_text(json.dumps(renewed, ensure_ascii=False, indent=1) + "\n", "utf-8")
-    if any(r["cut"] for r in reports):
+    if any(r["cut"] or r["verdict"].startswith("void") for r in reports):
         return 2
     return int(reports[0]["same"] < reports[0]["of"])
 

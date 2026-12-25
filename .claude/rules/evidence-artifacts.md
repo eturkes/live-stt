@@ -232,8 +232,8 @@ because they replay committed traces — a fresh clone runs them in under a seco
   narration + pause-free probe; texts = the shipped arm on OpenVINO CPU, renewed by `--device CPU --write`) through
   `cohere_asr.py`'s decode loop, one process per arm, the graph edited between read and compile (`EditedCore`),
   so a change ships only after it was measured. Arms add up: `mask` | `io` | `steps` | `low` (its docstring says what
-  each is). `judge` = the rule fixed before the first run. ~5 min of the GPU, on the user's word; exit 2 = a power
-  cut fell in. The test runs both graph edits on a small model on the CPU: equal numbers before + after.
+  each is). `judge` = the rule fixed before the first run; the first arm runs again last, and a change of its time past
+  the rule's margin voids the run (`still`), as a power cut does (exit 2). ~6 min of the GPU, on the user's word. The test runs both graph edits on a small model on the CPU: equal numbers before + after.
 - `eval_power_cut.py` + `test_power_cut.py` — are slow NPU decodes the firmware's power cut
   (`openvino-accel.md`)? One decode per second beside a 0.2 s reading of the limit; `--hogs N` makes the heat,
   a loaded machine needs none. Exit 0 = every decode over 3.5 s overlaps a cut, 1 = one does not → another
@@ -567,7 +567,7 @@ uv run python tests/gen_replay_goldens.py               # regenerate goldens aft
 uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls a real turn (~15 min)
 uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
 uv run python tests/eval_thread_isolation.py            # does a translator thread hold a tool, ~1 min
-uv run python tests/eval_cohere_gpu.py [--arms A,B]     # what makes medium's GPU decode faster, 5 min
+uv run python tests/eval_cohere_gpu.py [--arms A,B]     # what makes medium's GPU decode faster, 6 min
 uv run python tests/eval_power_cut.py [--hogs N]        # slow decodes = the laptop's power cut?, 5 min
 uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--level best|medium] [--legs L] [--json F]  # ~20 min
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]

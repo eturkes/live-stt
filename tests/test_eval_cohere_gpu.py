@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import types
 
 import numpy as np
 import openvino
@@ -114,6 +115,42 @@ def test_a_change_ships_on_equal_text_and_a_gain_that_costs_nothing_elsewhere(
 
 def test_a_cut_in_the_arm_before_voids_the_comparison() -> None:
     assert bench.judge(arm("shipped", cut=True), arm(first=5.0)) == "void"
+
+
+@pytest.mark.parametrize(
+    ("again", "void"),
+    [({}, False), ({"first": 10.4, "repeat": 7.7}, False), ({"first": 10.6}, True)]
+    + [({"repeat": 7.5}, True)],
+)
+def test_the_first_arm_again_tells_whether_the_machine_held_its_speed(again, void) -> None:
+    assert bench.still(arm("shipped"), arm("shipped", **again)).startswith("void") is void
+
+
+@pytest.mark.parametrize(
+    ("runs", "code"),
+    [
+        ([arm("shipped"), arm(first=9.0), arm("shipped")], 0),
+        ([arm("shipped", same=15), arm(first=9.0), arm("shipped", same=15)], 1),
+        ([arm("shipped"), arm(first=9.0, cut=True), arm("shipped")], 2),
+        ([arm("shipped"), arm(first=9.0), arm("shipped", first=12.0)], 2),
+    ],
+)
+def test_the_exit_code_tells_a_void_run_from_a_changed_text(
+    monkeypatch, tmp_path, runs, code
+) -> None:
+    """One process per arm, each without the driver's kernel cache."""
+    asked, left = [], list(runs)
+
+    def run_worker(command, env, **_kwargs):
+        asked.append((command[command.index("--arms") + 1], env["NEO_CACHE_PERSISTENT"]))
+        return types.SimpleNamespace(stdout="a line of the driver\n" + json.dumps(left.pop(0)))
+
+    monkeypatch.setattr(live_stt, "check_device", lambda *_a: None)
+    monkeypatch.setattr(live_stt, "COHERE_DIR", tmp_path)
+    monkeypatch.setattr(bench.subprocess, "run", run_worker)
+    monkeypatch.setattr(bench.sys, "argv", ["eval_cohere_gpu.py", "--arms", "shipped,mask,shipped"])
+    assert bench.main() == code
+    assert asked == [("shipped", "0"), ("mask", "0"), ("shipped", "0")]
 
 
 def test_the_committed_pieces_fit_the_recogniser_and_name_their_text() -> None:
