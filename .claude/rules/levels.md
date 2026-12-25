@@ -46,7 +46,10 @@ The first line of a run is preceded by `-- level: best`.
   thread against the role's size measured at warm-up. A server that reports no counts never starts. Blind
   spot: a clip under 1.2 s. Startup also refuses a model whose `model/list` `inputModalities` lack `audio`.
 - **Reply rules** (`heard_lines`): two lines; no loop; ≤ 30 characters per second (576 real answers: 17.9 at most);
-  the translation in the target language, hiragana deciding for Japanese crowded with Latin names. A distance
+  never both lines plainly in one language, nor one Japanese line twice. **Plainly** = Japanese characters
+  at least as many as Latin letters | Latin alone; a line between the two decides nothing, since one piece can
+  hold both languages ("See you tomorrow. また明日。" → "また明日。See you tomorrow.", refused 2 of 2 before; "What
+  is 症例数?"). Residual: a bare name that reads alike in both ("iPhone 16.") → the local text. A distance
   bound against the local text is REFUSED: at the bound that catches 98 % of foreign text it refuses 9 % of true
   answers, the ones whisper got wrong.
 - **Transport** = `CodexTranslator`'s, one app-server per hearer (a turn collects from its process's one note

@@ -17,7 +17,8 @@ import json
 import random
 import subprocess
 import time
-from collections import deque
+import unicodedata
+from collections import Counter, deque
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,13 @@ def test_a_hyphen_is_no_speech(reply: str) -> None:
         # Latin names outnumber the Japanese around them; the hiragana still says Japanese.
         ("Kubernetes の Deployment を rolling update\nRoll out the Kubernetes Deployment.", True),
         ("Roll out the Kubernetes Deployment.\nKubernetes の Deployment を rolling update", True),
+        # One piece can hold both languages, and so can its translation.
+        ("See you tomorrow. また明日。\nまた明日。See you tomorrow.", True),
+        ("What is 症例数?\n症例数とは何ですか?", True),
+        ("OpenVINO GPU設定\nOpenVINO GPU settings", True),
+        ("OpenVINO GPU settings\nOpenVINO GPU設定", True),
+        ("昨日「ありがとう」と言っていました。\nThey said ありがとう yesterday.", True),
+        ("昨日「ありがとう」と言っていました。\nThey said ありがとう yesterday.", False),
     ],
 )
 def test_two_lines_in_the_right_languages_are_the_pair(reply: str, two_way: bool) -> None:
@@ -74,6 +82,9 @@ def test_two_lines_in_the_right_languages_are_the_pair(reply: str, two_way: bool
         ("今日は晴れです。\n今日は晴れです。", False),
         ("今日は晴れです。\n今日は晴れです。", True),
         ("It is sunny.\nIt is sunny.", True),
+        ("Good morning.\nおはようございます。", False),
+        ("OpenVINO の GPU 設定\nOpenVINO の GPU 設定", True),
+        ("OpenVINO の GPU 設定\nOpenVINO の GPU 設定", False),
         (f"{LOOP}\nYeah.", False),
         ("うん。\n" + "yeah " * 20, False),
         ("".join(map(chr, range(0x4E00, 0x4E78))) + "\nA long invented story.", False),
@@ -82,6 +93,35 @@ def test_two_lines_in_the_right_languages_are_the_pair(reply: str, two_way: bool
 def test_any_other_reply_is_refused(reply: str, two_way: bool) -> None:
     with pytest.raises(RuntimeError):
         live_stt.heard_lines(reply, 3.0, two_way)
+
+
+def test_a_pair_is_refused_only_where_both_lines_are_plainly_one_language() -> None:
+    """Seeded: any mix of the two scripts, judged by Unicode's own character names."""
+    rng = random.Random(20261225)  # noqa: S311
+    names, words = ["昨日", "症例数", "ありがとう", "カルテ"], ["scan", "GPU", "tomorrow", "is"]
+
+    def plain(line: str) -> str | None:
+        scripts = [unicodedata.name(c).split()[0] for c in line if c.isalpha()]
+        latin = scripts.count("LATIN")
+        japanese = len(scripts) - latin
+        if japanese >= latin and japanese:
+            return "ja"
+        return "en" if latin and not japanese else None
+
+    seen: Counter[bool] = Counter()
+    for _ in range(4000):
+        pools = [rng.choice([names, words, names + words]) for _ in range(2)]
+        source, target = (" ".join(rng.sample(pool, rng.randint(1, 4))) for pool in pools)
+        two_way = rng.random() < 0.5
+        refused = plain(target) == (plain(source) if two_way else "ja") and bool(plain(target))
+        refused |= source == target and plain(source) != "en"
+        seen[refused] += 1
+        try:
+            assert live_stt.heard_lines(f"{source}\n{target}", 9.0, two_way) == (source, target)
+            assert not refused, (source, target, two_way)
+        except RuntimeError:
+            assert refused, (source, target, two_way)
+    assert min(seen.values()) > 500
 
 
 # --- the slot ----------------------------------------------------------------------------

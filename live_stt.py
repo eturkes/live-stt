@@ -324,7 +324,6 @@ CAPTION_REPEAT_UNIT_CHARS = 13
 # Kana + CJK ideographs (incl. extension A) against Latin letters.
 _JAPANESE_RUN = re.compile(r"[぀-ヿ㐀-䶿一-鿿]")
 _LATIN_RUN = re.compile(r"[A-Za-z]")
-_HIRAGANA = re.compile(r"[぀-ゟ]")  # no transcript of English holds one
 # A Latin-script name can outnumber the Japanese around it: 1:1 read
 # Discordで送ります。 and HDMIはどう? as English. Over the same 1073 captions,
 # 17 latin-screened captions have ja/(ja+latin) < 0.16; 6 Japanese captions
@@ -2234,7 +2233,9 @@ def heard_lines(reply: str, seconds: float, two_way: bool = False) -> tuple[str,
 
     Raises on anything that is not two lines of plausible speech in the right languages:
     the caller then publishes the local text. The translation's script is checked, the
-    source's is not -- an English sentence in a one-way session is what was spoken.
+    source's is not -- an English sentence in a one-way session is what was spoken. A line
+    that holds both languages (a quoted word, a sentence of each, Latin names around two
+    particles) says nothing about its own; only two lines plainly in one language do.
     """
     lines = [line for part in reply.splitlines() if (line := part.strip())]
     if lines and set(lines) == {"-"}:
@@ -2247,12 +2248,16 @@ def heard_lines(reply: str, seconds: float, two_way: bool = False) -> tuple[str,
     for line in lines:
         if defect := caption_defect(line, "en"):  # the loop rule alone, for either language
             raise RuntimeError(defect)
-    # Latin names can outnumber the Japanese around them, but no English line holds hiragana.
-    if two_way and not _HIRAGANA.search(source) and _script(source) == "en":
-        wrong = not _HIRAGANA.search(target) and _script(target) == "en"
-    else:
-        wrong = _script(target) == "ja"
-    if wrong:
+
+    def language(line: str) -> str | None:
+        japanese, latin = len(_JAPANESE_RUN.findall(line)), len(_LATIN_RUN.findall(line))
+        if japanese:
+            return "ja" if japanese >= latin else None
+        return "en" if latin else None
+
+    meant = language(target)
+    echo = source == target and _JAPANESE_RUN.search(source)
+    if echo or (meant and meant == (language(source) if two_way else "ja")):
         raise RuntimeError("the translation is not in the target language")
     return source, target
 

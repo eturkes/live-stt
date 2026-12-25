@@ -78,32 +78,25 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
 
-7. **Best refuses a piece that holds both languages** — `heard_lines` under `--two-way` calls a line
-   Japanese or English as a whole: gpt-6.3-astra's right answer to one clip with "See you tomorrow. また
-   明日。" was refused 2 of 2, and so are "What is 症例数?" → "症例数とは何ですか?" and "OpenVINO GPU設定" →
-   "OpenVINO GPU settings". Each refusal costs a second turn, two strikes and the local text. Tier `kernel`.
-   **Accept:** those three pairs and every pair accepted today pass; a pair with both lines in one language
-   (either) is still refused.
-
-8. **English words fill the glossary under --two-way** — every published line feeds `observe_ja`, whose
+7. **English words fill the glossary under --two-way** — every published line feeds `observe_ja`, whose
     latin term rule exists for loanwords inside Japanese: six English sentences put `plan, team, the, is` in the
     translator's brief, evicting real terms and rotating the thread. Tier `kernel`.
     **Accept:** an English line changes neither the terms nor their lease, at every level; Japanese lines
     with loanwords learn as today.
 
-9. **A muted or dead microphone looks like a quiet room** — a muted source delivers zeros and a stream
+8. **A muted or dead microphone looks like a quiet room** — a muted source delivers zeros and a stream
     that stopped delivers nothing; both leave the screen blank, and the recording too. Tier `kernel`.
     **Accept:** 3 s without a callback, or 3 s of audio under one 16-bit step from a microphone, is named
     once, its end once; `--playback` (zeros between sounds are normal) names the missing callback alone.
 
-10. **Time-sensitive tests** — on a starved machine
+9. **Time-sensitive tests** — on a starved machine
     `test_no_line_waits_past_the_deadline_of_its_own_piece` reddened with the code it guards intact (bound
     at 1.8 times the real wait). A reading of all 1,788 tests found 20 more whose margin is under
     25x, and five that a slow machine turns green without their property. Tier `data`.
     **Accept:** each of those keeps its property, red under its neutralization, with no bound within 25x of the
     healthy time in either direction, or an event in place of the clock.
 
-11. **Medium after a slow decode, a long piece and in the report** — reviewer-2's red reproducers on
+10. **Medium after a slow decode, a long piece and in the report** — reviewer-2's red reproducers on
     `690fac5`: a decode that never returns holds the interpreter's exit and is reported as an audio fault after
     15 s; an answer 12-13 s after its piece settled clears the strikes, so a too slow GPU costs every line its
     deadline for good; a backoff left over from an old recovery blocks the next one; a slow load leaves no wait
