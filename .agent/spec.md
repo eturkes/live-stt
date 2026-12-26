@@ -216,7 +216,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - **Weight-space programming is screened and not run** (user ruling 12-09): an LLM that edits the
   recogniser's weights without training has nothing to fix — whisper-ja-760M shows no decode loop,
   live or on the English-speech reproducer, and the repetition penalty costs it no accuracy.
-  Re-open on phantom captions from a quiet empty room (`live-smoke.md` item 9) or on a model whose
+  Re-open on phantom captions from a quiet empty room (none in 600 s) or on a model whose
   loops the penalty cannot brake; the editor is then Antigravity CLI (`agy`) on Gemini models (user
   ruling 12-09). Evidence + the method's record → `asr-pipeline.md`.
 - EN-leg recovery = **respawn (app-server EOF) + cooldown re-probe (3-strike disable)**, one
@@ -257,7 +257,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   one went unheard), capped at 16×; whisper, ring, LID
   and `--save-audio` keep raw audio. A quiet far-field meeting had opened the VAD on 124 of 2,672 s.
   Gain stays exactly 1.0 on all 21 pinned clips; the FLEURS LID census re-cut under it (user ruling:
-  regenerate), 0 false routes at 2 s. A quiet empty room is unmeasured (`live-smoke.md` item 9).
+  regenerate), 0 false routes at 2 s. An empty room publishes nothing at the full 16× (600 s, 0 detector openings).
 - Transcripts save by default; `-o PATH` overrides, `--no-save` opts out. `--save-audio` (opt-in)
   adds the capture recording `transcripts/<start>.opus` (Ogg Opus, ~13 MB/h), the real-audio input `replay.py` reads.
   `--save-log` (opt-in) = the user's `2> transcripts/<start>.log` built in: fd 2 moves to

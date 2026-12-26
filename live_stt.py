@@ -295,6 +295,12 @@ TRANSLATE_SERVICE_TIER = "priority"
 # again: 70 of 101 captions of one session stayed untranslated. codex names the refusal
 # 0.2-0.6 s into the turn, and luna answered 21 of 21 such captions within 2.1 s.
 TRANSLATE_BACKUP_MODEL = "gpt-6-luna"
+# codex names a refusal only where it will wait over 10 s. A shorter wait passes in silence and
+# held a caption for up to 13 s; it comes near the end of a minute whose refusals had names. So
+# for TRANSLATE_CAP_S after a named one, a turn silent this long goes to the backup as well: 97 %
+# of the turns nobody refused have answered by then.
+TRANSLATE_SILENCE_S = 3.5
+TRANSLATE_CAP_S = 60.0  # the window the turns are counted over
 TRANSLATE_TIMEOUT_S = 15.0  # per caption, the backup's turn included
 CODEX_CONTROL_TIMEOUT_S = 10  # initialize + thread/start; turns use TRANSLATE_TIMEOUT_S
 TRANSLATE_MAX_FAILURES = 3  # consecutive failures -> disable, then bounded recovery
@@ -1691,6 +1697,7 @@ class CodexTranslator:
         self.stale_translations = 0  # captions past TRANSLATE_MAX_STALENESS_S (meter tstale=)
         self.degenerate_captions = 0  # captions declined as repetition (M13.1 tskip=)
         self.refused_turns = 0  # turns TRANSLATE_MODEL refused and the backup was asked for
+        self._refused_at = float("-inf")  # monotonic time of the last refusal codex named
         self.enabled = False
         self._recoveries = 0  # attempts this session; numbers the restore markers (M14.2)
         self._marked = False  # an outage is on record; a failed startup has no line to follow
@@ -2189,15 +2196,23 @@ class CodexTranslator:
     async def _answer(self, text: str) -> str:
         """One caption's turn, asked of the backup model as well where the first refuses it.
 
-        Every caption asks the better model first: its refusal costs half a second, so nothing
-        has to guess when the cap lifts.
+        Every caption asks the better model first: a refusal codex names costs a tenth of a
+        second, so nothing has to guess when the cap lifts.
         """
+        capped = time.monotonic() - self._refused_at < TRANSLATE_CAP_S
         try:
-            return await self._turn(text)
+            async with asyncio.timeout(TRANSLATE_SILENCE_S if capped else None):
+                return await self._turn(text)
         except ModelRefused as e:
+            self._refused_at = time.monotonic()
             self.refused_turns += 1
             if self.refused_turns == 1:
                 logger.warning("%s; %s translates what it refuses", e, self.backup)
+        except TimeoutError:
+            # A turn codex never named cannot be ended: the next one could be steered into it.
+            if not self._active_leg.unfinished:
+                raise
+            self.refused_turns += 1
         if self._active_leg.unfinished:  # codex still holds the refused turn, to retry it
             await self._abort_turn()
         return await self._turn(text, model=self.backup)

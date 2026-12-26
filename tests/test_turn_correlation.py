@@ -682,6 +682,99 @@ def test_a_caption_the_model_refuses_goes_to_the_backup(
     assert live_stt.TRANSLATE_BACKUP_MODEL in warnings[0] and warnings[1].endswith("refused: 2")
 
 
+def _limits(monkeypatch: pytest.MonkeyPatch) -> list[tuple[float | None, asyncio.Timeout]]:
+    """Each limit _answer sets on a turn, as (seconds, a limit that ends only when told to)."""
+    real, limits = asyncio.timeout, []
+
+    def held(delay):
+        limits.append((delay, real(None)))
+        return limits[-1][1]
+
+    monkeypatch.setattr(live_stt.asyncio, "timeout", held)
+    return limits
+
+
+def test_a_silent_turn_goes_to_the_backup_only_near_a_named_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """codex names no refusal it waits out within 10 s: the caption waited up to 13 s for it."""
+    _no_delay(monkeypatch)
+    limits = _limits(monkeypatch)
+
+    async def scenario():
+        t, proc, reader_task = _open()
+        after = 0
+
+        async def answered(turn: str) -> None:
+            nonlocal after
+            after, thread = await _answer_turn(t, proc, turn, after)
+            proc.stdout.feed_data(_note("item/completed", thread, turn, turn))
+            proc.stdout.feed_data(_note("turn/completed", thread, turn, ""))
+
+        async def caption() -> asyncio.Task[str]:
+            return asyncio.create_task(t._translate("発話。", "ja"))
+
+        try:
+            task = await caption()  # nothing refused yet: a slow turn is only slow
+            await answered("slow")
+            assert await _result(task) == "slow"
+
+            task = await caption()
+            after, thread = await _answer_turn(t, proc, "named", after)
+            proc.stdout.feed_data(_refusal("retried", thread, "named", RATE_LIMIT))
+            proc.stdout.feed_data(_ended(thread, "named"))
+            await answered("backup-1")
+            assert await _result(task) == "backup-1"
+
+            task = await caption()
+            after, thread = await _answer_turn(t, proc, "silent", after)
+            while t._active_leg.unfinished != (thread, "silent"):
+                await asyncio.sleep(0)
+            limits[-1][1].reschedule(asyncio.get_running_loop().time())
+            proc.stdout.feed_data(_ended(thread, "silent"))
+            await answered("backup-2")
+            assert await _result(task) == "backup-2"
+
+            t._refused_at -= live_stt.TRANSLATE_CAP_S  # the minute is over
+            task = await caption()
+            await answered("later")
+            assert await _result(task) == "later"
+        finally:
+            await _stop_reader(reader_task)
+        first, backup = live_stt.TRANSLATE_MODEL, live_stt.TRANSLATE_BACKUP_MODEL
+        assert [m for _, m in _models(proc)] == [first, first, backup, first, backup, first]
+        assert [seconds for seconds, _ in limits] == [
+            None,
+            None,
+            live_stt.TRANSLATE_SILENCE_S,
+            None,
+        ]
+        assert (t._failures, t.refused_turns) == (0, 2)
+
+    asyncio.run(scenario())
+
+
+def test_a_silent_turn_codex_never_named_is_a_strike(monkeypatch: pytest.MonkeyPatch):
+    """Its interrupt has no id to name, and a second turn could be steered into it."""
+    _no_delay(monkeypatch)
+    limits = _limits(monkeypatch)
+
+    async def scenario():
+        t, proc, reader_task = _open()
+        t._refused_at = time.monotonic()
+        task = asyncio.create_task(t._translate("発話。", "ja"))
+        try:
+            while not _models(proc):
+                await asyncio.sleep(0)
+            limits[-1][1].reschedule(asyncio.get_running_loop().time())
+            assert await _result(task) == ""
+        finally:
+            await _stop_reader(reader_task)
+        assert (t._failures, len(_models(proc)), t.refused_turns) == (1, 1, 0)
+
+    asyncio.run(scenario())
+
+
 def test_a_caption_both_models_refuse_costs_one_strike(monkeypatch: pytest.MonkeyPatch):
     _no_delay(monkeypatch)
 

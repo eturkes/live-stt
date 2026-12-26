@@ -228,14 +228,19 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   `willRetry: true`, `codexErrorInfo` → `httpStatusCode: 429`; `rateLimitExceeded` | `serverOverloaded` on a last error or a failed turn read alike.
   - Second try, on turns refused that night: terra again, same thread p50 12.2 s, none under 9.5 (n 21) · terra, fresh thread 0 of 24 inside 20 s ·
     **luna, same thread 21 of 21, p50 1.7 | max 2.1 s** · `gpt-6.2-sol` as fast, but capped itself (8 of 65 turns), luna never (117).
-  - Shipped, real server, the same cap, a caption each 4 s: 40 of 40 translated, 13 by luna, p50 2.07 | p90 4.55 | max 5.99 s.
-  - Every caption asks terra first: a refusal costs ~0.5 s, so no state guesses when the cap lifts. Both models refusing = one strike; the account's
+  - **codex keeps quiet about a wait of 10 s or less** (no `error` note; its log: 16 of 68 refused turns, delays 1-10 s, near the end of a
+    minute whose earlier refusals had names) and the caption then waited 4-13 s for terra → for `TRANSLATE_CAP_S`=60 after a named refusal a turn
+    silent for `TRANSLATE_SILENCE_S`=3.5 goes to luna too. Outside that minute nothing is cut short: of 1,356 live turns 1-3 % took over 4 s,
+    0.4 % over 6. A reply arrives whole → no earlier sign that a turn is alive.
+  - Shipped, real server, the same cap, a caption each 4 s: 60 of 60 translated, 25 by luna, p50 1.86 | p90 3.43 | max 5.75 s
+    (named refusals alone: p90 4.55 | max 5.99, one silent wait in the next run 10.8).
+  - Every caption asks terra first: a named refusal costs ~0.15 s, so no state guesses when the cap lifts. Both models refusing = one strike; the account's
     cap (`usageLimitExceeded`) + every other error stay what they were.
   - `turn/start` names the model every time, since codex keeps an override for the thread's later turns. `_abort_turn` waits for the end of the
     interrupted turn (~10 ms), a second at most. One log line at a session's first refusal, the count at its close.
   - `CodexHearer.backup`=None: its second ask + the local text stand behind it (`levels.md`).
-  - Locks: `tests/test_turn_correlation.py` from `test_a_caption_the_model_refuses_goes_to_the_backup` on (three shapes, both directions, both models
-    refusing, a handshake, the hearer, 200 seeded errors).
+  - Locks: `tests/test_turn_correlation.py` from `test_a_caption_the_model_refuses_goes_to_the_backup` on (three shapes, both directions, a silent
+    turn, both models refusing, a handshake, the hearer, 200 seeded errors).
 - **L-033 — validate liveness at the COMMIT point, not only at spawn.** `start()` re-checks
   `_reader_task.done()` / `returncode` immediately before `enabled=True`, so a warm-up health check
   that completes just before the child dies cannot strand later turns over a dead reader.

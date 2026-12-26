@@ -37,10 +37,9 @@ paths:
   utterances, below). −22 gains +0.04 / +0.01 and boosts loud clips. The ring, whisper, LID and
   `--save-audio` slice the caller's samples, never the copy. Cost ~0.08 ms per 32 ms window (61 µs
   of it the percentile), under 1 % of a core.
-  **Unmeasured: a quiet EMPTY room.** Gain climbs to 16× on room tone once speech stops; the two
-  sessions hold only 48 s / 25 s of whisper-silent gaps >= 3 s, the VAD open 0.2 / 3.3 s inside them
-  with 0.5 s trimmed off each gap end (whole gaps 0.7 / 4.6 s; unleveled, trimmed: 0.0 / 1.7) →
-  `live-smoke.md` item 9. After 3 s of quiet, a sudden loud talker reaches silero clipped for
+  **An empty room stays silent although the gain sits at its 16× cap**: 600 s through the laptop's microphone on
+  the host (room p50 −54.0 | p90 −52.5 dBFS, the fan audible at first) → the detector opened 0 times, 0 captions;
+  the recording replayed on the NPU + in GPU mode: the same. After 3 s of quiet, a sudden loud talker reaches silero clipped for
   ~0.3 s (10 windows) until the p90 catches up. Locks: `tests/test_vad_leveling.py` (tester-1).
 - **The level history is 3 s (user ruling 12-26): at 10 s a quiet talker after a loud one went unheard.** Over four
   `--save-audio` microphone meetings, 253 min, gpt-6.3-astra's words in the stretches of 1 s or more the detector kept
@@ -641,7 +640,7 @@ paths:
   swap are a stock phrase alone (`ご視聴ありがとうございました`, `ありがとうございました`,
   `おやすみなさい`; turbo under the penalty: 39 of 2,784). Term biasing is the add-an-ability case;
   the translator's weights are not ours. **Re-open** on phantom captions from an empty room
-  (`live-smoke.md` item 9) — on whisper-large-v3, 3 of 20 decoder self-attention heads carry over
+  (none in 600 s at the 16× gain, `LeveledVad` above) — on whisper-large-v3, 3 of 20 decoder self-attention heads carry over
   75 % of non-speech hallucination (Calm-Whisper) — or on a model whose loops the penalty cannot
   brake. The editor then = Antigravity CLI (`agy`) on Gemini models (user ruling 12-09), installed +
   signed in on the container. An accepted edit costs the fp32 source, the int8 export, a `cache/NPU` refresh (`openvino-accel.md`) and
