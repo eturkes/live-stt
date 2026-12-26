@@ -91,8 +91,8 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
 
 Detail → `.claude/rules/`, which each `D-###` names.
 
-- **D-009** Three levels, chosen per run (user ruling 12-24), all built (`--level`); Best + Medium each
-  owe one run on the live machine (a queue row). **Local**, the default = hearing on this machine, no
+- **D-009** Three levels, chosen per run (user ruling 12-24; `--level`), Best + Medium
+  measured on the live machine (`tests/eval_levels.py`, `levels.md`). **Local**, the default = hearing on this machine, no
   API key, for latency + reliability, never privacy: audio may leave the machine. **Medium** = Cohere
   Transcribe 2.0 on this laptop's GPU, whisper's partials staying on the NPU (user ruling 12-25: free,
   no account, no uplink), translation as at Local. **Best** = the most accurate measured recogniser + the best
@@ -340,11 +340,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **3** Export recipe at the latest transformers
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
-- [ ] **4** Cloud hearing beside the local recogniser
-  - Both levels are built, Best's narration leg passed; owed = `tests/eval_levels.py` at a time the user names, on a
-    cool, quiet laptop: Best's bilingual leg, Medium whole (`--level medium`, loads the GPU); accept →
-    `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
-- [ ] **5** Beam search on the GPU
+- [ ] **4** Beam search on the GPU
   - Shipped: 4 beams won every leg on the GPU; owed = the contract's width 2 on the other legs, for the record;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
 

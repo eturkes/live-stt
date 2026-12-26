@@ -283,7 +283,7 @@ The third row is a blind test on 24 pieces of real Japanese meetings. It counts 
 At `medium` and `best`, Whisper still runs on this computer. It shows the text on the status line while you speak, and it stands in when the better answer does not come:
 
 - All text on the status line is dim, because the better answer can still change it.
-- At `best`, the `SRC n:` line and its `TGT n:` line appear together, about 3 to 4 seconds after a piece of speech settles. At `medium`, the `SRC n:` line appears first, and its translation follows as at `local`.
+- At `best`, the `SRC n:` line and its `TGT n:` line appear together, about 3 to 4 seconds after a piece of speech settles. At `medium`, the `SRC n:` line appears first, within about 1 second. Its translation follows about 1 second later.
 - If the answer is late, live-stt publishes the text of Whisper, and `gpt-6.1-terra` translates it. No source line waits longer than 12 seconds. `local=N` on the status line counts these pieces, and the transcript names each one: `-- heard locally: 12`.
 - If the network fails at `best`, or the GPU fails at `medium`, live-stt continues with the text of Whisper. The screen and the transcript show `-- hearing disabled`. live-stt tries to reach the model again until the session ends, and then shows `-- hearing restored`.
 
@@ -294,7 +294,7 @@ At `best`, `--context TEXT` also goes to the model that hears. Name the topic an
 When a level does not work as you expect:
 
 - A small `local=N` at `best` is normal: about 1 of 100 answers comes too late.
-- If `local=N` keeps growing at `medium`, the GPU is too slow for this level at that moment. A video call uses the same GPU. Use `local` instead. `medium` has not run on the GPU of this computer yet, so its delay is not measured.
+- If `local=N` keeps growing at `medium`, the GPU is too slow for this level at that moment. A video call uses the same GPU. Use `local` instead.
 - If startup prints `Hearing: unavailable`, live-stt starts with the text of Whisper and keeps trying. The log names the cause, for example a missing network or an expired login.
 - If the captions of every level stop at the same time, the laptop is probably too hot. See [A laptop that gets too hot](#a-laptop-that-gets-too-hot).
 

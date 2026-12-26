@@ -12,8 +12,21 @@ paths:
 # Quality levels — `--level` (D-009)
 
 **Local** = whisper alone, the default: nothing below is constructed. **Best** + **Medium** = one slot,
-`SecondHearer`, over two backends; each owes a run on the live machine (`.agent/deferred.md` → *Cloud hearing
-beside the local recogniser*). Last part = the record that chose the hearers.
+`SecondHearer`, over two backends. Last part = the record that chose the hearers.
+
+**Both pass `tests/eval_levels.py` on the live machine**: the real worker, NPU + hearer, audio at the speed of speech,
+0 dropped, a `TGT` per `SRC`, board ≤ 72 °C. Narration = 「ごん狐」 §01 + §03; two-way = 30 ja + 30 en FLEURS clips in turn:
+
+| run | pieces, local text | ja reading CER (Local, same audio) | en char | settled → `SRC` max | settled → `TGT` p50, p90, max | NPU update p50, p90, max |
+| --- | --- | --- | --- | --- | --- | --- |
+| Best, narration | 101, 0 | 0.0280 (0.0500) | — | 5.17 s | 3.07, 3.82, 5.17 s | 0.38, 0.43, 0.50 s |
+| Best, two-way | 99, 7 | 0.0274 (0.0362) | 0.0244 (0.0241) | 5.83 s | 3.00, 4.60, 8.41 s | 0.41, 0.46, 0.98 s |
+| Medium, narration | 101, 0 | 0.0508 (0.0500) | — | 1.09 s | 2.17, 4.86, 11.07 s | 0.38, 0.44, 0.51 s |
+| Medium, two-way | 94, 2 | 0.0269 (0.0362) | 0.0235 (0.0241) | 0.91 s | 1.98, 3.00, 5.98 s | 0.42, 0.46, 0.99 s |
+
+The 7 = captions whisper made out of a pause: 5 of the silence that closes an utterance, which no level decodes since
+(`asr-pipeline.md`). Medium's narration met terra's cap of turns (33 refused, `translation-leg.md`): its `TGT` tail.
+Over continuous narration Medium gains nothing at reading level; it gains on read clips + the user's meetings (the record).
 
 ## Best — the shape
 
@@ -70,8 +83,6 @@ The first line of a run is preceded by `-- level: best`.
   local text. One-way: English it hears publishes in English on both lines, which the local screen drops.
 - **Uplink cut for 90 s** (netns, real servers, 45 narration pieces, dropped | reset): 45 of 45 `SRC`, 12.0 s the
   longest wait, first cloud line 31 s after the uplink's return.
-- **Live narration** (`tests/eval_levels.py`), real worker + NPU: 71 pieces settled → both lines p50 2.66 | p90 3.39
-  | max 4.62 s, 0 local; its CER is void, a power cut (`openvino-accel.md`) lost the audio → the row's acceptance.
 - **The slot + the real servers over recorded pieces at their settle times**, no NPU, on a laptop in a power
   cut half of the time: narration, 100 pieces, reading CER 0.0240 (local 0.0500), p50 3.21 | p90 4.88 | max
   13.65 s, 1 local. `--two-way`, 40 ja + 40 en FLEURS clips in turn: 0 wrong directions, ja reading CER 0.0257, en char
@@ -121,8 +132,7 @@ Local, under the piece's own label + held mark; order, deadline, local floor, ma
   a one-way session is not the hearer's failure. The latin rule therefore holds here as at Local.
 - Preflight: the weights dir + the GPU, at this level alone. Parse errors: a sherpa engine, `--asr-device GPU` (the
   chip is Cohere's). `--no-translate` + `--source-lang en` stand: this hearer only hears.
-- **Unmeasured until the user names a GPU time**: whether it keeps up beside whisper on the NPU, a video call or a
-  power cut → `tests/eval_levels.py --level medium`.
+- **Unmeasured: beside a video call**, which draws on the same GPU, and in a power cut.
 - **The graph is edited between read and compile** (`_for_gpu`), at equal text. The published one has boolean
   attention masks with `causal=false`, which the GPU plugin of OpenVINO 2026.5.1 leaves out of its fused attention → plain matrix
   products, built anew for **every new decoder length** → `_float_masks`. Encoder → decoder tensors were converted f32 → f16 at

@@ -165,8 +165,7 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    pieces the local text stood in for. Agent-covered: a 90 s cut uplink, spoken commands, two real-time
    sessions over recorded speech (`levels.md`).
 
-13. **Quality level (`--level medium`, never met a mic)** — only after `tests/eval_levels.py --level medium` has passed
-   on this machine: `uv run live-stt --level medium --save-audio --save-log`, 10 min of real talk, then the same
+13. **Quality level (`--level medium`, never met a mic)** — `uv run live-stt --level medium --save-audio --save-log`, 10 min of real talk, then the same
    beside a video call. Pass: startup prints `Hearing: Cohere Transcribe 2.0 on OpenVINO GPU`; `SRC n` lands within
    ~2 s of a pause and its `TGT` ~2 s later; `local=` stays absent; `q=` + `drop=` as at `local`; the call's
    picture stays smooth.

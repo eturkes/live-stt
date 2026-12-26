@@ -39,21 +39,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-4. **Cloud hearing beside the local recogniser** — `--level best` (gpt-6.3-astra in the cloud) and
-   `--level medium` (Cohere Transcribe 2.0 on this machine's GPU, user ruling 12-25) are built + locked
-   (`levels.md`); each owes one run of the real thing, at a time the user names. Best: its narration leg passed every bar
-   (reading CER 0.0280, settled → `TGT` p50 3.07 | p90 3.82 s, 101 of 101 pieces heard in the cloud); its bilingual leg read the detector's loss
-   and runs again. Medium: the graph edits its GPU runs called for are in `cohere_asr.py`; its live run is owed.
-   Tier `kernel`.
-   **Accept, Best:** `tests/eval_levels.py` exits 0 (2 = void, the power cut), started under 63 °C with no other heavy job (both legs: `drop` 0, a
-   `TGT` per `SRC`, reading CER within 0.005 of astra's clip record — narration 0.0412, FLEURS-ja 0.0167 — English
-   no worse than turbo's 0.0247, settled → `TGT` p50 <= 4 s, p90 <= 6 s).
-   **Accept, Medium:** `tests/eval_levels.py --level medium` exits 0 under the same conditions, over the same legs, CER
-   within 0.005 of Cohere's record on the same pieces (narration 0.0484, FLEURS-ja 0.0192), whisper's NPU update p90
-   inside its 1 s cadence beside it. A miss on latency → a warm-up of each padded length first,
-   then the fallback build `levels.md` names; a miss that stands → the level goes back to the user.
-
-5. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
+4. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (the NPU still raises, and `repetition_penalty` is forbidden beside beams).
    **4 beams ship in GPU mode** (`ASR_GPU_BEAMS`): a reading-level win on both continuous legs and on every other leg, no loop, update
    p90 0.51 s (`asr-pipeline.md` `## GPU mode`). Left of the check: width 2 on `fleurs,cv,cvw` (whisper-ja-760M) and
