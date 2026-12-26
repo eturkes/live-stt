@@ -2,7 +2,7 @@
 
 Real-time Japanese speech-to-text + English translation. **No API keys.**
 
-- **Speech recognition** runs on this computer by default: [silero VAD](https://github.com/snakers4/silero-vad) controls a streaming decode of [Whisper](https://github.com/openai/whisper) on the Intel NPU through OpenVINO: the Japanese-tuned whisper-ja-760M (INT8) for Japanese, and large-v3-turbo (INT8) for English. [GPU mode](#gpu-mode) runs the same models on the Intel GPU, faster. Japanese appears on the status line while you are still speaking. The [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) CPU engines stay available with `--engine`.
+- **Speech recognition** runs on this computer by default: [silero VAD](https://github.com/snakers4/silero-vad) controls a streaming decode of [Whisper](https://github.com/openai/whisper) on the Intel NPU through OpenVINO: the Japanese-tuned whisper-ja-760M (INT8) for Japanese, and large-v3-turbo (INT8) for English. [GPU mode](#gpu-mode) runs the same models on the Intel GPU, faster and a little more accurate. Japanese appears on the status line while you are still speaking. The [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) CPU engines stay available with `--engine`.
 - **Translation** rides a ChatGPT/Codex subscription via a persistent `codex app-server` subprocess (`gpt-6.1-terra`, no extra cost). Without it, the tool shows the source lines only.
 - **Quality level.** The text above describes the default level, `local`. At `--level medium`, a larger model on the Intel GPU hears your speech again and writes the source line. At `--level best`, a stronger model on the same subscription hears your audio and writes both lines. See [Quality levels](#quality-levels).
 
@@ -328,16 +328,16 @@ At the end, press `Ctrl+C` once and wait for `Stopped.`. The last lines can take
 
 A video call also uses the GPU, for example to show the camera images of the other people. To caption a call in GPU mode, turn off video where you can, and start live-stt with `--save-log`. If `q=` on the status line keeps growing, or `drop=` appears, stop live-stt and start it again without `--asr-device GPU`. The NPU mode does not share its device with the call.
 
-Both modes use the same models: whisper-ja-760M for Japanese and large-v3-turbo for English. They are equally accurate in both modes. The GPU decodes about 2.3 times faster. Measured on 182 s of pause-free speech (median, GPU against NPU):
+Both modes use the same models: whisper-ja-760M for Japanese and large-v3-turbo for English. On the GPU, each decode compares four candidate texts and keeps the best one (beam search). The NPU cannot do this. The search makes Japanese a little more accurate: the share of wrongly heard syllables fell from 1.4 % to 0.7 % on 182 s of pause-free speech, and from 5.2 % to 4.7 % on a narration. The GPU also decodes about 2 times faster than the NPU. Measured on the same pause-free speech (median, GPU against NPU):
 
 | Stage | GPU | NPU |
 |---|---|---|
-| One streaming decode | 0.29 s | 0.67 s |
-| Voice to the first dim character | 0.82 s | 1.24 s |
-| Voice to the settled character | 1.97 s | 2.35 s |
-| End of speech to the last `SRC n:` line | 0.80 s | 1.22 s |
+| One streaming decode | 0.34 s | 0.67 s |
+| Voice to the first dim character | 0.87 s | 1.24 s |
+| Voice to the settled character | 1.99 s | 2.35 s |
+| End of speech to the last `SRC n:` line | 0.86 s | 1.22 s |
 
-Larger models were tested on this computer and did not improve Japanese: whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B and the first Cohere Transcribe. That model was more accurate on short read sentences, but less accurate on continuous speech, and it gives no timestamps for the streaming decode. Haas-ja-v1.0 and Haas-ja-v1.5 were more accurate on short read sentences and faster, but less accurate on a long narration, and Haas-ja-v1.0 was also less accurate on recordings of real meetings. For English, large-v3 was more accurate than turbo on whole clips, but not through the streaming decode, where it was also twice as slow. Beam search on the GPU is not measured yet. More frequent decodes made the captions less accurate. The measurements are in `.claude/rules/asr-pipeline.md`.
+Larger models were tested on this computer and did not improve Japanese: whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B and the first Cohere Transcribe. That model was more accurate on short read sentences, but less accurate on continuous speech, and it gives no timestamps for the streaming decode. Haas-ja-v1.0 and Haas-ja-v1.5 were more accurate on short read sentences and faster, but less accurate on a long narration, and Haas-ja-v1.0 was also less accurate on recordings of real meetings. For English, large-v3 was more accurate than turbo on whole clips, but not through the streaming decode, where it was also twice as slow. More frequent decodes made the captions less accurate. The measurements are in `.claude/rules/asr-pipeline.md`.
 
 The session terms from `--context` and from the learned glossary go to the translator only, in both modes. On the GPU, the recognizer can take them too, but they made the Japanese captions less accurate.
 

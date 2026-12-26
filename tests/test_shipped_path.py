@@ -245,8 +245,8 @@ def test_a_warm_cache_survives_the_next_engine(openvino, tmp_path):
 
 
 def _assert_unconditioned_decode(call):
-    allowed = {"samples", "language", "task", "return_timestamps", "repetition_penalty"}
-    extra = set(call) - allowed
+    allowed = {"samples", "language", "task", "return_timestamps"}
+    extra = set(call) - allowed - {"repetition_penalty", "num_beams"}
     assert not extra, (
         f"recognizer received a text-conditioning or unqualified option: {sorted(extra)}"
     )
@@ -301,6 +301,28 @@ def test_every_decode_carries_the_repetition_penalty(openvino, tmp_path):
         live_stt.ASR_REPETITION_PENALTY
     ] * 2
     assert live_stt.ASR_REPETITION_PENALTY > 1.0
+
+
+@pytest.mark.parametrize("language", ["ja", "en"])
+def test_gpu_mode_searches_with_beams_and_the_npu_keeps_the_penalty(openvino, tmp_path, language):
+    """openvino-genai raises on the pair, and on more than one beam on the NPU."""
+    samples = np.zeros(SAMPLE_RATE, dtype=np.float32)
+    shown = {}
+    for device in ("NPU", "GPU"):
+        openvino.clear()
+        engine = live_stt.WhisperEngine(tmp_path / "ja", device, english_dir=tmp_path / "en")
+        engine.decode(samples)
+        engine.decode_segments(samples, language=language)
+        calls = [call for pipeline in openvino for call in pipeline.calls]
+        assert len(calls) == 2
+        shown[device] = [
+            {k: call[k] for k in ("repetition_penalty", "num_beams") if k in call} for call in calls
+        ]
+    assert shown == {
+        "NPU": [{"repetition_penalty": live_stt.ASR_REPETITION_PENALTY}] * 2,
+        "GPU": [{"num_beams": live_stt.ASR_GPU_BEAMS}] * 2,
+    }
+    assert live_stt.ASR_GPU_BEAMS > 1
 
 
 def test_the_audio_reaches_the_pipeline_unaltered(openvino, tmp_path):

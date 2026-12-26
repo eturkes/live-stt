@@ -103,7 +103,7 @@ def test_routed_generate_keeps_audio_and_generation_options(
     assert call["language"] == f"<|{language}|>"
     assert call["task"] == "transcribe"
     assert call["return_timestamps"] is timestamps
-    assert call["repetition_penalty"] == live_stt.ASR_REPETITION_PENALTY
+    assert ("repetition_penalty" in call) is (device != "GPU")
     assert "hotwords" not in call
 
 

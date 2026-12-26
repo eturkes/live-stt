@@ -32,7 +32,9 @@ dither, then PCM16 -- the measured input, byte for byte; the retention probe and
 narration sections are hash-checked against their manifests.
 
 Each arm also counts its `loops`: texts the live caption screen drops as runaways, which
-beam search (`--num-beams`) decodes without the penalty that brakes them.
+beam search decodes without the penalty that brakes them. A device decodes as live-stt ships
+it, greedy with the penalty on the NPU and beams on the GPU; `--num-beams` asks for another
+width there, 1 = greedy with the penalty.
 
 On-demand, never a gate step: gitignored weights, corpora and minutes to an hour
 of accelerator time per model. Both prelude halves first (`openvino-accel.md`);
@@ -283,9 +285,11 @@ class _Pipeline:
             self._fresh = False
         if self.hotwords:
             keywords["hotwords"] = self.hotwords
-        if "num_beams" in self._extra:
-            del keywords["repetition_penalty"]  # openvino-genai forbids it beside beams
-        return self._pipeline.generate(samples, **keywords, **self._extra)
+        if "num_beams" in self._extra:  # openvino-genai refuses the penalty beside beams
+            keywords.pop("repetition_penalty", None)
+            if self._extra["num_beams"] == 1:
+                keywords["repetition_penalty"] = live_stt.ASR_REPETITION_PENALTY
+        return self._pipeline.generate(samples, **{**keywords, **self._extra})
 
     def utterance_closed(self) -> None:
         self._fresh = True
@@ -433,7 +437,9 @@ def main() -> None:
     ap.add_argument("--arms", default="fleurs,retention,long_form,cv,cvw,envac")
     ap.add_argument("--terms", choices=("off", "learner", "seed"), default="learner")
     ap.add_argument("--max-new-tokens", type=int, help="cap every decode (large-v3's EN arm: 224)")
-    ap.add_argument("--num-beams", type=int, help="beam search, without the repetition penalty")
+    ap.add_argument(
+        "--num-beams", type=int, help="1 = greedy + penalty (default: what live-stt ships)"
+    )
     ap.add_argument("--vac-chunk", type=float, help=f"VAC cadence in s ({live_stt.VAC_CHUNK_S})")
     ap.add_argument("--json", type=Path, help="write every hypothesis + score here")
     ap.add_argument("--cache-dir", type=Path, help="compile here, not the shared OpenVINO cache")
@@ -446,8 +452,8 @@ def main() -> None:
         ap.error("run the terms arm alone: its session context would bias every other arm")
     if "terms" in arms and args.device == "NPU":
         ap.error("the terms arm needs hotwords, and the NPU rejects them")
-    if args.num_beams is not None and (args.num_beams < 2 or args.device == "NPU"):
-        ap.error("beams = 2 or more, and the NPU has no beam search")
+    if args.num_beams is not None and (args.num_beams < 1 or args.device == "NPU"):
+        ap.error("beams = 1 or more, and the NPU has no beam search")
     if args.vac_chunk is not None:
         live_stt.VAC_CHUNK_S = args.vac_chunk
     if args.cache_dir is not None:

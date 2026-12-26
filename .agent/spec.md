@@ -119,14 +119,15 @@ Detail → `.claude/rules/`, which each `D-###` names.
   into the translator glossary alone (user ruling 10-07; the GPU measurement confirmed it).
 - **GPU mode = `--asr-device GPU`** (user request + rulings 10-18/10-19; NPU stays default): the
   NPU's models — whisper-ja-760M, turbo for English — on the GPU, recogniser unbiased, cadence
-  unchanged. The screen behind it found no larger model better on the live path — Japanese:
+  unchanged, searched with 4 beams in the repetition penalty's place (`ASR_GPU_BEAMS`; the NPU has no beam search). The screen behind it found no larger model better on the live path — Japanese:
   whisper-ja-1.5B, large-v3, Qwen3-ASR-1.7B, Cohere Transcribe (wins short read clips, loses
   continuous speech; no timestamps), Haas-ja v1.0 + v1.5 (win every read clip, lose the narration;
   v1.0 loses the user's own meetings too), fp16 weights; English: large-v3 (whole-clip gain gone through
   the VAC path, 0.0900 vs turbo 0.0882) — and refused a 0.5 s
-  cadence and term biasing on measured losses (`asr-pipeline.md` `## GPU mode`). What the GPU buys is
-  speed at equal accuracy: decode 0.667 → 0.293 s p50, first glimpse 1.237 → 0.822 s, settled
-  2.353 → 1.969 s (`tests/vac_decode_trace_gpu.json`). `check_device` names the host's OpenCL vendor
+  cadence and term biasing on measured losses (`asr-pipeline.md` `## GPU mode`). What the GPU buys:
+  accuracy through the beams (reading-level CER, NPU → GPU: retention 0.0143 → 0.0065, narration 0.0500 → 0.0472) and
+  speed: decode 0.667 → 0.338 s p50, first glimpse 1.237 → 0.867 s, settled
+  2.353 → 1.994 s (`tests/vac_decode_trace_gpu.json`). `check_device` names the host's OpenCL vendor
   dir before the GPU probe.
 - **OpenVINO wheels stay inside one qualified minor**, now 2026.5 from 2026.5.1 on: a new minor
   decodes, scores and times on both devices first (2026.5.0 was slower on the NPU, user ruling 12-01)
@@ -344,7 +345,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
     cool, quiet laptop: Best's bilingual leg, Medium whole (`--level medium`, loads the GPU); accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **5** Beam search on the GPU
-  - Beams 4 beat greedy on both continuous legs on the CPU; owed = the GPU run, at a time the user names;
+  - Shipped: 4 beams won every leg on the GPU; owed = the contract's width 2 on the other legs, for the record;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.

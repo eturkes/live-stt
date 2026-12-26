@@ -278,10 +278,10 @@ because they replay committed traces — a fresh clone runs them in under a seco
   byte-identically to the screen's: `--device NPU` gives the shipped row, `cvw` the CV300 column, `cv` the 1.5B row's VAC pair, `--vac-chunk 0.5` the cadence
   refusal, `envac` (+ `--max-new-tokens 224` for large-v3) the English refusal, `fleurs`' English
   half the whole-clip English line, `terms --terms off|learner|seed` the term-biasing bullet.
-  **`--num-beams N`** (GPU or CPU, the NPU has none) decodes by beam search without `repetition_penalty`,
-  which openvino-genai forbids beside it; each arm therefore counts its `loops`, the texts `caption_defect`
-  drops as runaways. `test_asr_screen.py` holds the keywords, the count + the width's way to the decoder
-  (9 of 9 mutants red).
+  **The search = live-stt's own**: greedy with `repetition_penalty` on the NPU, `ASR_GPU_BEAMS` beams without it on the GPU
+  (openvino-genai refuses the pair) → every GPU cell of the table but the 4-beam row takes `--num-beams 1` = greedy with the
+  penalty; any other width = that many beams. Each arm counts its `loops`, the texts `caption_defect`
+  drops as runaways. `test_asr_screen.py` holds the keywords, the count + the width's way to the decoder.
   **Not covered:** the Qwen3-ASR and Cohere rows and Cohere's VAD-utterance arm (non-whisper
   pipelines) stay records with no committed harness, a port unqueued (user ruling). Decode times
   and `runaway` spans are wall-clock and only the CER cells are pinned: beside another process's

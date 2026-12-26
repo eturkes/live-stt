@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import SupportsFloat, cast
+from typing import Any, SupportsFloat, cast
 
 import numpy as np
 import onnxruntime as ort
@@ -136,7 +136,7 @@ COHERE_DEVICE = "GPU"  # the NPU holds whisper's partials
 # --context, the seeded names themselves heard worse (兵十 34 -> 25 of 38). So
 # session terms reach the translator alone.
 ASR_DEVICE = "NPU"
-# GPU = the dedicated-machine mode: the same models, decoded 2.3x faster at equal accuracy.
+# GPU = the dedicated-machine mode: the same models, searched with beams and still faster.
 ASR_DEVICES = ("NPU", "GPU")
 # One subdir per device. cache/NPU stays read-only (user ruling 12-01): the host's NPU
 # compiler builds whisper decoders that transcribe differently, and the cache key ignores
@@ -155,6 +155,11 @@ OPENCL_VENDOR_DIRS = (Path("/etc/OpenCL/vendors"), Path("/usr/share/OpenCL/vendo
 # accepted and then SILENTLY IGNORED on this build -- sizes 2..8 all return the
 # baseline text -- so this is the only repetition knob that reaches the NPU.
 ASR_REPETITION_PENALTY = 1.2
+# GPU mode searches with beams in the penalty's place: openvino-genai refuses the pair, and
+# its NPU pipeline has no beam search. Reading-level CER, greedy -> 4 beams: retention probe
+# 0.0143 -> 0.0065, narration 0.0520 -> 0.0472, Common Voice 0.0473 -> 0.0430, no loop in any
+# leg, at 1.5x the decode time (asr-pipeline.md).
+ASR_GPU_BEAMS = 4
 # Source language. Whisper is multilingual; the pin exists because
 # this is a Japanese captioner, and the caption screen below is pinned with it.
 # Annotated `str`, not inferred: --source-lang rebinds it, and a bare literal
@@ -724,6 +729,11 @@ class WhisperEngine:
         pipeline = (
             self._english if language == "en" and self._english is not None else self._pipeline
         )
+        search: dict[str, Any] = (
+            {"num_beams": ASR_GPU_BEAMS}
+            if self.device == "GPU"
+            else {"repetition_penalty": ASR_REPETITION_PENALTY}
+        )
         return pipeline.generate(
             # The binding takes the array through the buffer protocol; its stub
             # declares the narrower Sequence[SupportsFloat]. Converting for real
@@ -732,7 +742,7 @@ class WhisperEngine:
             language=f"<|{language}|>",
             task="transcribe",
             return_timestamps=timestamps,
-            repetition_penalty=ASR_REPETITION_PENALTY,
+            **search,
         )
 
     def decode(self, samples: np.ndarray) -> str:

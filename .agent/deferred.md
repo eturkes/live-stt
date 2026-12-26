@@ -54,12 +54,10 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    then the fallback build `levels.md` names; a miss that stands → the level goes back to the user.
 
 5. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
-   timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
-   beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
-   **Accuracy pre-screen passed** (whisper-ja-760M, public audio, OpenVINO CPU on Colab, reading | char CER, beams 4 against
-   greedy's GPU record): retention 0.0117 | 0.0463 vs 0.0137 | 0.0523, narration §01+§03 0.0460 | 0.2185 vs 0.0500 | 0.2203,
-   0 loops. A small gain (3 of 1,535 + 10 of 2,502 kana), greedy on the CPU not run (GPU = NPU at reading level) → the GPU
-   run decides. Loads the GPU → the user says when (12-25: "I will tell you when"). Tier `data` (a screen; shipping it = the same row's verdict).
+   timestamps on and off (the NPU still raises, and `repetition_penalty` is forbidden beside beams).
+   **4 beams ship in GPU mode** (`ASR_GPU_BEAMS`): a reading-level win on both continuous legs and on every other leg, no loop, update
+   p90 0.51 s (`asr-pipeline.md` `## GPU mode`). Left of the check: width 2 on `fleurs,cv,cvw` (whisper-ja-760M) and
+   `fleurs,envac` (turbo); on the continuous legs it won less than 4. Loads the GPU for ~25 min. Tier `data`.
    **Accept:** `tests/eval_asr_screen.py --num-beams` 2 and 4 against greedy on the GPU, its Japanese legs + `envac`,
    whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no

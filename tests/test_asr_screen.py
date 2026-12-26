@@ -45,7 +45,7 @@ def dry_screen(monkeypatch, tmp_path):
     return run
 
 
-def _screen(monkeypatch, extra, text="はい。"):
+def _screen(monkeypatch, extra, text="はい。", device="GPU"):
     """The real Screen + engine over a fake pipeline: (screen, the keywords of each decode)."""
     decodes = []
 
@@ -59,20 +59,29 @@ def _screen(monkeypatch, extra, text="はい。"):
 
     monkeypatch.setitem(sys.modules, "openvino_genai", SimpleNamespace(WhisperPipeline=Pipeline))
     monkeypatch.setattr(live_stt.Path, "mkdir", lambda *_args, **_keywords: None)
-    return screen.Screen(live_stt.Path("m"), "GPU", extra, None), decodes
+    return screen.Screen(live_stt.Path("m"), device, extra, None), decodes
 
 
-def test_beams_decode_as_shipped_but_for_the_penalty_the_library_forbids(monkeypatch):
+def test_each_width_decodes_as_shipped_but_for_its_search(monkeypatch):
     samples = np.zeros(16000, dtype=np.float32)
-    shown = {}
-    for name, extra in (("greedy", {}), ("beams", {"num_beams": 4})):
-        arm, decodes = _screen(monkeypatch, extra)
+    penalty = {"repetition_penalty": live_stt.ASR_REPETITION_PENALTY}
+    asked = [
+        ("NPU", {}, penalty),
+        ("GPU", {}, {"num_beams": live_stt.ASR_GPU_BEAMS}),
+        ("GPU", {"num_beams": 1}, {"num_beams": 1, **penalty}),
+        ("GPU", {"num_beams": 2}, {"num_beams": 2}),
+        ("CPU", {"num_beams": 2}, {"num_beams": 2}),
+    ]
+    rest = []
+    for device, extra, search in asked:
+        arm, decodes = _screen(monkeypatch, extra, device=device)
         assert arm.whole(samples, "ja")[0] == "はい。"
-        (shown[name],) = decodes
-    penalty = shown["greedy"].pop("repetition_penalty")
-    assert penalty == live_stt.ASR_REPETITION_PENALTY
-    assert shown["beams"].pop("num_beams") == 4
-    assert shown["beams"] == shown["greedy"]
+        (shown,) = decodes
+        assert {k: shown.pop(k) for k in ("num_beams", "repetition_penalty") if k in shown} == (
+            search
+        )
+        rest.append(shown)
+    assert all(keywords == rest[0] for keywords in rest)
 
 
 @pytest.mark.parametrize(
@@ -120,7 +129,7 @@ def test_the_width_asked_for_decodes_and_each_arm_reports_its_own_loops(
     }
 
 
-@pytest.mark.parametrize("flags", [("--num-beams", "1", "--device", "GPU"), ("--num-beams", "2")])
+@pytest.mark.parametrize("flags", [("--num-beams", "0", "--device", "GPU"), ("--num-beams", "2")])
 def test_a_beam_width_nothing_decodes_is_refused(dry_screen, capsys, flags):
     with pytest.raises(SystemExit):
         dry_screen(*flags)

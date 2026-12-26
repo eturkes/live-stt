@@ -659,7 +659,7 @@ paths:
 **Shape (user rulings):** the existing `--asr-device`, choices `NPU|GPU` (CPU dropped: 4.4 s per
 whole-clip decode, unusable live). **GPU = the NPU's models on the GPU**: whisper-ja-760M int8 for
 Japanese, turbo for English (user ruling 10-19, reversing large-v3 on the VAC-path English result
-below); VAC cadence, trims, screens and the unbiased recogniser identical. The user grants GPU
+below); VAC cadence, trims, screens and the unbiased recogniser identical; the search differs (**beams**, below). The user grants GPU
 mode nearly all RAM (machine dedicated; NPU mode = the multitasking mode); no measured candidate
 turns that memory into accuracy, so the grant buys nothing today.
 
@@ -671,7 +671,8 @@ Char | kana CER, GPU unless named:
 | setup | FLEURS-ja 150 (whole clip) | retention (VAC) | long-form §01+§03 (VAC) | CV8 300 (whole clip) |
 | --- | --- | --- | --- | --- |
 | NPU 760M int8 (shipped) | 0.0469 / 0.0333 | 0.0532 / 0.0143 | 0.2153 / 0.0500 | — |
-| 760M int8 | 0.0471 / 0.0336 | 0.0523 / 0.0137 | 0.2203 / 0.0500 | 0.0852 / 0.0407 |
+| **760M int8, 4 beams (shipped)** | 0.0462 / 0.0331 | 0.0429 / 0.0065 | 0.2167 / 0.0472 | 0.0784 / 0.0368 (VAC 0.0867 / 0.0430) |
+| 760M int8, greedy + penalty | 0.0471 / 0.0336 | 0.0523 / 0.0137 | 0.2203 / 0.0500 | 0.0852 / 0.0407 |
 | whisper-ja-1.5B int8 | 0.0566 / 0.0436 | 0.0429 / 0.0072 | 0.1839 / 0.0520 | (VAC 0.0932 / 0.0449 vs 760M VAC 0.0930 / 0.0468) |
 | large-v3 int8 | 0.0482 / 0.0337 | 0.0669 / 0.0104 | 0.2468 / 0.0743 | 0.0963 / 0.0465 |
 | Qwen3-ASR-1.7B int8 (`ASRPipeline`) | 0.0676 / 0.0462 | no timestamps | — | — |
@@ -679,12 +680,23 @@ Char | kana CER, GPU unless named:
 | Haas-ja-v1.0 fp32 (TDT) | 0.0399 / 0.0288 | 0.0540 / 0.0020 | 0.2144 / 0.0739 | 0.0310 / 0.0182 (VAC 0.0588 / 0.0351) |
 | Haas-ja-v1.5 fp16 (TDT) | 0.0395 / 0.0286 | 0.0849 / 0.0371 | 0.2231 / 0.0739 | 0.0330 / 0.0176 (VAC 0.0519 / 0.0283) |
 
-- **760M is device-neutral**: GPU ≡ NPU at reading level on every shared leg; 2.3× faster decode.
+- **760M is device-neutral** under the greedy search: GPU ≡ NPU at reading level on every shared leg; 2.3× faster decode.
+- **GPU mode searches with 4 beams in the repetition penalty's place (`ASR_GPU_BEAMS`)**: openvino-genai refuses the
+  pair, and its NPU pipeline has no beam search. Greedy → 4 beams in one evening, GPU, char / kana CER: retention
+  0.0532 / 0.0143 → 0.0429 / 0.0065 (S23 D28 I11 → S22 D28 I0: the hallucinated `ありがとうございました。` gone) · long-form 0.2194 / 0.0520 → 0.2167 /
+  0.0472 · FLEURS-ja 0.0470 / 0.0341 → 0.0462 / 0.0331 · CV8 whole 0.0828 / 0.0402 → 0.0784 / 0.0368, VAC 0.0933 / 0.0473 →
+  0.0867 / 0.0430. Turbo: FLEURS-en 0.0242 → 0.0224, `envac` 0.0892 → 0.0859. Two beams on the continuous legs: 0.0429 /
+  0.0065, 0.2181 / 0.0500 → 4.
+  **No loop without the penalty**: 0 runaways in every arm, both models; 75 FLEURS-en clips + JFK under `<|ja|>` through VAC: 0, as greedy.
+  **Cost**: update p50 | p90 | max 0.265 | 0.338 | 0.442 → 0.390 | 0.512 | 0.640 s flat out on retention. At the speed of speech (12 min
+  of narration through the real worker, each from under 60 °C): 0.188 | 0.231 | 0.377 → 0.216 | 0.275 | 0.377 s, the GPU busy 19 → 22 % of the time, the board
+  66 °C both times, no power cut, no drop. An evaluator that decodes flat out does cut the power, after ~3 min, with either
+  search (`openvino-accel.md`): its max values are then void.
 - **whisper-ja-1.5B buys nothing measurable at 2.8× decode**: its long-form char win is
   orthography (reading level ties), its retention win is 760M's one 11-char hallucination, it loses
   FLEURS (digit-free too, 0.0410 vs 0.0351; it writes kanji numerals 一九四〇年) and ties CV; update
   decode p50 0.82-0.86 / p90 1.26 / max 1.52 s; a capped runaway takes 7.4-8.3 s, at the 8 s
-  headroom's edge.
+  headroom's edge. (Its bar is now the 4-beam row; no larger model was measured with beams.)
   fp16 = int8 to the error (retention S19 D31 I0 both) and slower.
 - **Cohere wins short read clips and loses the live domain.** Whole-utterance decodes of the shipped
   silero cuts (+0.4 s pre-pad; a record, no committed harness), kana: retention 0.1081 vs 760M
@@ -714,10 +726,7 @@ Char | kana CER, GPU unless named:
   test p 0.0498), where adoption asked for a Haas win; pooled distance to Cohere Transcribe 2.0's text
   0.2225 vs 760M's 0.2235, nearer on 4 of 7; neither drops speech whole. Haas writes 9 % fewer
   characters.
-- **Refused levers, measured:** beam search on the GPU raises `iremote_tensor.hpp:32 Not
-  Implemented` (timestamps on or off; `repetition_penalty` is also
-  forbidden with beams) at 2026.4.1; from 2026.5.0 it decodes there, its accuracy pre-screened, its speed unmeasured = a queue row
-  (`.agent/deferred.md` → *Beam search on the GPU*); `VAC_CHUNK_S`=0.5 (`--vac-chunk 0.5`) costs reading-level CER on long-form 0.0500 → 0.0608 and
+- **Refused levers, measured under the greedy search:** `VAC_CHUNK_S`=0.5 (`--vac-chunk 0.5`) costs reading-level CER on long-form 0.0500 → 0.0608 and
   CV 0.0468 → 0.0525 (retention gains one event); term biasing (`hotwords`) costs accuracy (Device
   bullet above). Re-open only on a new model release or a genai release that changes one of these.
 - **Re-open sweep to 11-05** (researcher-2; MAIN re-read each deciding anchor at its source): Granite
@@ -729,18 +738,19 @@ Char | kana CER, GPU unless named:
   clips): large-v3 capped at 224 tokens **0.0900** (update p50 0.514 / max 1.46 s) vs turbo
   **0.0882** (0.260 / 0.62 s), deletions ~990 on both → large-v3 REFUSED (user ruling 10-19).
 - **Runaway budget** = a decode forced to its cap (`min_new_tokens`, 11 s retention buffer, GPU,
-  quiet box; `--arms runaway`): 760M 448 tokens 1.4-1.5 s · turbo 4.5 s · 1.5B 7.4-8.3 s · large-v3
+  quiet box; `--arms runaway --num-beams 1`; beams end at their stop token whatever is asked, `ignore_eos` included → at
+  their measured pace per token a full cap costs 760M ~2 s, turbo ~4 s, computed): 760M 448 tokens 1.4-1.5 s · turbo 4.5 s · 1.5B 7.4-8.3 s · large-v3
   7.6-8.4 s (224 tokens 3.7-4.3 s) → GPU mode's two models stay inside the 8 s headroom uncapped
   on a GPU live-stt has to itself; beside another process's GPU benchmark the same spans ran 2-7×
   longer (turbo 12.2 s, past the headroom).
 - **Latency** = `tests/vac_decode_trace_gpu.json` (`build_vac_trace.py --device GPU --out …`;
   `eval_latency.py --trace tests/vac_decode_trace_gpu.json`), `retention_probe`, GPU vs the NPU
-  table below: decode 0.293 / 0.371 / 0.414 · commit lag 1.969 / 3.071 / 6.146 · provisional
-  0.822 / 1.235 / 1.945 · publication 0.804 · voice → SRC 5.087 / 8.052 / 9.581; carry <= −0.53 s on
-  every update (decode < real time throughout); 0 divergences, 0 forced trims; decode = 0.161 s
-  fixed + 3.82 ms/char (`stress_long` 0.196 + 2.91). Recorded at load average ~4: decode cost moves
-  ~20 % with machine state, inside the 2.3× gap. `eval_backpressure.py`
-  replays the NPU trace alone; the GPU's max decode (0.47 s) sits inside the NPU arm's envelope.
+  table below: decode 0.338 / 0.448 / 0.513 · commit lag 1.994 / 2.862 / 5.908 · provisional
+  0.867 / 1.275 / 1.991 · publication 0.859 · voice → SRC 5.077 / 8.205 / 10.309; carry <= −0.49 s on
+  every update (decode < real time throughout); 0 divergences, 0 forced trims; decode = 0.172 s
+  fixed + 4.83 ms/char (`stress_long` 0.172 + 3.35). Decode cost moves
+  ~20 % with machine state, inside the 2× gap. `eval_backpressure.py`
+  replays the NPU trace alone; the GPU's max decode (0.51 s) sits inside the NPU arm's envelope.
 - Regression lock: the `whisper@GPU` replay golden (`long`, device-tagged `GPU`), beside the NPU's.
 - **Not verified (L-004):** a live GPU session on the host (`live-smoke.md` item 10), power and
   thermals (RAPL unreadable), the LID's CPU cost beside GPU decode.
