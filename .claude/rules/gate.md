@@ -110,20 +110,13 @@ under its 5 ms `--durations-min` floor**, so an all-fast suite prints no block �
 replaces whole (`orientation.md`). Its seed ends a minimal spec on the phase line `MAINTAIN: …`, and
 `test_the_spec_lint_step_reads_the_phase_line` demands the finding text, with a clean twin as the
 positive control. Neutralized from a `cp` snapshot of `gate.py`, the step as `true` reddens both
-tests and as `sh -c 'exit 1'` reddens the twin. The pre-refresh `.agent/spec.md` drew 6 findings:
-the Phase line-1 form, 13 Phase history lines, and the three-line `Tasks` pointer (three non-row
-lines plus a last line without the pointer). The template's fence rule skips a fenced block as
-Markdown reads it: a closer repeats the opener's character at least as long, and a backtick line
-whose info string holds a backtick opens nothing. Against the copy before it, on scratch specs
-under gawk and mawk: four defect plants fire on both — the seed's Phase line, a bad Phase line after
-an ordinary closed fence, an unclosed fence swallowing the later sections, and a bad Phase line
-after a backtick line that opens nothing, where the old copy named missing sections instead — and
-three valid twins the old copy reddened pass: a heading-like line inside a four-backtick fence or
-inside a tilde fence that a backtick line cannot close, and valid sections after the backtick line
-that opens nothing. The `Tasks` pointer = a top-level line that is no task row: a last row naming
-`.agent/deferred.md` and an indented sub-line naming it each redden the step where the copy before
-passed both, a `Tasks` without any pointer reddens both copies, and the clean twin passes both, under
-gawk and mawk.
+tests and as `sh -c 'exit 1'` reddens the twin. The template's fence rule skips a fenced block as Markdown reads it: a
+closer repeats the opener's character at least as long, and a backtick line whose info string holds a
+backtick opens nothing; the `Tasks` pointer = a top-level line that is no task row. Proven on scratch
+specs under gawk + mawk: a bad Phase line (bare, after a closed fence, after a backtick line that opens
+nothing), an unclosed fence, a `Tasks` without its pointer, a last row or an indented sub-line naming
+`.agent/deferred.md` in its place each redden the step; a heading-like line inside a four-backtick or
+a tilde fence passes.
 
 ## Law locks (`tests/test_law_consistency.py`)
 

@@ -625,9 +625,8 @@ paths:
   the translator's weights are not ours. **Re-open** on phantom captions from an empty room
   (`live-smoke.md` item 9) — on whisper-large-v3, 3 of 20 decoder self-attention heads carry over
   75 % of non-speech hallucination (Calm-Whisper) — or on a model whose loops the penalty cannot
-  brake. The editor then = Antigravity CLI (`agy`) on Gemini models (user ruling 12-09), on neither
-  layer yet: the agent installs it, its one interactive Google sign-in is the user's. An accepted
-  edit costs the fp32 source, the int8 export, a `cache/NPU` refresh (`openvino-accel.md`) and
+  brake. The editor then = Antigravity CLI (`agy`) on Gemini models (user ruling 12-09), installed +
+  signed in on the container. An accepted edit costs the fp32 source, the int8 export, a `cache/NPU` refresh (`openvino-accel.md`) and
   every pinned CER re-derived.
 - **One unreplicated ambient capture produced nothing at all — before `LeveledVad`, so it says nothing
   about the leveled VAD.** A single 10 min 20 s live capture of handling noise and room ambience

@@ -29,26 +29,14 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
 (remove newline, hard-code wrong model/effort, enable web search) each redden their new lock;
 `cp` restore → green. No real server, account, tool catalog or model latency is exercised.
 
-- **Model `gpt-6.1-terra` + `effort:low`** (user ruling 11-05) — swapped in for `gpt-6-luna` on
-  the screen, confirmation and blind audit in the `gpt-6.1-terra` bullet below. History: `gpt-6-luna`
-  (user ruling on release) was swapped in for `gpt-5.6-luna`,
-  which won the tournament and a clinical re-test: median 1.38 s general / 1.71 s clinical, quality
-  4.83/5, contract 2.00/2, 0 format violations, 0 failed turns. **Effort is near-inert** — <=+0.06/5
-  across low→max for +0.6-1.1 s, and higher effort threw 22.59 s and 15.67 s turns past
-  `TRANSLATE_TIMEOUT_S`=15 → it buys abort risk, not accuracy; measured on 5.6-luna, `low` carried
-  over unmeasured. **The swap A/B**: one warm thread per model, 60 consecutive `caption_trace.json`
-  captions, order alternated per caption — median 1.698 vs 1.696 s, paired −0.060 s `[-0.216,
-  +0.118]`, p90 **1.978 vs 2.908 s**, max 3.409 vs 3.823 s, 0 failed turns, 0 multi-line replies
-  either side; `serviceTier` echoed `priority`. Quality is a one-reader, non-blind read, never a
-  tournament: 6-luna keeps a misrecognised name literal (標柱 → "the marker post") where 5.6-luna
-  repaired it from thread history ("Hyoju"), and applies the sex line to narrative too (a fox
-  becomes "they"), while on the clinical probes it alone held that line (5.6-luna wrote "Mr.
-  Tanaka"). Every other number in this file was measured on 5.6-luna. The superseded Spark default
-  ranked last (paired quality −0.486, 11 format violations, a permanent mid-run thread stall in 2 of
-  4 attempts).
-- **`gpt-6.1-terra` and effort `none` — screened, NOT adopted** (`tests/eval_translator_ab.py`,
+- **Model `gpt-6.1-terra` + `effort:low`** (user ruling 11-05: better Japanese → English than `gpt-6-luna`, no latency
+  difference resolved; evidence = next bullet). **Effort is near-inert** — <=+0.06/5 across low→max for +0.6-1.1 s, and
+  higher effort threw 22.59 s and 15.67 s turns past `TRANSLATE_TIMEOUT_S`=15 → it buys abort risk, not accuracy (measured
+  on `gpt-5.6-luna`, two models back, like every number in this file that names no model). Spark stays out: paired
+  quality −0.486, 11 format violations, a permanent mid-run thread stall in 2 of 4 attempts.
+- **Terra against luna, effort `low` against `none`: no speed win for any arm, a quality win for terra** (`tests/eval_translator_ab.py`,
   codex 0.166.0; 4 arms × 60 JA→EN + 40 EN→JA warm turns, Williams order, 400/400 ok, each arm's
-  model/effort + echoed `priority` checked on the wire). Paired median vs shipped luna:low, JA→EN
+  model/effort + echoed `priority` checked on the wire). Paired median vs luna:low, JA→EN
   (p50 1.640 s, primary): terra:low −0.186 s `[-0.280, -0.096]` (Bonferroni `[-0.312, -0.087]`),
   terra:none −0.157 `[-0.240, -0.005]`, luna:none −0.143 `[-0.221, -0.054]`; EN→JA (p50
   1.754 s): terra:low −0.068 `[-0.296, +0.091]`, terra:none −0.012 `[-0.301, +0.115]`, luna:none
