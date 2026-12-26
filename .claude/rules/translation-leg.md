@@ -229,9 +229,9 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   - Second try, on turns refused that night: terra again, same thread p50 12.2 s, none under 9.5 (n 21) · terra, fresh thread 0 of 24 inside 20 s ·
     **luna, same thread 21 of 21, p50 1.7 | max 2.1 s** · `gpt-6.2-sol` as fast, but capped itself (8 of 65 turns), luna never (117).
   - **codex keeps quiet about a wait of 10 s or less** (no `error` note; its log: 16 of 68 refused turns, delays 1-10 s, near the end of a
-    minute whose earlier refusals had names) and the caption then waited 4-13 s for terra → for `TRANSLATE_CAP_S`=60 after a named refusal a turn
-    silent for `TRANSLATE_SILENCE_S`=3.5 goes to luna too. Outside that minute nothing is cut short: of 1,356 live turns 1-3 % took over 4 s,
-    0.4 % over 6. A reply arrives whole → no earlier sign that a turn is alive.
+    minute whose earlier refusals had names) and the caption then waited 4-13 s for terra → a turn silent for `TRANSLATE_SILENCE_S`=6 goes to luna
+    too, for `TRANSLATE_CAP_S`=60 after a named refusal one silent for `TRANSLATE_CAPPED_SILENCE_S`=3.5. 6 s = what 5 of 1,356 live turns passed
+    (7.8-13.6 s); 1-3 % passed 4 s. A reply arrives whole → no earlier sign that a turn is alive.
   - Shipped, real server, the same cap, a caption each 4 s: 60 of 60 translated, 25 by luna, p50 1.86 | p90 3.43 | max 5.75 s
     (named refusals alone: p90 4.55 | max 5.99, one silent wait in the next run 10.8).
   - Every caption asks terra first: a named refusal costs ~0.15 s, so no state guesses when the cap lifts. Both models refusing = one strike; the account's

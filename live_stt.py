@@ -295,12 +295,14 @@ TRANSLATE_SERVICE_TIER = "priority"
 # again: 70 of 101 captions of one session stayed untranslated. codex names the refusal
 # 0.2-0.6 s into the turn, and luna answered 21 of 21 such captions within 2.1 s.
 TRANSLATE_BACKUP_MODEL = "gpt-6-luna"
-# codex names a refusal only where it will wait over 10 s. A shorter wait passes in silence and
-# held a caption for up to 13 s; it comes near the end of a minute whose refusals had names. So
-# for TRANSLATE_CAP_S after a named one, a turn silent this long goes to the backup as well: 97 %
-# of the turns nobody refused have answered by then.
-TRANSLATE_SILENCE_S = 3.5
-TRANSLATE_CAP_S = 60.0  # the window the turns are counted over
+# codex names a refusal only where it will wait over 10 s; a shorter wait passes in silence and
+# held a caption for up to 13 s. So a turn silent this long goes to the backup as well: of 1,356
+# live turns five took longer, 7.8-13.6 s.
+TRANSLATE_SILENCE_S = 6.0
+# Within TRANSLATE_CAP_S (the window the turns are counted over) of a named refusal, silence is
+# most likely the next one, and 97 % of the turns nobody refused have answered by then.
+TRANSLATE_CAPPED_SILENCE_S = 3.5
+TRANSLATE_CAP_S = 60.0
 TRANSLATE_TIMEOUT_S = 15.0  # per caption, the backup's turn included
 CODEX_CONTROL_TIMEOUT_S = 10  # initialize + thread/start; turns use TRANSLATE_TIMEOUT_S
 TRANSLATE_MAX_FAILURES = 3  # consecutive failures -> disable, then bounded recovery
@@ -2200,19 +2202,21 @@ class CodexTranslator:
         second, so nothing has to guess when the cap lifts.
         """
         capped = time.monotonic() - self._refused_at < TRANSLATE_CAP_S
+        patience = TRANSLATE_CAPPED_SILENCE_S if capped else TRANSLATE_SILENCE_S
         try:
-            async with asyncio.timeout(TRANSLATE_SILENCE_S if capped else None):
+            async with asyncio.timeout(patience):
                 return await self._turn(text)
         except ModelRefused as e:
             self._refused_at = time.monotonic()
-            self.refused_turns += 1
-            if self.refused_turns == 1:
-                logger.warning("%s; %s translates what it refuses", e, self.backup)
+            why = str(e)
         except TimeoutError:
             # A turn codex never named cannot be ended: the next one could be steered into it.
             if not self._active_leg.unfinished:
                 raise
-            self.refused_turns += 1
+            why = f"{TRANSLATE_MODEL} left a turn unanswered for {patience:g} s"
+        self.refused_turns += 1
+        if self.refused_turns == 1:
+            logger.warning("%s; %s translates what it refuses", why, self.backup)
         if self._active_leg.unfinished:  # codex still holds the refused turn, to retry it
             await self._abort_turn()
         return await self._turn(text, model=self.backup)
@@ -2991,6 +2995,8 @@ async def _vac_segments(
     chunk_samples = int(VAC_CHUNK_S * SAMPLE_RATE)
     backlog_samples = int(VAC_BACKLOG_S * SAMPLE_RATE)
     lid_min_samples = int(LID_MIN_SECONDS * SAMPLE_RATE)
+    closing_samples = int(VAD_MIN_SILENCE_S * SAMPLE_RATE)
+    flush = False
     # An open utterance IS its processor: `processor is not None` is the whole
     # speaking state, so no separate flag can drift out of sync with it (and the
     # buffer's non-None-ness stays provable at every use site).
@@ -3137,7 +3143,12 @@ async def _vac_segments(
     async def finalize() -> None:
         """Close the open utterance: flush its tail, then publish what remains."""
         nonlocal processor, pending, published, cut_mark, label, token, marked
-        await update(final=True)
+        assert processor is not None
+        # A cut can land inside the silence that closes the utterance. What it leaves holds
+        # no speech, and whisper makes a caption of it all the same ("Thank you.", はい。).
+        silence = published and not flush and consumed - piece_start <= closing_samples
+        if processor.previous or not silence:
+            await update(final=True)
         # Sub-2 s utterances cannot be scored; longer ones can abstain too.
         # Acceptance gates the label, never the caption: publish held + marked.
         rest = utterance[published:]

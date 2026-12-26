@@ -694,7 +694,7 @@ def _limits(monkeypatch: pytest.MonkeyPatch) -> list[tuple[float | None, asyncio
     return limits
 
 
-def test_a_silent_turn_goes_to_the_backup_only_near_a_named_refusal(
+def test_a_silent_turn_goes_to_the_backup_sooner_near_a_named_refusal(
     monkeypatch: pytest.MonkeyPatch,
 ):
     """codex names no refusal it waits out within 10 s: the caption waited up to 13 s for it."""
@@ -711,45 +711,44 @@ def test_a_silent_turn_goes_to_the_backup_only_near_a_named_refusal(
             proc.stdout.feed_data(_note("item/completed", thread, turn, turn))
             proc.stdout.feed_data(_note("turn/completed", thread, turn, ""))
 
-        async def caption() -> asyncio.Task[str]:
+        def caption() -> asyncio.Task[str]:
             return asyncio.create_task(t._translate("発話。", "ja"))
 
-        try:
-            task = await caption()  # nothing refused yet: a slow turn is only slow
-            await answered("slow")
-            assert await _result(task) == "slow"
+        async def silent(turn: str) -> None:
+            nonlocal after
+            task = caption()
+            after, thread = await _answer_turn(t, proc, turn, after)
+            while t._active_leg.unfinished != (thread, turn):
+                await asyncio.sleep(0)
+            limits[-1][1].reschedule(asyncio.get_running_loop().time())
+            proc.stdout.feed_data(_ended(thread, turn))
+            await answered(f"after {turn}")
+            assert await _result(task) == f"after {turn}"
 
-            task = await caption()
+        try:
+            await silent("silent-1")  # no refusal known: the longer patience
+
+            task = caption()
             after, thread = await _answer_turn(t, proc, "named", after)
             proc.stdout.feed_data(_refusal("retried", thread, "named", RATE_LIMIT))
             proc.stdout.feed_data(_ended(thread, "named"))
-            await answered("backup-1")
-            assert await _result(task) == "backup-1"
+            await answered("backup")
+            assert await _result(task) == "backup"
 
-            task = await caption()
-            after, thread = await _answer_turn(t, proc, "silent", after)
-            while t._active_leg.unfinished != (thread, "silent"):
-                await asyncio.sleep(0)
-            limits[-1][1].reschedule(asyncio.get_running_loop().time())
-            proc.stdout.feed_data(_ended(thread, "silent"))
-            await answered("backup-2")
-            assert await _result(task) == "backup-2"
+            await silent("silent-2")
 
             t._refused_at -= live_stt.TRANSLATE_CAP_S  # the minute is over
-            task = await caption()
-            await answered("later")
-            assert await _result(task) == "later"
+            task = caption()
+            await answered("own")
+            assert await _result(task) == "own"
         finally:
             await _stop_reader(reader_task)
         first, backup = live_stt.TRANSLATE_MODEL, live_stt.TRANSLATE_BACKUP_MODEL
-        assert [m for _, m in _models(proc)] == [first, first, backup, first, backup, first]
-        assert [seconds for seconds, _ in limits] == [
-            None,
-            None,
-            live_stt.TRANSLATE_SILENCE_S,
-            None,
-        ]
-        assert (t._failures, t.refused_turns) == (0, 2)
+        assert [m for _, m in _models(proc)] == [first, backup] * 3 + [first]
+        usual, near = live_stt.TRANSLATE_SILENCE_S, live_stt.TRANSLATE_CAPPED_SILENCE_S
+        assert [seconds for seconds, _ in limits] == [usual, usual, near, usual]
+        assert near < usual < live_stt.TRANSLATE_TIMEOUT_S / 2  # the backup's turn fits as well
+        assert (t._failures, t.refused_turns) == (0, 3)
 
     asyncio.run(scenario())
 

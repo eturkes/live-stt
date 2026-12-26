@@ -290,6 +290,69 @@ def test_on_segment_keeps_one_whole_raw_observation_per_utterance(
     assert "".join(run.commits) == run.raw[0]
 
 
+class _Phantom(_Recognizer):
+    """Whisper on audio without speech: a stock reply of its own."""
+
+    def decode_segments(self, samples, language=None):
+        if not np.any(samples):
+            return "はい。", [Segment(0.0, len(samples) / live_stt.SAMPLE_RATE, "はい。")]
+        return super().decode_segments(samples, language)
+
+
+def _quiet_end(
+    monkeypatch: pytest.MonkeyPatch, labels: Sequence[str], quiet: int, closing_s: float
+) -> _Run:
+    """`quiet` half-second blocks of silence before the one that closes the utterance."""
+    monkeypatch.setattr(live_stt, "VAD_MIN_SILENCE_S", closing_s)
+    rec = _Phantom([*labels, *[""] * quiet])
+    pcm = np.full(WINDOW, len(labels) + 1, dtype=np.float32)
+    real = np.full
+
+    def full(shape, value, dtype=None):  # silent blocks hold zeros, not the label of nothing
+        return np.zeros(shape, dtype) if value > len(labels) else real(shape, value, dtype)
+
+    assert pcm.any()
+    with monkeypatch.context() as patch:
+        patch.setattr(np, "full", full)
+        return _drive(patch, [*labels, *[""] * quiet], recognizer=rec)
+
+
+def test_generated_silence_after_the_last_cut_never_costs_speech_nor_becomes_a_caption(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rng = random.Random(20261227)  # noqa: S311 — repeatable generated inputs
+    seen = {True: 0, False: 0}
+    for case in range(80):
+        labels = [rng.choice("あいうえおかきくけこ") for _ in range(rng.randrange(4, 14))]
+        quiet, closing_s = rng.randrange(1, 3), rng.choice((0.5, 1.0))
+        run = _quiet_end(monkeypatch, labels, quiet, closing_s)
+
+        _trimmed(run)
+        spoken = "".join(_texts(run))
+        cut_at_the_end = run.processors[-1].offset_s == len(labels) * 0.5
+        # Nothing but silence is left then, and only where the silence that closed the
+        # utterance spans all of it does the detector vouch for that.
+        spent = (quiet + 1) * 0.5 <= closing_s
+        phantom = "はい。" if cut_at_the_end and not spent else ""
+        assert spoken == "".join(labels) + phantom, (case, quiet, closing_s)
+        assert run.raw == [spoken]
+        seen[spent] += cut_at_the_end
+    assert min(seen.values()) >= 8
+
+
+def test_a_word_the_last_cut_left_behind_is_still_decoded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(live_stt, "VAD_MIN_SILENCE_S", 1.0)
+    # The last block triggers a cut before its own word, which that decode has heard once.
+    closed = _drive(monkeypatch, CLEAN[:7])
+    assert closed.processors[-1].retained == CLEAN[6]
+    assert "".join(_texts(closed)) == "".join(CLEAN[:7])
+
+    # At Ctrl+C no silence closed the utterance: its last quarter second can hold a word.
+    stopped = _drive(monkeypatch, [*CLEAN, ""], close=False, tail="け")
+    _trimmed(stopped)
+    assert "".join(_texts(stopped)) == "".join(CLEAN) + "け"
+
+
 def test_numbers_are_gapless_once_only_across_pieces_and_utterances(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

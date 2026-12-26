@@ -820,6 +820,14 @@ Char | kana CER, GPU unless named:
   concatenate to it). Two-way publishes nothing while the label is unaccepted, releases everything
   settled at acceptance, discards it on a token rebuild, and publishes a never-accepted utterance
   whole under `<!>`.
+- **What a cut leaves inside the closing silence is never decoded** (`finalize`). A trim can cut at the end of the last word
+  while the detector still counts `VAD_MIN_SILENCE_S`: the ≤ 0.5 s left is the silence that closed the utterance, and whisper
+  made a caption of it — `Thank you.`, `はい。`, `you` — with a translation turn of its own, at every level (a hearer above
+  Local answers nothing, so the local phantom stood in). Two conditions keep speech: the detector closed the utterance (a stop
+  can fall inside a word) + the trimming decode heard nothing past its cut. Two-way leg of `eval_levels.py` (60 FLEURS
+  clips, digital silence between), NPU: 99 → 94 pieces, the 5 gone = 5 of its 7 phantoms (the other two = the detector opening on a clip's noise);
+  narration: 0 such remainders in 101 pieces; saved live sessions: 113 of 22,582 captions are `はい` | `うん` within a second of the line
+  before, the true ones included = the most it can touch. Locks: `tests/test_split_publication.py`.
 - **A piece is screened per released segment, then as one line.** Screened whole, one trim releasing
   a loop segment and a clean one dropped both (tester-1: `繰り返し`×12 + a sentence), and so did the
   speech-end remainder of a final decode ending in a loop at the token cap. `_trim` appends each
