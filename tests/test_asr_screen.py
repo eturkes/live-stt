@@ -1,4 +1,4 @@
-"""eval_asr_screen's `--cache-dir`: the private compile cache an export re-qualifies on.
+"""eval_asr_screen: its decode keywords, its loop count and its compile cache.
 
 A cache hit hides the compiler (`openvino-accel.md`), so a re-exported model must
 compile into an empty cache, never into the shared one the shipped weights warm.
@@ -6,8 +6,11 @@ compile into an empty cache, never into the shared one the shipped weights warm.
 
 from __future__ import annotations
 
+import json
 import sys
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 import live_stt
@@ -40,6 +43,88 @@ def dry_screen(monkeypatch, tmp_path):
         return seen
 
     return run
+
+
+def _screen(monkeypatch, extra, text="はい。"):
+    """The real Screen + engine over a fake pipeline: (screen, the keywords of each decode)."""
+    decodes = []
+
+    class Pipeline:
+        def __init__(self, *_args, **_keywords):
+            pass
+
+        def generate(self, _samples, **keywords):
+            decodes.append(keywords)
+            return SimpleNamespace(texts=[text], chunks=[])
+
+    monkeypatch.setitem(sys.modules, "openvino_genai", SimpleNamespace(WhisperPipeline=Pipeline))
+    monkeypatch.setattr(live_stt.Path, "mkdir", lambda *_args, **_keywords: None)
+    return screen.Screen(live_stt.Path("m"), "GPU", extra, None), decodes
+
+
+def test_beams_decode_as_shipped_but_for_the_penalty_the_library_forbids(monkeypatch):
+    samples = np.zeros(16000, dtype=np.float32)
+    shown = {}
+    for name, extra in (("greedy", {}), ("beams", {"num_beams": 4})):
+        arm, decodes = _screen(monkeypatch, extra)
+        assert arm.whole(samples, "ja")[0] == "はい。"
+        (shown[name],) = decodes
+    penalty = shown["greedy"].pop("repetition_penalty")
+    assert penalty == live_stt.ASR_REPETITION_PENALTY
+    assert shown["beams"].pop("num_beams") == 4
+    assert shown["beams"] == shown["greedy"]
+
+
+@pytest.mark.parametrize(
+    ("text", "loops"),
+    [("はい。", 0), ("あ" * 60, 2), ("Yes, " * 20, 2), ("Thank you for watching this video.", 0)],
+)
+def test_a_runaway_text_counts_as_a_loop_in_either_path(monkeypatch, text, loops):
+    arm, _ = _screen(monkeypatch, {}, text)
+
+    async def rows(*_args):
+        return [{"text": text}, {"text": "そうです。"}]
+
+    monkeypatch.setattr(screen.replay, "_run_recognizer", rows)
+    arm.whole(np.zeros(1, dtype=np.float32), "ja")
+    arm.vac(np.zeros(1, dtype=np.float32), "ja")
+    assert arm.loops == loops
+
+
+def test_the_width_asked_for_decodes_and_each_arm_reports_its_own_loops(
+    dry_screen, monkeypatch, tmp_path
+):
+    asked = []
+
+    class Screen:
+        def __init__(self, _model, _device, extra, _terms):
+            asked.append(extra)
+            self.loops = 0
+
+    def run_arm(arm, one, *_args):
+        one.loops += len(arm)
+        return {}
+
+    monkeypatch.setattr(screen, "Screen", Screen)
+    monkeypatch.setattr(screen, "run_arm", run_arm)
+    monkeypatch.setattr(screen, "pinned_wavs", lambda: None)
+    out = tmp_path / "out.json"
+    arms = "retention,long_form"
+    dry_screen("--device", "GPU", "--num-beams", "4", "--arms", arms, "--json", str(out))
+    assert asked == [{"num_beams": 4}]
+    report = json.loads(out.read_text())
+    assert report["extra"] == {"num_beams": 4}
+    assert {arm: report[arm]["loops"] for arm in arms.split(",")} == {
+        "retention": 9,
+        "long_form": 9,
+    }
+
+
+@pytest.mark.parametrize("flags", [("--num-beams", "1", "--device", "GPU"), ("--num-beams", "2")])
+def test_a_beam_width_nothing_decodes_is_refused(dry_screen, capsys, flags):
+    with pytest.raises(SystemExit):
+        dry_screen(*flags)
+    assert "beams" in capsys.readouterr().err
 
 
 def test_the_model_compiles_into_the_cache_dir_named(dry_screen, tmp_path):

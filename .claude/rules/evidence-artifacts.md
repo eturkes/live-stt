@@ -277,6 +277,10 @@ because they replay committed traces — a fresh clone runs them in under a seco
   byte-identically to the screen's: `--device NPU` gives the shipped row, `cvw` the CV300 column, `cv` the 1.5B row's VAC pair, `--vac-chunk 0.5` the cadence
   refusal, `envac` (+ `--max-new-tokens 224` for large-v3) the English refusal, `fleurs`' English
   half the whole-clip English line, `terms --terms off|learner|seed` the term-biasing bullet.
+  **`--num-beams N`** (GPU or CPU, the NPU has none) decodes by beam search without `repetition_penalty`,
+  which openvino-genai forbids beside it; each arm therefore counts its `loops`, the texts `caption_defect`
+  drops as runaways. `test_asr_screen.py` holds the keywords, the count + the width's way to the decoder
+  (9 of 9 mutants red).
   **Not covered:** the Qwen3-ASR and Cohere rows and Cohere's VAD-utterance arm (non-whisper
   pipelines) stay records with no committed harness, a port unqueued (user ruling). Decode times
   and `runaway` spans are wall-clock and only the CER cells are pinned: beside another process's
@@ -561,7 +565,7 @@ uv run python tests/eval_playback_routing.py [--e2e pinned|probe|two-way] [--asr
                                                         # --playback routing, no hw (--e2e probe:
                                                         # + soundfile/pyarrow pins; two-way: soundfile)
 uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/eval_playback_silence.py [--arms ZNVW]
-uv run --with pykakasi==2.3.0 python tests/eval_asr_screen.py --model DIR --device D [--arms A]  # GPU screen
+uv run --with pykakasi==2.3.0 python tests/eval_asr_screen.py --model DIR --device D [--arms A] [--num-beams N]  # GPU screen
 uv run python tests/build_caption_trace.py              # raw utterances over all six sections, ~8 min
 uv run python tests/build_retention_probe.py            # rebuild the pause-free retention probe
 uv run python tests/gen_replay_goldens.py               # regenerate goldens after a pipeline change

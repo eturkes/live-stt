@@ -31,6 +31,9 @@ parquet (`fetch_real_clips.py`), each cut to 16 kHz with 0.5 s pads and a -60 dB
 dither, then PCM16 -- the measured input, byte for byte; the retention probe and the
 narration sections are hash-checked against their manifests.
 
+Each arm also counts its `loops`: texts the live caption screen drops as runaways, which
+beam search (`--num-beams`) decodes without the penalty that brakes them.
+
 On-demand, never a gate step: gitignored weights, corpora and minutes to an hour
 of accelerator time per model. Both prelude halves first (`openvino-accel.md`);
 `<intel-accel>` = the NPU driver farm dir the user-level OpenVINO doc names. Screen-only
@@ -42,8 +45,8 @@ the shared one belongs to the shipped weights (`openvino-accel.md`).
         uv run --no-sync --with pykakasi==2.3.0 \\
         [--with soundfile==0.14.0 --with pyarrow==26.0.0] \\
         python tests/eval_asr_screen.py --model DIR --device NPU|GPU \\
-        [--arms a,b] [--terms ARM] [--max-new-tokens N] [--vac-chunk S] [--json F] \\
-        [--cache-dir D]
+        [--arms a,b] [--terms ARM] [--max-new-tokens N] [--num-beams N] \\
+        [--vac-chunk S] [--json F] [--cache-dir D]
 """
 
 from __future__ import annotations
@@ -280,6 +283,8 @@ class _Pipeline:
             self._fresh = False
         if self.hotwords:
             keywords["hotwords"] = self.hotwords
+        if "num_beams" in self._extra:
+            del keywords["repetition_penalty"]  # openvino-genai forbids it beside beams
         return self._pipeline.generate(samples, **keywords, **self._extra)
 
     def utterance_closed(self) -> None:
@@ -293,6 +298,7 @@ class Screen:
             if terms in (None, "off")
             else _BiasedContext(TERMS_SEED if terms == "seed" else "")
         )
+        self.loops = 0  # decoded texts the live caption screen would drop as runaways
         self.rec = live_stt.WhisperEngine(model, device)
         self.pipeline = _Pipeline(self.rec._pipeline, extra, self.context)
         self.rec._pipeline = self.pipeline  # type: ignore[assignment]
@@ -300,7 +306,13 @@ class Screen:
     def whole(self, samples: np.ndarray, lang: str) -> tuple[str, float]:
         started = time.perf_counter()
         text, _ = self.rec.decode_segments(samples, language=lang)
-        return text, time.perf_counter() - started
+        took = time.perf_counter() - started
+        self._count_loops([text])
+        return text, took
+
+    def _count_loops(self, texts: list[str]) -> None:
+        # Under "en" the screen applies its loop rule alone, whatever the text's language.
+        self.loops += sum(live_stt.caption_defect(text, "en") is not None for text in texts)
 
     def vac(self, samples: np.ndarray, lang: str) -> tuple[str, list[tuple[float, bool]]]:
         """One run of the real worker; the decodes it charged, final or not."""
@@ -319,6 +331,7 @@ class Screen:
                 )
         finally:
             live_stt.ASR_LANGUAGE = held
+        self._count_loops([row["text"] for row in rows])
         return "".join(row["text"] for row in rows), decodes
 
 
@@ -407,7 +420,10 @@ def headline(arm: str, row: dict) -> str:
         )
     timing = row["update"] if "update" in row else row["decode"]
     extra = f"  names {row['names']}  trusted {row['trusted_end']}" if arm == "terms" else ""
-    return f"{cell(row)}  N={row['N']}  p50 {timing['p50']} max {timing['max']} s{extra}"
+    return (
+        f"{cell(row)}  N={row['N']}  p50 {timing['p50']} p90 {timing['p90']} "
+        f"max {timing['max']} s{extra}"
+    )
 
 
 def main() -> None:
@@ -417,6 +433,7 @@ def main() -> None:
     ap.add_argument("--arms", default="fleurs,retention,long_form,cv,cvw,envac")
     ap.add_argument("--terms", choices=("off", "learner", "seed"), default="learner")
     ap.add_argument("--max-new-tokens", type=int, help="cap every decode (large-v3's EN arm: 224)")
+    ap.add_argument("--num-beams", type=int, help="beam search, without the repetition penalty")
     ap.add_argument("--vac-chunk", type=float, help=f"VAC cadence in s ({live_stt.VAC_CHUNK_S})")
     ap.add_argument("--json", type=Path, help="write every hypothesis + score here")
     ap.add_argument("--cache-dir", type=Path, help="compile here, not the shared OpenVINO cache")
@@ -429,6 +446,8 @@ def main() -> None:
         ap.error("run the terms arm alone: its session context would bias every other arm")
     if "terms" in arms and args.device == "NPU":
         ap.error("the terms arm needs hotwords, and the NPU rejects them")
+    if args.num_beams is not None and (args.num_beams < 2 or args.device == "NPU"):
+        ap.error("beams = 2 or more, and the NPU has no beam search")
     if args.vac_chunk is not None:
         live_stt.VAC_CHUNK_S = args.vac_chunk
     if args.cache_dir is not None:
@@ -448,7 +467,8 @@ def main() -> None:
     if {"long_form", "terms"} & set(arms):
         inputs["sections"] = pinned_wavs()
 
-    extra = {} if args.max_new_tokens is None else {"max_new_tokens": args.max_new_tokens}
+    asked = {"max_new_tokens": args.max_new_tokens, "num_beams": args.num_beams}
+    extra = {name: value for name, value in asked.items() if value is not None}
     report = {
         "model": str(args.model),
         "device": args.device,
@@ -463,9 +483,11 @@ def main() -> None:
         screen = Screen(args.model, args.device, extra, args.terms if "terms" in arms else None)
         for arm in arms:
             started = time.perf_counter()
-            report[arm] = run_arm(arm, screen, kana, inputs)
+            screen.loops = 0
+            report[arm] = {**run_arm(arm, screen, kana, inputs), "loops": screen.loops}
             print(
-                f"{arm:9s} {headline(arm, report[arm])}  ({time.perf_counter() - started:.0f} s)",
+                f"{arm:9s} {headline(arm, report[arm])}  loops {screen.loops}  "
+                f"({time.perf_counter() - started:.0f} s)",
                 flush=True,
             )
             if args.json:
