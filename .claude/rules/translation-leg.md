@@ -405,10 +405,9 @@ separate from these two committed lag records.
   exposes `caption_cadence_proxy`, `null` under two-way's independent language counters. A
   transcript cannot separate a rotation from an ordinary slow turn; `_recover` resets each
   repaired `leg.turns`, and the failed turns' counter effects are unrecorded.
-- **`_probe` IS live-validated; `_respawn` is not.** The 3-strike arm fired on a real mic and
-  restored the leg on attempt 1, 6 s from disable to restore against its 5.5 s bench number, with
-  TGT lines resuming below the marker pair. `_respawn` has still never fired outside the bench and
-  keeps its L-004 debt and its bench number.
+- **Both recovery arms work outside the bench.** `_probe` fired on a real mic: restored on attempt 1, 6 s from
+  disable to restore against its 5.5 s bench number, `TGT` lines resuming below the marker pair. `_respawn` on the
+  host (`eval_live_session.py`, codex killed): restored on attempt 1, 3.7 s after the next caption, which keeps its `TGT`.
 
 ## What the target lag is made of — 300 real turns through the app-server
 

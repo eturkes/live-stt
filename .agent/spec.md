@@ -324,12 +324,6 @@ Detail → `.claude/rules/`, which each `D-###` names.
 
 ## Tasks
 
-- [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; every
-  measurement, command, unasked question + the final-message list = `.scratch/q1226/STATE.md`
-  - The user's rulings of 12-26 night: playback restart after 3 s (landed); the microphone's level history 10 → 3 s (landed); the
-    laptop free for the three acceptance runs that night, results in `.scratch/q1226/` (`best`, `cohere-gpu`, `medium`, `beam-*`);
-    a 10 min recording of the empty room through its microphone, deleted after; the live-smoke items an agent can
-    drive on the host = the agent's.
 - [ ] **1** Live-mic validation pass
   - User-only (L-004): a person, a room, a plug; the rest passes on the host. Accept → `.agent/deferred.md` →
     *Live-mic validation pass*: the user reports, each item landing verified or defective.

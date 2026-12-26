@@ -183,7 +183,6 @@ live run has measured (item 2).
 TGT stopping while SRC continues is the sanctioned source-only degrade (D-009); the transcript marker names
 which trigger fired, and a `-- translation restored: codex app-server probed|respawned` marker below
 it means the leg came back and names the arm (`translation-leg.md`). One caption's TGT arriving ~5-6 s
-late right after a disable marker is that recovery working, not a stall. **The probe arm is now
-live-validated** — it fired on 2026-09-18 and restored the leg on attempt 1, 6 s from disable to
-restore — so the shape to expect below a restore marker is a few `-- translation skipped (stale): <n>`
+late right after a disable marker is that recovery working, not a stall. The shape to expect
+below a restore marker is a few `-- translation skipped (stale): <n>`
 lines for the captions that waited out the outage, then paired SRC/TGT again.
