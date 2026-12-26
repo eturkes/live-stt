@@ -145,8 +145,9 @@ library, accelerator prelude or model loads inside this check.
 
 **The firmware answers heat by cutting the whole chip from 20 W to 6 W for ~110 s.** On AC in the `performance`
 profile (the user's `power-toggle` services hold it there) the long-term limit (MMIO RAPL, `POWER_LIMIT_FILE`)
-falls when the board sensor SEN1 (`thermal_zone1`) reads 72-75 °C, the package 90-97 °C, and returns at 61-62 °C:
-75-127 s of full power, 108-119 s of cut, over and over while other programs work. **A low load is enough**:
+falls when the board sensor SEN1 (the thermal zone of that `type`: each boot numbers the zones anew) reads
+72-75 °C, the package 90-97 °C, and returns at 61-62 °C: 75-127 s of full power, 108-119 s of cut, over and
+over while other programs work. **A low load is enough**:
 one onset came at load 2.3, one busy process beside a live-stt session. Inside a cut: cores 400 MHz, package
 6 W, NPU 650 MHz and 100 % busy, decoder step 4 → 199 ms, encoder 0.6 → 34.6 s.
 `tests/eval_power_cut.py` over 420 s of it: 176 decodes at full power p50 0.88 | max 1.80 s, 10 inside a cut

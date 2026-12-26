@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import math
 import random
 import threading
 import time
@@ -88,17 +89,25 @@ def test_a_decode_belongs_to_the_cut_it_overlaps():
     assert reproducer.onsets(limits) == [73.0]
 
 
+def _zones(root, temperatures):
+    """The kernel's thermal zones, numbered in the order given."""
+    for number, (name, milli_c) in enumerate(temperatures.items(), 1):
+        (zone := root / f"thermal_zone{number}").mkdir()
+        (zone / "type").write_text(f"{name}\n")
+        (zone / "temp").write_text(f"{milli_c}\n")
+
+
 def test_a_watched_run_knows_its_cut_and_leaves_no_thread(monkeypatch, tmp_path):
-    limit, sensor = tmp_path / "limit", tmp_path / "sensor"
+    limit = tmp_path / "limit"
     monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", limit)
-    monkeypatch.setattr(reproducer, "SENSOR", sensor)
+    monkeypatch.setattr(reproducer, "THERMAL", tmp_path)
+    _zones(tmp_path, {"INT3400 Thermal": 20000, "SEN1": 73050, "SEN2": 58050})
     before = threading.active_count()
     with reproducer.watch() as limits:  # another machine: no such file
         assert threading.active_count() == before
     assert limits == [] and not reproducer.cut_during(limits, 0.0, time.monotonic())
 
     limit.write_text(f"{CUT}\n")
-    sensor.write_text("73050\n")
     begin = time.monotonic()
     with reproducer.watch() as limits:
         while not limits:
@@ -106,3 +115,14 @@ def test_a_watched_run_knows_its_cut_and_leaves_no_thread(monkeypatch, tmp_path)
     assert threading.active_count() == before
     assert limits[0][1:] == (6.0, 73.05)
     assert reproducer.cut_during(limits, begin, time.monotonic())
+
+
+@pytest.mark.parametrize("place", range(3))
+def test_the_board_sensor_is_found_by_name_wherever_the_boot_numbered_it(
+    monkeypatch, tmp_path, place
+):
+    monkeypatch.setattr(reproducer, "THERMAL", tmp_path)
+    assert math.isnan(reproducer.board_c())  # another machine
+    others = [("INT3400 Thermal", 20000), ("SEN2", 58050)]
+    _zones(tmp_path, dict([*others[:place], ("SEN1", 62050), *others[place:]]))
+    assert reproducer.board_c() == 62.05

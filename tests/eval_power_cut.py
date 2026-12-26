@@ -32,7 +32,8 @@ import replay  # noqa: E402
 from tests.eval_retention import ENGINE, NPU_LOCK, WAV  # noqa: E402
 
 SLOW_S = 3.5
-SENSOR = Path("/sys/class/thermal/thermal_zone1/temp")  # SEN1, the board sensor that trips
+THERMAL = Path("/sys/class/thermal")
+SENSOR = "SEN1"  # the board sensor that trips
 
 
 def burn():
@@ -40,10 +41,18 @@ def burn():
         pass
 
 
+def board_c() -> float:
+    """The board sensor's temperature; nan without one. Each boot numbers the zones anew."""
+    for zone in THERMAL.glob("thermal_zone*"):
+        if (zone / "type").read_text().strip() == SENSOR:
+            return int((zone / "temp").read_text()) / 1e3
+    return float("nan")
+
+
 def sample(limits: list[tuple[float, float, float]], stop: threading.Event) -> None:
     while not stop.wait(0.2):
         watts = int(live_stt.POWER_LIMIT_FILE.read_text()) / 1e6
-        limits.append((time.monotonic(), watts, int(SENSOR.read_text()) / 1e3))
+        limits.append((time.monotonic(), watts, board_c()))
 
 
 @contextmanager

@@ -341,9 +341,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
-- [ ] **7** Heat sensor named by its number
-  - Agent-fundable; accept → `.agent/deferred.md` → *Heat sensor named by its number*.
-- [ ] **8** Speech the detector misses at the microphone
+- [ ] **7** Speech the detector misses at the microphone
   - Agent-fundable up to a ruling; accept → `.agent/deferred.md` → *Speech the detector misses at the microphone*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.

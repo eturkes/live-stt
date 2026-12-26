@@ -81,14 +81,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
 
-7. **Heat sensor named by its number** — `tests/eval_power_cut.py` read `thermal_zone1` as SEN1; since the boot
-   of 12-26 that zone is `INT3400`, a constant 20 °C, and SEN1 is `thermal_zone2`: the kernel numbers the zones
-   anew at each boot. The void verdicts of `eval_levels.py` + `eval_cohere_gpu.py` read the power limit and
-   stand; the temperature they record and "started under 63 °C" (the row above on cloud hearing) were blind. Tier `data`.
-   **Accept:** the reading comes from the zone whose `type` is SEN1 whatever its number (a test with SEN1 at
-   three places, red on the numbered path), agrees with that zone on this machine, and no rule names a zone by number.
-
-8. **Speech the detector misses at the microphone** — silero's recurrent state after loud speech holds a quiet
+7. **Speech the detector misses at the microphone** — silero's recurrent state after loud speech holds a quiet
    talker under the threshold at the right gain (found on `--playback`, where a silence now offers the moment to
    restart it): behind 30 s of −60 dBFS room noise at the microphone's gain, one of three quiet clips keeps 7 windows
    over the threshold against 65 from a clean state. A room never falls silent, so the playback rule cannot act there. What it
