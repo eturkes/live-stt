@@ -252,7 +252,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   CER change on 300 clean clips (0.1131 → 0.1113, CI spans 0); shipped as the correctness fix
   (`asr-pipeline.md`).
 - silero hears a LEVELED copy of each window (`LeveledVad`, user ruling 10-09): gain toward
-  `VAD_TARGET_DBFS`=−25 off the p90 window RMS of the last 10 s, capped at 16×; whisper, ring, LID
+  `VAD_TARGET_DBFS`=−25 off the p90 window RMS of the last 3 s (user ruling 12-26: at 10 s a quiet talker after a loud
+  one went unheard), capped at 16×; whisper, ring, LID
   and `--save-audio` keep raw audio. A quiet far-field meeting had opened the VAD on 124 of 2,672 s.
   Gain stays exactly 1.0 on all 21 pinned clips; the FLEURS LID census re-cut under it (user ruling:
   regenerate), 0 false routes at 2 s. A quiet empty room is unmeasured (`live-smoke.md` item 9).
@@ -322,7 +323,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
 
 - [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; every
   measurement, command, unasked question + the final-message list = `.scratch/q1226/STATE.md`
-  - The user's rulings of 12-26 night: playback restart after 3 s (landed); the microphone's level history 10 → 3 s; the
+  - The user's rulings of 12-26 night: playback restart after 3 s (landed); the microphone's level history 10 → 3 s (landed); the
     laptop free for the three acceptance runs that night, results in `.scratch/q1226/` (`best`, `cohere-gpu`, `medium`, `beam-*`);
     a 10 min recording of the empty room through its microphone, deleted after; the live-smoke items an agent can
     drive on the host = the agent's.
@@ -345,9 +346,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **5** Beam search on the GPU
   - Beams 4 beat greedy on both continuous legs on the CPU; owed = the GPU run, at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
-- [ ] **6** Speech the detector misses at the microphone
-  - Measured; waits on the user's ruling of the shape (a 3 s level history recommended);
-    accept → `.agent/deferred.md` → *Speech the detector misses at the microphone*.
+- [ ] **6** Level trials that grade the machine
+  - The bilingual leg's quiet clips are the detector's loss, the GPU arms' order is heat; accept → `.agent/deferred.md` → *Level trials that grade the machine*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate `tests/lid_census.json` from the two committed FLEURS corpora.
 
-The census is the gate's only evidence that the three-part LID rule holds over 1,747
+The census is the gate's only evidence that the three-part LID rule holds over 1,746
 utterances, and it used to be a reduction of gitignored spike output that could not be
 rerun from committed state. This script is that reduction re-expressed over inputs the
 repo pins, so the fixture survives the loss of `models/lid/results/*.json.gz`.
@@ -15,7 +15,7 @@ Contract -- every clause is what byte-identity depends on:
   `utterance` is a global index assigned in first-appearance order: languages in
   `LANGUAGES` order, clips `sorted()` by filename inside each corpus, VAD buffers in the
   order the cut produces them. A clip whose audio opens no buffer contributes nothing
-  (5 EN clips do this), and the index is dense over what remains.
+  (1 EN clip does this), and the index is dense over what remains.
 - **Cut.** Each clip is bracketed by 1 s of digital silence and fed to the shipped
   `make_vad()` in its native windows. A buffer opens at the `is_speech_detected` rising
   edge, re-sliced from a `RingBuffer` by `VAD_PRE_PAD_S`, and closes at the falling edge;
@@ -35,6 +35,7 @@ a green run IS the byte-identity credit. `--write` is for a deliberate regenerat
     uv run python tests/build_lid_census.py --clips 20   # bounded re-derivation
     uv run python tests/build_lid_census.py --write      # rewrite the fixture
     uv run python tests/build_lid_census.py --input-map --write  # VAD-only clip/count sidecar
+    uv run python tests/build_lid_census.py --stats      # every count the rules cite, no weights
 
 `lid_census_inputs.json` pins ordered clip names, WAV hashes and VAD utterance counts.
 Bounded checks select their oracle extent from this sidecar, never the rebuilt output.
@@ -49,6 +50,8 @@ import hashlib
 import json
 import sys
 import wave
+from collections import Counter, defaultdict
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -283,6 +286,61 @@ def input_map() -> dict:
     return {"index_sha256": INDEX_SHA256, "clips": clips}
 
 
+def stats(payload: dict) -> dict:
+    """Every census count `asr-pipeline.md` cites, read off the payload alone.
+
+    The scheduled replay scores each later prefix that exists and stops at the first
+    acceptance; an utterance under `LID_MIN_SECONDS` is never scored. `free_first` drops that
+    duration gate for the finals, a counterfactual.
+    """
+    utterances: dict[int, dict[str, tuple[str | None, str, float, float]]] = defaultdict(dict)
+    for spoken, utterance, bucket, argmax, score, ja, en in payload["views"]:
+        label = live_stt.lid_accept(argmax, score, ja, en)
+        utterances[utterance][bucket] = (label, spoken, ja, en)
+
+    def verdicts(views: list[tuple[str | None, str, float, float]]) -> dict[str, int]:
+        return {
+            "correct": sum(label == spoken for label, spoken, _, _ in views),
+            "abstain": sum(label is None for label, *_ in views),
+            "false": sum(label not in (None, spoken) for label, spoken, _, _ in views),
+        }
+
+    schedule = [f"{s}s" for s in PREFIX_SECONDS if s >= live_stt.LID_MIN_SECONDS] + ["VADfin"]
+    gate = schedule[0]
+    first: Counter[str] = Counter()
+    free: Counter[str] = Counter()
+    adjacent: Counter[bool] = Counter()
+    accepted: Counter[bool] = Counter()
+    for views in utterances.values():
+        labels = [(bucket, views[bucket][0]) for bucket in schedule if bucket in views]
+        winner = next((bucket for bucket, label in labels if label), "held")
+        free[winner] += 1
+        first[winner if gate in views else "held"] += 1
+        heard = [label for _, label in labels if label]
+        accepted.update(a != b for a, b in pairwise(heard))
+        adjacent.update(a != b for (_, a), (_, b) in pairwise(labels) if a and b)
+    gated = [views[gate] for views in utterances.values() if gate in views]
+    held = [view for view in gated if view[0] is None]
+    return {
+        "utterances": dict(Counter(v["VADfin"][1] for v in utterances.values())),
+        "views": dict(Counter(row[2] for row in payload["views"])),
+        "verdicts": {
+            "1s": verdicts([v["1s"] for v in utterances.values() if "1s" in v]),
+            gate: verdicts(gated),
+        },
+        "first_accepted": dict(first),
+        "free_first": dict(free),
+        "label_flips": {
+            "adjacent": [adjacent[True], adjacent.total()],
+            "across_a_hold": [accepted[True], accepted.total()],
+        },
+        "short_finals": verdicts([v["VADfin"] for v in utterances.values() if gate not in v]),
+        "forced_abstentions_wrong": sum(
+            ("ja" if ja > en else "en") != spoken for _, spoken, ja, en in held
+        ),
+    }
+
+
 def bounded_check(
     detector: live_stt.LanguageDetector, language: str, clips: int
 ) -> tuple[int, int]:
@@ -321,7 +379,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--input-map", action="store_true", help="check/write clip identities + VAD counts; no LID"
     )
+    parser.add_argument(
+        "--stats", action="store_true", help="print the committed census's counts; no weights"
+    )
     args = parser.parse_args(argv)
+    if args.stats:
+        print(json.dumps(stats(json.loads(OUT.read_text(encoding="utf-8"))), indent=1))
+        return 0
     if args.clips is not None and args.clips < 1:
         parser.error("--clips must be at least 1")
     if args.clips is not None and (args.write or args.input_map):

@@ -21,26 +21,37 @@ paths:
   12,319 (×4 gain: 12,282). Scored as the char-weighted share of that oracle's segments the VAD
   holds open, 10-09 / 10-08: shipped 0.046 / 0.570; threshold 0.3 0.151; silero v5 0.364 / 0.712,
   v6 0.129 / 0.682, TEN 0.048 / 0.496 (all VAD-only, never through whisper); fixed ×8 0.820 / 0.894
-  but it re-segments every pinned corpus (gongitsune_01 67 → 44); the rule 0.839 / 0.892. End to end
-  (each WAV through the real `worker`, NPU, `.scratch/s1009/e2e.py`), 10-09 / 10-08: 753 → 11,292
+  but it re-segments every pinned corpus (gongitsune_01 67 → 44); the rule 0.839 / 0.892, at the 10 s history
+  this paragraph's end-to-end numbers were measured at too. End to end
+  (each WAV through the real `worker`, NPU), 10-09 / 10-08: 753 → 11,292
   and 10,942 → 16,436 published characters (44 → 452, 408 → 582 lines), 0
   `ご視聴ありがとうございました`-family captions in any arm, screen drops 0 → 0 and 1 → 1; decode sum
   73 → 1,144 s and 1,365 → 1,981 s over 2,672 / 3,421 s, max single decode 1.20 / 2.03 s. Rule, per
   `accept_waveform` window: gain = clamp(10^(`VAD_TARGET_DBFS`/20) / p90 of the admitted window RMS
-  of the last `VAD_LEVEL_WINDOW_S`=10 s, 1, `VAD_MAX_GAIN`=16); a window <= `VAD_LEVEL_FLOOR_DBFS`=−70
+  of the last `VAD_LEVEL_WINDOW_S`=3 s, 1, `VAD_MAX_GAIN`=16); a window <= `VAD_LEVEL_FLOOR_DBFS`=−70
   is never admitted (digital silence shifted a clip's segments by 40 ms) and the gain holds 1 until
   `VAD_LEVEL_MIN_S`=2 s are (a −40 dBFS lead-in re-segmented stress_med 2 → 1). −25 dBFS holds the
   gain at exactly 1.0 on every window of the 21 top-level pinned WAVs → the replay goldens and the
   retention, long-form, stressor and VAC-trace clips segment byte-identically by construction; the
-  FLEURS corpora are NOT among them — the LID census re-cut under the rule (1,926 → 1,747
+  FLEURS corpora are NOT among them — the LID census re-cut under the rule (1,926 → 1,746
   utterances, below). −22 gains +0.04 / +0.01 and boosts loud clips. The ring, whisper, LID and
   `--save-audio` slice the caller's samples, never the copy. Cost ~0.08 ms per 32 ms window (61 µs
   of it the percentile), under 1 % of a core.
   **Unmeasured: a quiet EMPTY room.** Gain climbs to 16× on room tone once speech stops; the two
   sessions hold only 48 s / 25 s of whisper-silent gaps >= 3 s, the VAD open 0.2 / 3.3 s inside them
   with 0.5 s trimmed off each gap end (whole gaps 0.7 / 4.6 s; unleveled, trimmed: 0.0 / 1.7) →
-  `live-smoke.md` item 9. After 10 s of quiet, a sudden loud talker reaches silero clipped for
-  ~1 s (31 windows) until the p90 catches up. Locks: `tests/test_vad_leveling.py` (tester-1).
+  `live-smoke.md` item 9. After 3 s of quiet, a sudden loud talker reaches silero clipped for
+  ~0.3 s (10 windows) until the p90 catches up. Locks: `tests/test_vad_leveling.py` (tester-1).
+- **The level history is 3 s (user ruling 12-26): at 10 s a quiet talker after a loud one went unheard.** Over four
+  `--save-audio` microphone meetings, 253 min, gpt-6.3-astra's words in the stretches of 1 s or more the detector kept
+  closed = 18.9 | 0.4 | 6.2 | 1.7 % of the characters published. On the same audio, against the 10 s rule: 3 s opens the
+  stretches of 55 % of the missed characters (4 s 44 %, 2 s 60 %); at the 215 places where the two differ by 0.6 s or more
+  whisper-ja-760M's text is 10,482 → 9,784 reading-level edits from astra's (−698, 95 % by place 430-977; nearer at 120,
+  further at 58); 21 min of the meetings' room sound: 4 captions = 4; white noise at −60..−40 dBFS: none; every
+  window of the 21 pinned clips unmoved; the 10-09 | 10-08 recordings open 2,128 → 2,176 | 2,865 → 2,934 s. Refused: 3 s + a state restart after 2 s closed at a gain over 1 (−747 edits, no resolved gain over
+  3 s alone, 19 captions on that room sound) · a restart whatever the gain (5-13 pins move) · a restart led by silence
+  (opens on noise) · a second detector (pins move, twice the cost). Left: silero's recurrent state holds a quiet voice
+  under the threshold at the right gain too (45 % of the missed characters).
 - **`VoiceActivityDetector` owns two buffers with different drain rules; every feeder must pop.**
   Closed segments queue in `segments_`, each owning a copy of its audio, and `pop()` is the only
   drain the Python binding exposes (no `clear()`) → a consumer that never pops retains **~3.8 MB per
@@ -140,7 +151,8 @@ paths:
   `VAD_RESTART_LEAD`=10 windows of zeros into silero, history cleared, gain from the `VAD_RESTART_MIN_WINDOWS`=3rd window.
   `reset()` restarts silero's sample count → `front` adds `_origin`, or the sherpa path re-slices the wrong audio.
   - NPU, `tests/eval_playback_silence.py` (14 clips: 5 quiet at −37..−43 dBFS speech p90, 9 loud; 10 s of zeros
-    between; 277 reference chars), microphone's rule → restart: CER 0.1588 → 0.0722 (44 → 20 errors); cv489 lost whole → heard,
+    between; 277 reference chars), microphone's rule → restart: CER 0.1444 → 0.0722 (40 → 20 errors; 0.1588 | 0.0722 at the 10 s
+    history the lines below were measured at); cv489 lost whole → heard,
     cv894 regains `先月`, cv904's extra `はい。` gone, no loud clip deletes a character more; 9 streams shifted against the
     window grid 42-47 → 14-22 errors. cv_xlong alternates `バック`/`パック` under both rules.
   - Held out, 30 unseen CV8 clips each loud (−20) and quiet (−40 dBFS), 5 s gaps, the real worker: quiet CER 0.3013 →
@@ -534,23 +546,23 @@ paths:
   **Score nothing before 2.0 s of voiced buffer.** The thresholds were picked on the spike's cut
   (pre-`LeveledVad`): 1,516 two-second views, 1,338 correct / 178 abstain / 0 false, and held out on
   the hash-parity split the thresholds never saw, 690/776 correct, 0 false, 86 abstain. The census
-  re-cuts with the shipped leveled VAD (user ruling 10-09): over the 987 JA + 760 EN buffers cut
-  from the two committed FLEURS corpora, **0 false routes in 1,500 two-second views**, 1,328
-  correct, 172 abstentions (11.47 %); the held-out split was not re-derived on that cut (the census
+  re-cuts with the shipped leveled VAD (user ruling 10-09): over the 986 JA + 760 EN buffers cut
+  from the two committed FLEURS corpora, **0 false routes in 1,498 two-second views**, 1,326
+  correct, 172 abstentions (11.48 %); the held-out split was not re-derived on that cut (the census
   carries no clip ids). **1 s is refused and no threshold rescues it** — one EN buffer routes to
-  `ja` carrying score 0.9822 and margin 0.9822 on both cuts, and 1 s accepts only 918 of 1,746 at
+  `ja` carrying score 0.9822 and margin 0.9822 on both cuts, and 1 s accepts only 915 of 1,745 at
   all. Retry each later prefix that exists, stop at the first acceptance. On the recorded
-  schedule-eligible views: first-correct at 2 s for 1,328 utterances, 3 s for 117, 5 s for 23,
-  8 s for 3, VAD-final for 6; **270 of 1,747 remain held**. This is a sampled-bucket replay,
+  schedule-eligible views: first-correct at 2 s for 1,326 utterances, 3 s for 117, 5 s for 23,
+  8 s for 3, VAD-final for 6; **271 of 1,746 remain held**. This is a sampled-bucket replay,
   NOT the full runtime held rate: runtime also scores intermediate prefixes absent here.
-  A duration-free counterfactual admitting short finals gives 30 VAD-final + 246 never accepted
+  A duration-free counterfactual admitting short finals gives 30 VAD-final + 247 never accepted
   (spike cut: 409 of 1,926). Label flips between accepted prefixes of one
-  utterance are **0** once 1 s is suppressed (0/4,549 adjacent pairs, 0/4,556 across a held
+  utterance are **0** once 1 s is suppressed (0/4,548 adjacent pairs, 0/4,555 across a held
   abstention) → freezing the first accepted label costs nothing measurable here.
-  **Short speech necessarily uses fallback, and that fallback is UNPROVEN.** All 247 of 1,747
+  **Short speech necessarily uses fallback, and that fallback is UNPROVEN.** All 248 of 1,746
   VAD-final buffers shorter than 2 s stay held: runtime scores none. The pure rule accepts 24 and
-  rejects 223 (90.28 %) if handed those short finals, a counterfactual rather than a runtime rate.
-  "Hold the last accepted label, JA at startup" therefore applies to at least those 247 utterances.
+  rejects 224 (90.32 %) if handed those short finals, a counterfactual rather than a runtime rate.
+  "Hold the last accepted label, JA at startup" therefore applies to at least those 248 utterances.
   This corpus cannot score that rule: it holds no bilingual sequence and
   therefore no switch rate. Holding beats a coin guess only where language persistence exceeds
   50 %, and beats forcing the pairwise winner only where the switch rate among abstentions stays
@@ -1044,10 +1056,10 @@ placement and the same `_quantiles` as the commit-lag row above, so its no-withh
 `re-dated` counts characters committed before acceptance and is an UPPER bound on how many moved: one
 whose own clock already runs past the accepting update keeps it. **The last row is an upper bound
 too, never a forecast** — it forces both long-form clips into the held path, which is not what
-abstention does. All 247 census utterances shorter than 2 s hold under the runtime duration gate;
+abstention does. All 248 census utterances shorter than 2 s hold under the runtime duration gate;
 their final update carries the whole caption at once, with no earlier commit left to withhold.
-The duration-free rule's 223/247 rejections (90.28 %) do not describe that scheduler. Read the row
-as a never-accepting detector's cost on LONG speech, not the sampled census's 270 held utterances;
+The duration-free rule's 224/248 rejections (90.32 %) do not describe that scheduler. Read the row
+as a never-accepting detector's cost on LONG speech, not the sampled census's 271 held utterances;
 the live held rate remains unmeasured.
 
 ## Real-time cost — the instrument is CARRY (D-016(d))

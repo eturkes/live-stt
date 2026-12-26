@@ -52,23 +52,56 @@ def test_fixture_schema_and_census() -> None:
     assert CENSUS["runtime"] == builder.RUNTIME == "onnxruntime CPUExecutionProvider"
     assert CENSUS["labels_total"] == 107
     assert len(CENSUS["model_sha256"]) == 64
-    assert CENSUS["utterances"] == 1747
-    assert len(VIEWS) == 8286
+    assert CENSUS["utterances"] == 1746
+    assert len(VIEWS) == 8283
     assert len(SYNTHETIC) == 25
     assert Counter(row[2] for row in VIEWS) == {
-        "1s": 1746,
-        "2s": 1500,
+        "1s": 1745,
+        "2s": 1498,
         "3s": 1445,
         "5s": 1211,
-        "8s": 637,
-        "VADfin": 1747,
+        "8s": 638,
+        "VADfin": 1746,
     }
-    assert Counter(row[0] for row in VIEWS) == {"ja": 4377, "en": 3909}
+    assert Counter(row[0] for row in VIEWS) == {"ja": 4375, "en": 3908}
     assert builder.SAMPLE_RATE == live_stt.SAMPLE_RATE == 16_000
     assert builder.PREFIX_SECONDS == (1, 2, 3, 5, 8)
     assert builder.LANGUAGES == ("ja", "en")
     assert builder.BOUNDARY_SECONDS == 1
     assert builder.ROUND == 6
+
+
+def test_stats_count_the_scheduled_replay_on_an_authored_census() -> None:
+    sure_ja, sure_en = ("ja", 0.9, 0.9, 0.01), ("en", 0.8, 0.02, 0.8)
+    third, close_ja = ("ko", 0.7, 0.2, 0.05), ("ja", 0.5, 0.5, 0.3)
+    authored = [
+        # spoken, then the view per bucket; a buffer under 2 s has only its final.
+        ("ja", {"1s": sure_en, "2s": sure_ja, "3s": sure_ja, "VADfin": sure_en}),  # one late flip
+        ("ja", {"1s": third, "2s": close_ja, "3s": third, "VADfin": sure_ja}),
+        ("ja", {"1s": sure_ja, "VADfin": sure_ja}),
+        ("en", {"1s": sure_en, "VADfin": third}),
+        ("en", {"1s": third, "2s": close_ja, "VADfin": close_ja}),  # forced, it goes to ja
+        ("en", {"1s": third, "2s": sure_ja, "3s": third, "VADfin": sure_en}),  # flips over a hold
+    ]
+    views = [
+        [spoken, utterance, bucket, *view]
+        for utterance, (spoken, buckets) in enumerate(authored)
+        for bucket, view in buckets.items()
+    ]
+
+    assert builder.stats({"views": views}) == {
+        "utterances": {"ja": 3, "en": 3},
+        "views": {"1s": 6, "2s": 4, "3s": 3, "VADfin": 6},
+        "verdicts": {
+            "1s": {"correct": 2, "abstain": 3, "false": 1},
+            "2s": {"correct": 1, "abstain": 2, "false": 1},
+        },
+        "first_accepted": {"2s": 2, "VADfin": 1, "held": 3},
+        "free_first": {"2s": 2, "VADfin": 2, "held": 2},
+        "label_flips": {"adjacent": [1, 2], "across_a_hold": [2, 3]},
+        "short_finals": {"correct": 1, "abstain": 1, "false": 0},
+        "forced_abstentions_wrong": 1,
+    }
 
 
 def test_input_map_accounts_for_every_census_utterance() -> None:

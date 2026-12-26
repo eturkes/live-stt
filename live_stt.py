@@ -164,8 +164,8 @@ ASR_LANGUAGE: str = "ja"
 # Two-way LID (`--two-way`, default OFF): a standalone ECAPA VoxLingua107 graph on
 # ONNX Runtime CPU picks an explicit token per utterance: ja routes to resident
 # whisper-ja-760M, en to resident turbo (asr-pipeline.md). Over the
-# census's 1,747 utterances (FLEURS cut by the shipped leveled VAD), at 2 s of
-# voiced buffer they accept 1,328 correct / 172 abstain / 0 false of 1,500. Margin
+# census's 1,746 utterances (FLEURS cut by the shipped leveled VAD), at 2 s of
+# voiced buffer they accept 1,326 correct / 172 abstain / 0 false of 1,498. Margin
 # is |ja - en| over the RAW 107-way softmax and is never renormalized over the
 # pair, which is what rejects third-language and non-speech audio outright.
 LID_MODEL_DIR = MODELS_DIR / "lid/d2-ecapa"
@@ -225,7 +225,10 @@ RING_SECONDS = 60  # ring capacity; bounds VAD pre-pad re-slicing memory
 # VAD all read lower.
 VAD_TARGET_DBFS = -25.0
 VAD_MAX_GAIN = 16.0
-VAD_LEVEL_WINDOW_S = 10.0
+# 3 s, not 10: the gain must follow a quiet talker who answers a loud one. Over four
+# meetings 10 s left 0.4 to 19 % of the text unheard; 3 s opens 55 % of it, saves 698 of
+# 10,482 reading-level edits where the two differ, and moves no pinned clip (user ruling).
+VAD_LEVEL_WINDOW_S = 3.0
 VAD_LEVEL_PERCENTILE = 90
 # Digital or mp3 silence carries no level: admitted, a clip's silent lead-in made
 # the first speech windows read quiet and shifted its segments by 40 ms. The live

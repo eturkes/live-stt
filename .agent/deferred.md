@@ -66,23 +66,13 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
 
-6. **Speech the detector misses at the microphone** — a quiet talker right after a loud one is not heard: the gain follows
-   the loudest tenth of the last 10 s, and silero's recurrent state holds a quiet voice under the threshold at the right gain
-   too. **The loss** = gpt-6.3-astra's words in every stretch of 1 s or more the shipped detector leaves closed, four
-   `--save-audio` microphone meetings, 253 min, 247 stretches: 18.9 | 0.4 | 6.2 | 1.7 % of the characters published → over the 1 % bar
-   in three. **The candidates** on the same audio: the share of the missed characters whose stretch opens, then
-   whisper-ja-760M's text (whole segments, OpenVINO CPU) at each place where a rule differs from the shipped one by 0.6 s or more (chains past 60 s
-   left out), in reading-level edits against astra's:
-
-   | rule | opens | places | edits, shipped → rule | nearer / further | captions on 21 min of room sound (shipped 4) |
-   | --- | --- | --- | --- | --- | --- |
-   | H3: `VAD_LEVEL_WINDOW_S` 10 → 3 | 55 % | 215 | 10,482 → 9,784 (−698, 95 % by place 430-977) | 120 / 58 | 4 |
-   | G3: H3 + the state restarted after 2 s closed at a gain over 1, its last 1 s heard again | 79 % | 260 | 12,264 → 11,517 (−747, 447-1,051) | 143 / 74 | 19 |
-
-   Both leave every window of the 21 pinned clips as it is (goldens + retention CER 0.0532 by construction). Refused before
-   whisper: a restart led by silence (opens on noise), a restart whatever the gain (5-13 pins move), a second detector (pins
-   move, twice the cost). H3 = the recommendation: the gain of G3 without its captions on noise.
-   Tier `kernel`; the microphone's leveling is a user ruling (10-09) → the shape waits on his.
-   **Accept:** the ruled shape ships with the pinned clips' segments and retention CER 0.0532 unmoved, `tests/eval_playback_silence.py`
-   no worse, `tests/lid_census.json` regenerated on his word (the FLEURS cut moves, as on 10-09) at 0 false routes at 2 s; or
-   the user leaves the rule and the row closes refused.
+6. **Level trials that grade the machine** — two trials of `levels.md` answer another question than their bars ask.
+   `eval_levels.py`'s bilingual leg joins FLEURS clips as recorded: 27 of 30 Japanese ones lie at −13..−24 dBFS (window-RMS p90),
+   24 of 30 English ones at −45..−64, 1.5 s of exact zeros between. The detector follows the loud one: of 253 s of English
+   speech (each clip alone) it opens 146 s at a 10 s level history, 212 s at 3 s → Best's run read English CER 0.4641 against
+   a bar of 0.0247 taken from whole clips, heads and whole clips missing. `eval_cohere_gpu.py` runs
+   each arm once: the same arm run twice differs by 7-22 % with the machine's heat, against a margin of 5 % → 3 of 3 runs void; no wait
+   for one board temperature mends it (the idle board reads 54 °C one hour and 60 °C the next).
+   Tier `data`.
+   **Accept:** the leg brings every clip to one loudness (the detector's own target), references, bars and gaps unmoved; the GPU arms
+   run in rounds, there and back, each judged on its mean saving over the rounds with that mean's error, the margin unmoved, an unresolved one void; both red without the change.

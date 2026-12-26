@@ -23,7 +23,7 @@ RATE = 16000
 TARGET = 10 ** (-25 / 20)
 FLOOR = 10 ** (-70 / 20)
 MIN_WINDOWS = round(2 * RATE / WINDOW)
-HISTORY_WINDOWS = round(10 * RATE / WINDOW)
+HISTORY_WINDOWS = round(3 * RATE / WINDOW)
 RESTART_WINDOWS = math.ceil(3 * RATE / WINDOW)  # the first whole count that lasts 3 s
 LEAD_WINDOWS = 10
 PINNED_CLIPS = (
@@ -266,11 +266,12 @@ def test_p90_uses_linear_interpolation_not_peak_or_mean(monkeypatch):
     assert vad.gain == pytest.approx(TARGET / (0.01 * 0.1 + 0.03 * 0.9))
 
 
-def test_ten_seconds_holds_only_the_last_admitted_windows(monkeypatch):
+def test_three_seconds_hold_only_the_last_admitted_windows(monkeypatch):
     vad, _ = _fake_vad(monkeypatch)
     _prime(vad, amplitude=0.1, count=HISTORY_WINDOWS)
     assert vad.gain == 1
-    for _ in range(280):
+    # p90 of 94 windows lies between sorted index 83 and 84, so 84 quiet ones leave it loud.
+    for _ in range(84):
         vad.accept_waveform(_window(0.005))
         vad.accept_waveform(_window(0))
     assert vad.gain == 1
@@ -368,16 +369,15 @@ def test_a_quiet_talker_after_a_loud_one_and_a_silence_is_heard_in_playback(quie
     if not (ROOT / "models/silero_vad.onnx").is_file():
         pytest.skip("absent: models/silero_vad.onnx")
     samples, begins = _loud_silence_quiet(quiet)
-    held = _heard(live_stt.make_vad()[0], samples)
-    assert not [span for span in held if span[1] > begins], "the fixture must show the loss"
-    heard = [
+    [(first, last)] = _heard(live_stt.make_vad()[0], _clip(quiet))  # the same words, loud
+    # Half of VAD_PRE_PAD_S: the re-slice covers a head this much later.
+    first, last = begins + first + 0.2 * RATE, begins + last - 0.2 * RATE
+    held = [span for span in _heard(live_stt.make_vad()[0], samples) if span[1] > begins]
+    assert not [span for span in held if span[0] <= first], "the fixture must show the loss"
+    [heard] = [
         span for span in _heard(live_stt.make_vad(playback=True)[0], samples) if span[1] > begins
     ]
-    alone = _heard(live_stt.make_vad()[0], _clip(quiet))  # the same words, loud
-    assert len(heard) == len(alone) == 1
-    first, last = (at - begins for at in heard[0])
-    # Half of VAD_PRE_PAD_S: the re-slice covers a head this much later.
-    assert first <= alone[0][0] + 0.2 * RATE and last >= alone[0][1] - 0.2 * RATE, (heard, alone)
+    assert heard[0] <= first and heard[1] >= last, (heard, first, last)
 
 
 def test_the_sherpa_feeder_cuts_the_right_audio_after_a_restart():
