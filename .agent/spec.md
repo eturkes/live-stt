@@ -318,6 +318,15 @@ Detail → `.claude/rules/`, which each `D-###` names.
 
 ## Tasks
 
+- [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; every
+  measurement, command, unasked question + the final-message list = `.scratch/q1226/STATE.md`
+  - Uncommitted: `tests/eval_asr_screen.py` + `tests/test_asr_screen.py` (the beam-search screen) = snapshot branch
+    `wip/beam-screen`, full gate not run. Snapshot branch `wip/playback-restart` = *Playback leveling across digital
+    silence* built, measured + documented; it lands on the user's ruling alone. No teammate, worktree or process.
+  - Next: *Beam search on the GPU*: greedy + beams 2, then the narration leg, on Colab's CPU (beams 4 beat greedy on retention) →
+    *Speech the detector misses at the microphone*: 1.7-18.9 % of the characters unheard in 3 of 4 meetings, over its 1 % bar;
+    a 3 s level history against a restart that re-hears 1 s, through whisper on the meeting of 12-17 → one
+    `AskUserQuestion` for every row → what the answers unblock.
 - [ ] **1** Live-mic validation pass
   - User-only (L-004); accept → `.agent/deferred.md` → *Live-mic validation pass*: the user runs
     `live-smoke.md` and reports, each item landing verified or defective.
