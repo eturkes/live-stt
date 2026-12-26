@@ -223,7 +223,8 @@ because they replay committed traces — a fresh clone runs them in under a seco
   `model_input`, the reader both probes' request verdict rests on, over five body shapes.
 - `eval_levels.py` — `--level best|medium` as a live session (`levels.md`): the real worker on the NPU, the level's
   real hearers (medium: + the GPU, at a time the user names), the real text leg, audio fed at the speed of
-  speech; legs `long_form` (§01 + §03, one-way) + `bilingual` (30 + 30 FLEURS clips in turn, `--two-way`). Exit 1 = a missed bar, printed; `drop` > 0 voids the CER, not the latency:
+  speech; legs `long_form` (§01 + §03, one-way) + `bilingual` (30 + 30 FLEURS clips in turn, `--two-way`, every clip at one loudness: as recorded they
+  span −13 to −64 dBFS, the detector then misses 16 % of the English speech and the bar reads its loss as the hearer's). Exit 1 = a missed bar, printed; `drop` > 0 voids the CER, not the latency:
   the machine lost the audio (`decode_s` max names the span); whisper's update p90 past `VAC_CHUNK_S` is a missed bar too. The CLI's
   preflight runs first, which names the GPU's OpenCL vendors on the host. Exit 2 = void: `watch` (`eval_power_cut.py`) saw the
   laptop's power cut during a leg, and no bar then speaks of the level. ~20 min, NPU + network + ChatGPT quota.
@@ -233,8 +234,9 @@ because they replay committed traces — a fresh clone runs them in under a seco
   narration + pause-free probe; texts = the shipped arm on OpenVINO CPU, renewed by `--device CPU --write`) through
   `cohere_asr.py`'s decode loop, one process per arm, the graph edited between read and compile (`EditedCore`),
   so a change ships only after it was measured. Arms add up: `mask` | `io` | `steps` | `low` (its docstring says what
-  each is). `judge` = the rule fixed before the first run; the first arm runs again last, and a change of its time past
-  the rule's margin voids the run (`still`), as a power cut does (exit 2). ~6 min of the GPU, on the user's word. The test runs both graph edits on a small model on the CPU: equal numbers before + after.
+  each is). One arm run twice differs by 7-45 % with the machine's heat, and from a rested board under 62 °C its repeats still come at one of two speeds, 30 % apart → the arms run
+  in rounds, there and back, and `judge` reads the mean saving over the rounds; an error past half its 5 % margin (or a quarter of a large saving), or a power cut, voids the run (exit 2), a settled loss of one time
+  refuses alone. ~26 min for five arms, a third of it on the GPU, on the user's word. The test runs both graph edits on a small model on the CPU: equal numbers before + after.
 - `eval_power_cut.py` + `test_power_cut.py` — are slow NPU decodes the firmware's power cut
   (`openvino-accel.md`)? One decode per second beside a 0.2 s reading of the limit; `--hogs N` makes the heat,
   a loaded machine needs none. Exit 0 = every decode over 3.5 s overlaps a cut, 1 = one does not → another
@@ -572,7 +574,7 @@ uv run python tests/gen_replay_goldens.py               # regenerate goldens aft
 uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls a real turn (~15 min)
 uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
 uv run python tests/eval_thread_isolation.py            # does a translator thread hold a tool, ~1 min
-uv run python tests/eval_cohere_gpu.py [--arms A,B]     # what makes medium's GPU decode faster, 6 min
+uv run python tests/eval_cohere_gpu.py [--arms A,B]     # what makes medium's GPU decode faster, 26 min
 uv run python tests/eval_power_cut.py [--hogs N]        # slow decodes = the laptop's power cut?, 5 min
 uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--level best|medium] [--legs L] [--json F]  # ~20 min
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]

@@ -346,8 +346,6 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **5** Beam search on the GPU
   - Beams 4 beat greedy on both continuous legs on the CPU; owed = the GPU run, at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
-- [ ] **6** Level trials that grade the machine
-  - The bilingual leg's quiet clips are the detector's loss, the GPU arms' order is heat; accept → `.agent/deferred.md` → *Level trials that grade the machine*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

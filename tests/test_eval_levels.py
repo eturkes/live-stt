@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
+import numpy as np
 import pytest
 
 import live_stt
@@ -21,6 +22,32 @@ LINES = "[t] -- level: medium\n[t] SRC 1: こんにちは\n[t] TGT 1: Hello.\n"
 def missed(run: dict, transcript: str = LINES, ref: str = "こんにちは") -> list[str]:
     row = {**RUN, **run}
     return eval_levels.grade("medium", "long_form", row, transcript, {"ja": ref}, str)["missed"]
+
+
+def test_a_loud_and_a_quiet_clip_reach_the_session_at_one_loudness(monkeypatch) -> None:
+    """A quiet clip right after a loud one is lost by the detector, whatever the level hears."""
+    rng = np.random.default_rng(20261227)
+    speech = {"loud": 0.14, "quiet": 0.0018}  # -17 and -55 dBFS, as most ja and en clips are
+    clips = {name: (rng.standard_normal(16000) * rms).astype("f4") for name, rms in speech.items()}
+    monkeypatch.setattr(
+        eval_levels.screen,
+        "fleurs_clips",
+        lambda: [
+            {"lang": "ja", "wav": "loud", "ref": "大"},
+            {"lang": "en", "wav": "quiet", "ref": "small"},
+        ],
+    )
+    monkeypatch.setattr(eval_levels.replay, "load_wav_f32_16k", clips.__getitem__)
+
+    pcm, refs = eval_levels._bilingual(1)
+
+    gap = round(eval_levels.GAP_S * 16000)
+    assert refs == {"ja": "大", "en": "small"}
+    assert len(pcm) == 2 * (16000 + gap) and pcm.dtype == np.float32
+    for start in (0, 16000 + gap):
+        clip = pcm[start : start + 16000]
+        assert 20 * np.log10(np.sqrt(np.mean(clip**2))) == pytest.approx(-25, abs=0.6)
+        assert not pcm[start + 16000 : start + 16000 + gap].any()
 
 
 def test_a_session_inside_its_bars_misses_nothing() -> None:

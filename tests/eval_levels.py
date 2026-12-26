@@ -7,7 +7,8 @@ Needs the accelerator prelude, a codex login and the network; one session's NPU 
 at medium the GPU's.
 
 - `long_form`  「ごん狐」 sections 01 + 03, one-way.
-- `bilingual`  `--clips` FLEURS clips of each language in turn, 1.5 s apart, --two-way.
+- `bilingual`  `--clips` FLEURS clips of each language in turn, 1.5 s apart, --two-way, every
+               clip at one loudness (`_leveled`).
 
 Reported per leg: SRC and TGT counts, pieces left to the local text, reading-level CER of
 the published source (characters for English), and the settling of a piece → its lines.
@@ -84,8 +85,20 @@ def _bilingual(clips: int) -> tuple[np.ndarray, dict[str, str]]:
     parts = []
     for pair in zip(by_lang["ja"], by_lang["en"], strict=True):
         for clip in pair:
-            parts += [replay.load_wav_f32_16k(clip["wav"]), _silence()]
+            parts += [_leveled(replay.load_wav_f32_16k(clip["wav"])), _silence()]
     return np.concatenate(parts), {k: " ".join(c["ref"] for c in v) for k, v in by_lang.items()}
+
+
+def _leveled(pcm: np.ndarray) -> np.ndarray:
+    """The clip with its speech at the level the detector aims for, as talkers of one room are.
+
+    FLEURS holds most Japanese clips near -17 dBFS and most English ones near -55. The detector
+    follows the loud one and loses 16 % of the quiet one's speech, so the raw clips grade the
+    detector where the bars speak of the hearer.
+    """
+    windows = pcm[: len(pcm) // 512 * 512].reshape(-1, 512)
+    level = np.percentile(np.sqrt(np.mean(windows**2, axis=1)), live_stt.VAD_LEVEL_PERCENTILE)
+    return np.clip(pcm * (10 ** (live_stt.VAD_TARGET_DBFS / 20) / level), -1, 1).astype(np.float32)
 
 
 def _silence() -> np.ndarray:

@@ -15,15 +15,18 @@ in the shipped file yet:
 - steps  the input padded to whole steps of 1.28 s in place of 4 s.
 - low    the GPU queue at low priority, for the picture of a video call beside it.
 
-Per arm: the first decode of each piece in a fresh process without the driver's kernel cache (the
-worst a session meets), two repeats, texts against the CPU's. Each arm is judged against the one
-before it by a rule fixed before the first run (`judge`). Exit 0 = every text of the first arm is
-the CPU's, 1 = one is not, 2 = void: a power cut (openvino-accel.md), or the first arm run again at
-the end differs by more than the margin the rule reads.
-On-demand, ~6 min of the GPU at a time the user names. `--device CPU --write` renews the texts.
+Per run: the first decode of each piece in a fresh process without the driver's kernel cache (the
+worst a session meets), two repeats, texts against the CPU's. The repeats come at one of two
+speeds, 30 % apart, even from a cool board, so the arms run in rounds, there and back, and
+`judge` reads the time each arm saves against the one before it, round by round. Exit 0 = every
+text of the first arm is the CPU's, 1 = one is not, 2 = void: a power cut (openvino-accel.md), or
+rounds that disagree by more than the margin can bear.
+On-demand, ~26 min at a time the user names, a third of them on the GPU. `--device CPU --arms
+shipped --rounds 1 --write` renews the texts.
 """
 
 import argparse
+import itertools
 import json
 import os
 import statistics
@@ -45,12 +48,16 @@ from tests import eval_asr_screen as screen  # noqa: E402
 from tests import eval_power_cut as power  # noqa: E402
 
 PIECES = ROOT / "tests" / "cohere_pieces.json"
-# The first arm again at the end: what heat or another program did to the times in between.
-ARMS = ("shipped", "mask", "mask+io", "mask+io+steps", "mask+io+steps+low", "shipped")
+ARMS = ("shipped", "mask", "mask+io", "mask+io+steps", "mask+io+steps+low")
 CHANGES = ("mask", "io", "steps", "low")
 STEP = 128  # frames; 16 encoder positions, the block the GPU's matrix units take
 REPEATS = 2
-MARGIN = 0.05  # decode times of one build differ by a few per cent from run to run
+ROUNDS = 4
+REST_S = 20  # before each run
+COOL_C = 62.0  # and until the board reads this: idle it reads 53-60, a run from 66 took 45 % longer
+COOL_WAIT_S = 600
+TIMES = ("first_s", "repeat_s")
+MARGIN = 0.05
 
 
 def float_masks(model) -> int:
@@ -175,29 +182,40 @@ def run_arm(arm: str, device: str) -> dict:
     }
 
 
-def judge(before: dict, after: dict) -> str:
+def rest() -> None:
+    time.sleep(REST_S)
+    until = time.monotonic() + COOL_WAIT_S
+    while power.board_c() > COOL_C and time.monotonic() < until:
+        time.sleep(2)
+
+
+def saved(before: list[dict], after: list[dict], key: str) -> tuple[float, float]:
+    """The share of the time saved: its mean over the rounds, and that mean's standard error."""
+    shares = [1 - b[key] / a[key] for a, b in zip(before, after, strict=True)]
+    return statistics.mean(shares), statistics.stdev(shares) / len(shares) ** 0.5
+
+
+def judge(before: list[dict], after: list[dict]) -> str:
     """Does the change between two arms belong in cohere_asr.py? `low` has to cost nothing alone."""
-    if after["cut"] or before["cut"]:
-        return "void"
-    if after["same"] < after["of"]:
+    if any(run["cut"] for run in before + after):
+        return "void: a power cut"
+    if any(run["same"] < run["of"] for run in after):
         return "refused: another text"
-    gains = [1 - after[k] / before[k] for k in ("first_s", "repeat_s")]
-    if min(gains) < -MARGIN:
-        return "refused: slower"
-    if max(gains) > MARGIN:
+    shares = [saved(before, after, key) for key in TIMES]
+    settled = [mean for mean, error in shares if error <= max(MARGIN / 2, abs(mean) / 4)]
+    if min(settled, default=0) < -MARGIN:
+        return "refused: slower"  # one time settles that, whatever the other one does
+    if len(settled) < len(shares):
+        return "void: the rounds disagree"
+    if max(settled) > MARGIN:
         return "ships"
-    return "ships: costs nothing" if after["arm"].endswith("low") else "refused: no gain"
-
-
-def still(first: dict, again: dict) -> str:
-    """The same arm twice: did the machine hold its speed over the run?"""
-    moved = max(abs(1 - again[k] / first[k]) for k in ("first_s", "repeat_s"))
-    return "void: the machine changed its speed" if moved > MARGIN else "the machine held its speed"
+    return "ships: costs nothing" if after[0]["arm"].endswith("low") else "refused: no gain"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--arms", default=",".join(ARMS), help="Arms, in order (default: all).")
+    ap.add_argument("--rounds", type=int, default=ROUNDS, help="Runs of each arm.")
     ap.add_argument("--device", default=live_stt.COHERE_DEVICE, choices=("GPU", "CPU"))
     ap.add_argument("--json", type=Path, help="Write every row here.")
     ap.add_argument("--write", action="store_true", help="Renew the texts (one arm).")
@@ -210,31 +228,43 @@ def main() -> int:
     if args.worker:
         print(json.dumps(run_arm(args.arms, args.device), ensure_ascii=False))
         return 0
-    reports: list[dict] = []
-    for arm in args.arms.split(","):
-        # A fresh process per arm: no kernel of the arm before it, in memory or on the disk.
-        line = subprocess.run(  # noqa: S603
-            [sys.executable, __file__, "--worker", "--arms", arm, "--device", args.device],
-            env={**os.environ, "NEO_CACHE_PERSISTENT": "0"},
-            stdout=subprocess.PIPE,
-            text=True,
-            check=True,
-        ).stdout.splitlines()[-1]
-        reports.append(json.loads(line))
-        *before, now = reports
-        twin = next((r for r in before if r["arm"] == arm), None)
-        now["verdict"] = still(twin, now) if twin else judge(before[-1], now) if before else "-"
-        print(json.dumps({k: v for k, v in now.items() if k != "rows"}), flush=True)
-        if args.json:
-            args.json.write_text(json.dumps(reports, ensure_ascii=False, indent=1), "utf-8")
+    arms = args.arms.split(",")
+    if len(arms) > 1 and args.rounds < 2:
+        ap.error("two arms need two rounds: one run each says nothing about its error")
+    runs: dict[str, list[dict]] = {arm: [] for arm in arms}
+    for turn in range(args.rounds):
+        for arm in reversed(arms) if turn % 2 else arms:
+            rest()
+            # A fresh process per run: no kernel of the run before it, in memory or on the disk.
+            line = subprocess.run(  # noqa: S603
+                [sys.executable, __file__, "--worker", "--arms", arm, "--device", args.device],
+                env={**os.environ, "NEO_CACHE_PERSISTENT": "0"},
+                stdout=subprocess.PIPE,
+                text=True,
+                check=True,
+            ).stdout.splitlines()[-1]
+            runs[arm].append(json.loads(line))
+            print(json.dumps({k: v for k, v in runs[arm][-1].items() if k != "rows"}), flush=True)
+            if args.json:
+                args.json.write_text(json.dumps(runs, ensure_ascii=False, indent=1), "utf-8")
+    verdicts = []
+    for before, after in itertools.pairwise(arms):
+        verdicts.append(judge(runs[before], runs[after]))
+        shares = [saved(runs[before], runs[after], key) for key in TIMES]
+        told = ", ".join(
+            f"{key} saves {mean:+.1%} ± {error:.1%}"
+            for key, (mean, error) in zip(TIMES, shares, strict=True)
+        )
+        print(f"{after} against {before}: {told}: {verdicts[-1]}")
+    first = runs[arms[0]]
     if args.write:
-        texts = iter([row["text"] for row in reports[0]["rows"]])
+        texts = iter([row["text"] for row in first[0]["rows"]])
         spans = json.loads(PIECES.read_text(encoding="utf-8"))
         renewed = {w: [[a, b, next(texts)] for a, b, _ in rows] for w, rows in spans.items()}
         PIECES.write_text(json.dumps(renewed, ensure_ascii=False, indent=1) + "\n", "utf-8")
-    if any(r["cut"] or r["verdict"].startswith("void") for r in reports):
+    if any(run["cut"] for run in first) or any(v.startswith("void") for v in verdicts):
         return 2
-    return int(reports[0]["same"] < reports[0]["of"])
+    return int(any(run["same"] < run["of"] for run in first))
 
 
 if __name__ == "__main__":

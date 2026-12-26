@@ -65,14 +65,3 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
-
-6. **Level trials that grade the machine** — two trials of `levels.md` answer another question than their bars ask.
-   `eval_levels.py`'s bilingual leg joins FLEURS clips as recorded: 27 of 30 Japanese ones lie at −13..−24 dBFS (window-RMS p90),
-   24 of 30 English ones at −45..−64, 1.5 s of exact zeros between. The detector follows the loud one: of 253 s of English
-   speech (each clip alone) it opens 146 s at a 10 s level history, 212 s at 3 s → Best's run read English CER 0.4641 against
-   a bar of 0.0247 taken from whole clips, heads and whole clips missing. `eval_cohere_gpu.py` runs
-   each arm once: the same arm run twice differs by 7-22 % with the machine's heat, against a margin of 5 % → 3 of 3 runs void; no wait
-   for one board temperature mends it (the idle board reads 54 °C one hour and 60 °C the next).
-   Tier `data`.
-   **Accept:** the leg brings every clip to one loudness (the detector's own target), references, bars and gaps unmoved; the GPU arms
-   run in rounds, there and back, each judged on its mean saving over the rounds with that mean's error, the margin unmoved, an unresolved one void; both red without the change.

@@ -107,76 +107,116 @@ def test_an_arm_times_a_first_pass_and_the_repeats_and_reads_every_text(monkeypa
     assert openvino.Core is type(openvino.Core())  # the patch ends with the arm
 
 
-def arm(name: str = "mask", first: float = 10.0, repeat: float = 8.0, **rest) -> dict:
-    return {
-        "arm": name,
-        "first_s": first,
-        "repeat_s": repeat,
-        "same": 16,
-        "of": 16,
-        "cut": False,
-        **rest,
-    }
+def runs(
+    name: str = "mask",
+    first: float | list[float] = 10.0,
+    repeat: float | list[float] = 8.0,
+    cut: tuple[int, ...] = (),
+    same: int = 16,
+) -> list[dict]:
+    """Four rounds of one arm; a time is one number, or one per round."""
+    times = [four if isinstance(four, list) else [four] * 4 for four in (first, repeat)]
+    return [
+        {"arm": name, "first_s": a, "repeat_s": b, "same": same, "of": 16, "cut": i in cut}
+        for i, (a, b) in enumerate(zip(*times, strict=True))
+    ]
 
 
 @pytest.mark.parametrize(
     ("after", "verdict"),
     [
-        (arm(first=9.0), "ships"),
-        (arm(repeat=7.0), "ships"),
-        (arm(first=9.8, repeat=7.8), "refused: no gain"),
-        (arm(first=5.0, repeat=8.6), "refused: slower"),
-        (arm(first=10.6, repeat=5.0), "refused: slower"),
-        (arm(first=5.0, repeat=4.0, same=15), "refused: another text"),
-        (arm(first=5.0, repeat=4.0, cut=True), "void"),
-        (arm("mask+io+steps+low", first=10.3), "ships: costs nothing"),
-        (arm("mask+io+steps+low", first=10.6), "refused: slower"),
+        (runs(first=9.0), "ships"),
+        (runs(repeat=7.0), "ships"),
+        (runs(first=[9.0, 9.4, 8.7, 9.1]), "ships"),
+        (runs(first=[5.0, 6.2, 4.9, 6.3]), "ships"),  # a large gain bears a larger error
+        (runs(first=9.8, repeat=7.8), "refused: no gain"),
+        (runs(first=5.0, repeat=8.6), "refused: slower"),
+        (runs(first=10.6, repeat=5.0), "refused: slower"),
+        (runs(first=[8.0, 10.6, 8.1, 10.7]), "void: the rounds disagree"),
+        (runs(repeat=[7.0, 8.4, 8.6, 7.1]), "void: the rounds disagree"),
+        (runs(first=[10.0, 10.0, 8.0, 8.0]), "void: the rounds disagree"),
+        (runs(first=12.0, repeat=[7.0, 8.4, 8.6, 7.1]), "refused: slower"),
+        (runs(first=[10.0, 13.0, 10.1, 12.9], repeat=7.0), "void: the rounds disagree"),
+        (runs(first=5.0, repeat=4.0, same=15), "refused: another text"),
+        (runs(first=5.0, repeat=4.0, cut=(2,)), "void: a power cut"),
+        (runs("mask+io+steps+low", first=10.3), "ships: costs nothing"),
+        (runs("mask+io+steps+low", first=10.6), "refused: slower"),
     ],
 )
 def test_a_change_ships_on_equal_text_and_a_gain_that_costs_nothing_elsewhere(
     after, verdict
 ) -> None:
-    assert bench.judge(arm("shipped"), after) == verdict
+    assert bench.judge(runs("shipped"), after) == verdict
 
 
 def test_a_cut_in_the_arm_before_voids_the_comparison() -> None:
-    assert bench.judge(arm("shipped", cut=True), arm(first=5.0)) == "void"
+    assert bench.judge(runs("shipped", cut=(0,)), runs(first=5.0)) == "void: a power cut"
+
+
+def test_a_machine_that_slows_down_over_the_rounds_moves_no_verdict() -> None:
+    before = runs("shipped", first=[10.0, 11.0, 12.0, 13.0], repeat=[8.0, 8.8, 9.6, 10.4])
+    after = runs(first=[9.0, 9.9, 10.8, 11.7], repeat=[8.0, 8.8, 9.6, 10.4])
+    mean, error = bench.saved(before, after, "first_s")
+    assert (mean, error) == (pytest.approx(0.1), pytest.approx(0, abs=1e-12))
+    assert bench.judge(before, after) == "ships"
 
 
 @pytest.mark.parametrize(
-    ("again", "void"),
-    [({}, False), ({"first": 10.4, "repeat": 7.7}, False), ({"first": 10.6}, True)]
-    + [({"repeat": 7.5}, True)],
-)
-def test_the_first_arm_again_tells_whether_the_machine_held_its_speed(again, void) -> None:
-    assert bench.still(arm("shipped"), arm("shipped", **again)).startswith("void") is void
-
-
-@pytest.mark.parametrize(
-    ("runs", "code"),
+    ("shipped", "mask", "code"),
     [
-        ([arm("shipped"), arm(first=9.0), arm("shipped")], 0),
-        ([arm("shipped", same=15), arm(first=9.0), arm("shipped", same=15)], 1),
-        ([arm("shipped"), arm(first=9.0, cut=True), arm("shipped")], 2),
-        ([arm("shipped"), arm(first=9.0), arm("shipped", first=12.0)], 2),
+        (runs("shipped"), runs(first=9.0), 0),
+        (runs("shipped", same=15), runs(first=9.0), 1),
+        (runs("shipped"), runs(first=9.0, cut=(1,)), 2),
+        (runs("shipped"), runs(first=[8.0, 10.6, 8.1, 10.7]), 2),
     ],
 )
-def test_the_exit_code_tells_a_void_run_from_a_changed_text(
-    monkeypatch, tmp_path, runs, code
+def test_the_arms_run_there_and_back_and_the_exit_code_tells_a_void_run(
+    monkeypatch, tmp_path, shipped, mask, code
 ) -> None:
-    """One process per arm, each without the driver's kernel cache."""
-    asked, left = [], list(runs)
+    """One rested process per run, each without the driver's kernel cache."""
+    asked, left = [], {"shipped": list(shipped), "mask": list(mask)}
 
     def run_worker(command, env, **_kwargs):
-        asked.append((command[command.index("--arms") + 1], env["NEO_CACHE_PERSISTENT"]))
-        return types.SimpleNamespace(stdout="a line of the driver\n" + json.dumps(left.pop(0)))
+        name = command[command.index("--arms") + 1]
+        asked.append((name, env["NEO_CACHE_PERSISTENT"]))
+        report = json.dumps(left[name].pop(0))
+        return types.SimpleNamespace(stdout="a line of the driver\n" + report)
 
     monkeypatch.setattr(live_stt, "check_device", lambda *_a: None)
     monkeypatch.setattr(live_stt, "COHERE_DIR", tmp_path)
+    monkeypatch.setattr(bench, "rest", lambda: asked.append("rest"))
     monkeypatch.setattr(bench.subprocess, "run", run_worker)
-    monkeypatch.setattr(bench.sys, "argv", ["eval_cohere_gpu.py", "--arms", "shipped,mask,shipped"])
+    monkeypatch.setattr(bench.sys, "argv", ["eval_cohere_gpu.py", "--arms", "shipped,mask"])
     assert bench.main() == code
-    assert asked == [("shipped", "0"), ("mask", "0"), ("shipped", "0")]
+    there, back = [("shipped", "0"), ("mask", "0")], [("mask", "0"), ("shipped", "0")]
+    assert asked[1::2] == (there + back) * 2
+    assert asked[::2] == ["rest"] * 8
+
+
+@pytest.mark.parametrize(
+    ("board", "waits"),
+    [
+        ([66.0, 63.0, 62.1, 62.0], 3),  # until the board is cool, and no longer
+        ([float("nan")], 0),  # a machine without the sensor
+        ([70.0] * 400, bench.COOL_WAIT_S // 2),  # other work keeps it warm: the bound ends it
+    ],
+)
+def test_a_run_starts_rested_and_from_a_cool_board(monkeypatch, board, waits) -> None:
+    clock, readings = [0.0], iter(board)
+    monkeypatch.setattr(bench.power, "board_c", lambda: next(readings))
+    monkeypatch.setattr(bench.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(bench.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    bench.rest()
+    assert clock[0] == bench.REST_S + 2 * waits
+
+
+def test_two_arms_of_one_round_are_no_comparison(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(live_stt, "check_device", lambda *_a: None)
+    monkeypatch.setattr(live_stt, "COHERE_DIR", tmp_path)
+    monkeypatch.setattr(bench.sys, "argv", ["eval_cohere_gpu.py", "--rounds", "1"])
+    with pytest.raises(SystemExit) as stop:
+        bench.main()
+    assert stop.value.code == 2
 
 
 def test_the_committed_pieces_fit_the_recogniser_and_name_their_text() -> None:
