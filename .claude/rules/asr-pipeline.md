@@ -698,7 +698,7 @@ Char | kana CER, GPU unless named:
   characters.
 - **Refused levers, measured:** beam search on the GPU raises `iremote_tensor.hpp:32 Not
   Implemented` (timestamps on or off; `repetition_penalty` is also
-  forbidden with beams) at 2026.4.1; from 2026.5.0 it decodes there, unmeasured = a queue row
+  forbidden with beams) at 2026.4.1; from 2026.5.0 it decodes there, its accuracy pre-screened, its speed unmeasured = a queue row
   (`.agent/deferred.md` → *Beam search on the GPU*); `VAC_CHUNK_S`=0.5 (`--vac-chunk 0.5`) costs reading-level CER on long-form 0.0500 → 0.0608 and
   CV 0.0468 → 0.0525 (retention gains one event); term biasing (`hotwords`) costs accuracy (Device
   bullet above). Re-open only on a new model release or a genai release that changes one of these.

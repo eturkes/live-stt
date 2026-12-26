@@ -322,11 +322,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   measurement, command, unasked question + the final-message list = `.scratch/q1226/STATE.md`
   - Snapshot branch `wip/playback-restart` = *Playback leveling across digital silence* built, measured + documented; it
     lands on the user's ruling alone. No teammate, no worktree.
-  - Running on Colab (`.scratch/q1226/colab/orch.log` ends ORCH-DONE, it stops both sessions itself): the narration under
-    beams 4 (retention: beams beat greedy, 0.0117 against 0.0137 at reading level) + whisper's text of every place where a
-    3 s level history (H3), or H3 + a state restart (G3), differs from the shipped detector in four meetings.
-  - Next: `score7.py` over it (the row *Speech the detector misses at the microphone*) → one `AskUserQuestion` for every
-    row → what the answers unblock.
+  - Agent-side work done; next = the answers to one `AskUserQuestion` (playback shape, microphone shape, a time for the
+    machine) → what they unblock → the close.
 - [ ] **1** Live-mic validation pass
   - User-only (L-004); accept → `.agent/deferred.md` → *Live-mic validation pass*: the user runs
     `live-smoke.md` and reports, each item landing verified or defective.
@@ -348,10 +345,11 @@ Detail → `.claude/rules/`, which each `D-###` names.
     cool, quiet laptop, Medium (`--level medium`, loads the GPU) after `tests/eval_cohere_gpu.py`; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **6** Beam search on the GPU
-  - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
+  - Beams 4 beat greedy on both continuous legs on the CPU; owed = the GPU run, at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
 - [ ] **7** Speech the detector misses at the microphone
-  - Agent-fundable up to a ruling; accept → `.agent/deferred.md` → *Speech the detector misses at the microphone*.
+  - Measured; waits on the user's ruling of the shape (a 3 s level history recommended);
+    accept → `.agent/deferred.md` → *Speech the detector misses at the microphone*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 
