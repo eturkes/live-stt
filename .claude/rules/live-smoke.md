@@ -57,7 +57,8 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    stays with the run that made it, `-o PATH` included.
    **VALIDATED on a real mic in the slow machine state** (60 min, battery + `low-power`, 534
    captions): no `drop=`, `q=` peak 1.18 s, cleared after each utterance; the `backlog peak:` lines
-   landed in the `--save-log` file while the status line kept drawing (`script -T` typescript).
+   landed in the `--save-log` file while the status line kept drawing (`script -T` typescript). The 6 sessions
+   logged since (5.5 h, two-way + playback among them): no `drop=` either, `q=` peak 3.24 s.
 3. **Device select** — `uv run live-stt --device N`. Pass: prints `Mic: #N <name> @ <rate> Hz`; capture
    works as in (2).
 4. **Latency + endpointing (VAC cadence, NOT the old 0.6 s VAD-segment rule)** — one sentence, then stop.
@@ -83,10 +84,13 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    it was lost in 4 of 7 saved sessions, because Ctrl+C killed the app-server along with the terminal's
    process group before the drain could use it (`translation-leg.md`). A missing final `TGT`, or a
    `-- translation disabled: codex app-server exited` marker at the foot of the transcript, is that
-   regression. **M14's `start_new_session=True` fix is VALIDATED on a real mic** over a 26-minute
+   regression, one case apart: a SECOND Ctrl+C forces the stop, which ends the app-server with the session and
+   leaves the same marker ~2 s after the last `SRC` (seen once; the second press = inferred). Of 29 sessions over
+   10 min since the fix's validation 25 end on their last `TGT`, 3 ended in an outage of the uplink, 1 so. **M14's `start_new_session=True` fix is VALIDATED on a real mic** over a 26-minute
    143-caption session: `SRC 143` then `TGT 143` six seconds later, drain order SRC 142 → SRC 143 →
    TGT 142 → TGT 143, zero `-- translation` markers, `Stopped.`, no hang, process fully exited. That
-   retires this item's L-004 debt; items 1, 3, 4 + 7-14 stay outstanding (2 + 5 VALIDATED).
+   retires this item's L-004 debt; open: items 1, 3, 4, 7, 8, 10, 12-14, the empty room of 9, the output switch
+   of 11 (2 + 5 VALIDATED).
 7. **Ctrl+C mid-decode** — `uv run live-stt --engine parakeet`, speak continuously for >20 s, pause, then
    Ctrl+C while the slower long-block decode runs. Pass: that block's `SRC n:` still lands, its `TGT n:`
    follows if Codex is up, then `Stopped.` with no hang — VAD feeder and sequential decoder both drain
@@ -103,9 +107,11 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    nothing — no `ご視聴ありがとうございました`-family caption, no `caption dropped` burst. The leveled
    copy boosts room tone up to 16× once speech stops, while the two saved sessions hold only 48 s and
    25 s of whisper-silent gaps; keep the recording, `replay.py` re-derives either half.
-   The item-2 meeting covers the far-speech half at the 10-08 level alone — p90 −34.7 dBFS against
-   10-09's −43.8 (512-sample window RMS over windows above −70 dBFS, which reproduces both recorded
-   p90s): `SRC 1` 9 s after start. The quiet −44 dBFS shape and the empty room stay unrun.
+   **The far-speech half is VALIDATED**: three meetings at p90 −42.6, −40.4 and −39.3 dBFS (512-sample window RMS
+   over windows above −70 dBFS; 10-09's shape read −43.8), gain above 1 on 99 % of the windows, 1,021 captions in
+   105 min, the first `SRC` 15-17 s after the start stamp, model load included, with speech from the recording's
+   first second on. The empty room stays unrun: 34 sessions, 28 h, hold no pause between captions past 106 s at a
+   microphone, and no `ご視聴ありがとうございました`-family caption.
    Phantom captions from the empty room re-open the recogniser weight edit (`asr-pipeline.md`).
 10. **GPU mode (`--asr-device GPU`, never met a mic or the host)** — on the host, with no
    `OCL_ICD_VENDORS` exported, `uv run live-stt --asr-device GPU --save-log`, speak Japanese, then
@@ -120,10 +126,12 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    + video decode, unmeasured): with `--save-log`, a climbing `q=` or any `drop=` → restart in NPU
    mode, which nothing else on the box contends for. Agent-covered in the container: GPU two-way
    startup + decode through `--playback` (item 11).
-11. **Audio playback (`--playback`, never met the host or a call)** — on the host, in a Zoom call
+11. **Audio playback (`--playback`)** — on the host, in a Zoom call
    (speaker `Same as System`) or a Teams call, app or browser (speaker = the system default
    output), `uv run live-stt --playback --save-audio --save-log`, `--two-way --asr-device GPU` for
    a bilingual call.
+   **VALIDATED but for the output switch**: three calls + web seminars, 215 min, 2,278 captions to the end of each,
+   no `drop=` in the two that kept a log.
    Pass: startup prints `Playback: the default output, through pipewire @ <rate> Hz …`; the other
    participants' Japanese publishes `SRC n:` lines and `TGT n:` follows; connect headphones (wired:
    Speaker → Headphones sink; Bluetooth: a bluez sink) mid-call and captions continue; the pauses
@@ -194,7 +202,7 @@ unscored by the duration gate; longer ones can abstain too.
   logs nothing), which is what makes `--save-log` a usable soak record while the status line keeps
   drawing. A peak never clears → read the LAST such line as the session's worst backlog and its
   timestamp as when that worst arrived.
-- **Stale skips (never met a mic, L-004)** — after any degrade, read the transcript for
+- **Stale skips** (met live: 25 in one call that lost 22 turns to timeouts) — after any degrade, read the transcript for
   `-- translation skipped (stale): <n>` lines and the session log for their
   `caption <n> not translated: queued <N> s, over TRANSLATE_MAX_STALENESS_S` twins. They are the
   bound working, not a fault: the leg came back, and captions that waited over
@@ -208,7 +216,8 @@ unscored by the duration gate; longer ones can abstain too.
 - **Quota** — out of band via `account/rateLimits/read`; expect ~0 % primary-window movement.
 - **Memory** (external `ps`/`top`): RSS flat — ring, audio headroom and segment queue are bounded,
   one soxr stream per session, codex `_notes`/`_pending` drain per turn. Steady growth signals a leak.
-  Held live over the item-2 session: session child 1,951 → 1,957 MB across 60 min, where an
+  The longest live run, 205 min with 1,187 captions, translated every one, lag p50 2 s at its start and 1 s at its end;
+  its memory was not read. Held live over the item-2 session: session child 1,951 → 1,957 MB across 60 min, where an
   undrained VAD segment queue grows ~3.8 MB per speech-minute (`asr-pipeline.md`).
 
 **Run `uv run python session_report.py` after any soak** — it re-derives source/target pairing,

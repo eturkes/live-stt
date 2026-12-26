@@ -9,11 +9,11 @@ row deletes it from this file and from `.agent/spec.md`'s `Tasks` in one
 commit. `tests/test_law_consistency.py` locks that pairing and rejects naming a row by `rank N`
 anywhere else, since a rank retargets onto a different unit the moment an earlier row dies.
 
-1. **Live-mic validation pass** — user-only (L-004): M14's `_respawn` arm, the degrade marker and
-   the SIGHUP shutdown have never met a mic (`_probe` has); standing debt = `live-smoke.md` items 1,
-   3, 4 (latency feel), 7 (Ctrl+C mid-decode), 8 (`-o`), 9 (quiet far speech + empty room), 10 (GPU
-   mode), 11 (`--playback` in a real call), 12 + 13 (`--level best`, `--level medium` in the room), 14 (a silent microphone)
-   and a multi-hour soak. No tier applies: the row ships
+1. **Live-mic validation pass** — user-only (L-004): M14's `_respawn` arm and the SIGHUP shutdown have
+   never met a mic (`_probe`, the degrade marker and the stale skip have); standing debt = `live-smoke.md` items 1,
+   3, 4 (latency feel), 7 (Ctrl+C mid-decode), 8 (`-o`), 9 (the empty room), 10 (GPU
+   mode), 11 (headphones plugged in mid-call), 12 + 13 (`--level best`, `--level medium` in the room), 14 (a silent microphone)
+   and the memory of a multi-hour soak. No tier applies: the row ships
    nothing, and a defect it finds becomes its own row with its own tier.
    **Accept:** the user runs `live-smoke.md` and reports; each item lands verified or defective.
 
@@ -80,3 +80,22 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    against greedy, whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
+
+7. **Heat sensor named by its number** — `tests/eval_power_cut.py` read `thermal_zone1` as SEN1; since the boot
+   of 12-26 that zone is `INT3400`, a constant 20 °C, and SEN1 is `thermal_zone2`: the kernel numbers the zones
+   anew at each boot. The void verdicts of `eval_levels.py` + `eval_cohere_gpu.py` read the power limit and
+   stand; the temperature they record and "started under 63 °C" (the row above on cloud hearing) were blind. Tier `data`.
+   **Accept:** the reading comes from the zone whose `type` is SEN1 whatever its number (a test with SEN1 at
+   three places, red on the numbered path), agrees with that zone on this machine, and no rule names a zone by number.
+
+8. **Speech the detector misses at the microphone** — silero's recurrent state after loud speech holds a quiet
+   talker under the threshold at the right gain (found on `--playback`, where a silence now offers the moment to
+   restart it): behind 30 s of −60 dBFS room noise at the microphone's gain, one of three quiet clips keeps 7 windows
+   over the threshold against 65 from a clean state. A room never falls silent, so the playback rule cannot act there. What it
+   costs is unmeasured: the meetings recorded at the microphone keep the detector closed for 6-39 % of their time.
+   Tier `kernel`; the microphone's leveling is a user ruling → a change of it goes to the user.
+   **Accept:** every stretch of 1 s or more that the shipped detector leaves closed in at least three
+   `--save-audio` microphone meetings goes to gpt-6.3-astra; the words it hears there, as a share of the
+   characters published, are the size of the loss. Under 1 % → refused with the number. Over it → a restart of
+   the state inside long closed stretches is measured on the same audio, and it ships on the user's ruling only
+   where it recovers those words with the pinned clips' segments and retention CER 0.0532 unmoved.

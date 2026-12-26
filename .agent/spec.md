@@ -321,11 +321,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **1** Live-mic validation pass
   - User-only (L-004); accept → `.agent/deferred.md` → *Live-mic validation pass*: the user runs
     `live-smoke.md` and reports, each item landing verified or defective.
-  - Never met a mic: M14's `_respawn` arm, the `-- translation disabled` marker, the SIGHUP shutdown,
-    `LeveledVad` on quiet (−44 dBFS) far speech + an empty room, GPU mode, `--playback` on the host.
-    Live-validated: `_probe`, `live-smoke.md` items 2, 5 + 6, the publication screen's latin arm,
-    the VAD segment drain and the `--save-log` peak timeline; items 1, 3, 4 + 7-14 stay
-    the user's to run.
+  - Never met a mic: M14's `_respawn` arm, the SIGHUP shutdown, `LeveledVad` in an empty room, a headphone
+    switch under `--playback`. Live-validated: `_probe`, `live-smoke.md` items 2, 5 + 6, the quiet half of 9,
+    11 but for that switch, the publication screen's latin arm, the VAD segment drain and the `--save-log`
+    peak timeline; the open items stand in the row.
 - [ ] **2** Playback leveling across digital silence
   - Waits on a real call (user ruling): `live-smoke.md` item 11 with `--save-audio` showing
     exact-zero runs between talkers, then the user's ruling on the shape; accept →
@@ -342,6 +341,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **6** Beam search on the GPU
   - Decodes there since openvino-genai 2026.5.0, unmeasured; loads the GPU → at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
+- [ ] **7** Heat sensor named by its number
+  - Agent-fundable; accept → `.agent/deferred.md` → *Heat sensor named by its number*.
+- [ ] **8** Speech the detector misses at the microphone
+  - Agent-fundable up to a ruling; accept → `.agent/deferred.md` → *Speech the detector misses at the microphone*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 
