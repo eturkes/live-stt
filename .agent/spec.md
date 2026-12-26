@@ -347,6 +347,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **5** Beam search on the GPU
   - Shipped: 4 beams won every leg on the GPU; owed = the contract's width 2 on the other legs, for the record;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
+- [ ] **6** The bilingual leg's Japanese bar grades other clips
+  - Its record was taken over 150 clips, the leg plays 30; accept →
+    `.agent/deferred.md` → *The bilingual leg's Japanese bar grades other clips*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 

@@ -62,3 +62,12 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
+
+6. **The bilingual leg's Japanese bar grades other clips** — `tests/eval_levels.py` plays FLEURS' first 30 Japanese clips
+   and holds the reading CER to the hearer's record over all 150 (Best 0.0167, Medium 0.0192, + 0.005). Those 30 read
+   harder: heard whole, outside the app, they score 0.0274 with gpt-6.3-astra and 0.0243 with Cohere (all 150: 0.0188),
+   so the bar fails a level that loses nothing. It fired on both: Best 0.0274, Medium 0.0290 and 0.0269.
+   One clip's citation, which every hearer leaves out, is 22 of Best's 53 edits. Tier `data`.
+   **Accept:** each level's Japanese bar = its hearer's reading CER over the leg's own clips heard whole, + 0.005; the
+   English bar and the narration bars stand; Best's and Medium's saved transcripts regrade under it with no other
+   verdict changed.
