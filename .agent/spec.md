@@ -36,7 +36,8 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   `--asr-device NPU|GPU` · `--playback` · `--save-audio` · `--save-log`. Smoke, no mic:
   `--list-devices` → rc 0 + the device table; `--two-way --source-lang en` → rc 2,
   `live-stt: error: --two-way cannot be used with --source-lang`; `python -c "import live_stt"` →
-  rc 0. Mic + terminal paths → `live-smoke.md` (L-004).
+  rc 0. Mic + terminal paths → `tests/eval_live_session.py` on the host; a person's part →
+  `live-smoke.md` (L-004).
 - `streaming.py` — model-independent growing-audio buffer + LocalAgreement-2 policy; injected
   decoder.
 - `cohere_asr.py` — `--level medium`'s recogniser: 16 kHz samples + a language → text on OpenVINO.
@@ -58,14 +59,15 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
   row per `backlog peak:` drop increase. `uv run python session_report.py [--log F] [--json]
   [--source-lang L | --two-way]`. Smoke: a bare run → rc 0, `N sessions, … captions` over the
   saved transcripts.
-- `tests/` — fast locks (`uv run pytest -q`) + nineteen on-demand evaluators, inventory and per-file
+- `tests/` — fast locks (`uv run pytest -q`) + twenty on-demand evaluators, inventory and per-file
   contract in `evidence-artifacts.md`: `eval_cer.py`, `eval_long_form.py`, `eval_backpressure.py`,
   `eval_retention.py`, `eval_asr_screen.py` (the GPU-mode recogniser screen),
   `eval_playback_silence.py` (playback's digital-silence arms), `eval_translate_repeat.py`,
   `eval_translator_ab.py` (the translation leg's model × effort latency screen),
   `eval_thread_isolation.py` (what a translator thread can reach), `eval_levels.py` (`--level best|medium` over
   two real-time sessions: CER, latency, fallbacks, the NPU's cadence; `test_eval_levels.py` locks its bars),
-  `eval_cohere_gpu.py` (what makes Medium's GPU decode faster),
+  `eval_cohere_gpu.py` (what makes Medium's GPU decode faster), `eval_live_session.py` (the shipped CLI on the host, a
+  virtual microphone in a real terminal),
   `eval_power_cut.py` (slow NPU decodes against the laptop's power cut) need weights, a corpus or the real translator; `eval_playback_routing.py` drives `--playback` against a private
   PipeWire graph (sudo + PipeWire tools, no audio hardware), `--e2e two-way --asr-device GPU
   --translate` included;
@@ -329,12 +331,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
     a 10 min recording of the empty room through its microphone, deleted after; the live-smoke items an agent can
     drive on the host = the agent's.
 - [ ] **1** Live-mic validation pass
-  - User-only (L-004); accept → `.agent/deferred.md` → *Live-mic validation pass*: the user runs
-    `live-smoke.md` and reports, each item landing verified or defective.
-  - Never met a mic: M14's `_respawn` arm, the SIGHUP shutdown, `LeveledVad` in an empty room, a headphone
-    switch under `--playback`. Live-validated: `_probe`, `live-smoke.md` items 2, 5 + 6, the quiet half of 9,
-    11 but for that switch, the publication screen's latin arm, the VAD segment drain and the `--save-log`
-    peak timeline; the open items stand in the row.
+  - User-only (L-004): a person, a room, a plug; the rest passes on the host. Accept → `.agent/deferred.md` →
+    *Live-mic validation pass*: the user reports, each item landing verified or defective.
 - [ ] **2** Python 3.15 interpreter
   - Blocked: onnxruntime has no cp315 wheel, sherpa-onnx only past its major version; accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
 - [ ] **3** Export recipe at the latest transformers

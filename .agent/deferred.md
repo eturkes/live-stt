@@ -9,13 +9,12 @@ row deletes it from this file and from `.agent/spec.md`'s `Tasks` in one
 commit. `tests/test_law_consistency.py` locks that pairing and rejects naming a row by `rank N`
 anywhere else, since a rank retargets onto a different unit the moment an earlier row dies.
 
-1. **Live-mic validation pass** — user-only (L-004): M14's `_respawn` arm and the SIGHUP shutdown have
-   never met a mic (`_probe`, the degrade marker and the stale skip have); standing debt = `live-smoke.md` items 1,
-   3, 4 (latency feel), 7 (Ctrl+C mid-decode), 8 (`-o`), 9 (the empty room), 10 (GPU
-   mode), 11 (headphones plugged in mid-call), 12 + 13 (`--level best`, `--level medium` in the room), 14 (a silent microphone)
-   and the memory of a multi-hour soak. No tier applies: the row ships
-   nothing, and a defect it finds becomes its own row with its own tier.
-   **Accept:** the user runs `live-smoke.md` and reports; each item lands verified or defective.
+1. **Live-mic validation pass** — user-only (L-004), what a person, a room or a plug decides = `live-smoke.md` items 4
+   (how the delay feels), 10 + 13 (GPU mode | `--level medium` beside a video call), 11 (real headphones plugged in
+   mid-call), 12 + 13 (`--level best | medium` in a room with people), 14 (the mute key, a pulled USB microphone) and
+   the memory of a multi-hour soak. All else of the list passes on the host (`tests/eval_live_session.py`). No tier
+   applies: the row ships nothing, and a defect it finds becomes its own row with its own tier.
+   **Accept:** the user reports on those items; each lands verified or defective.
 
 2. **Python 3.15 interpreter** — `.python-version` pins `3.14` while CPython 3.15 is the latest
    release: onnxruntime publishes no cp315 wheel at its latest release (1.32.0); sherpa-onnx only from 2.0, a major

@@ -6,10 +6,10 @@ paths:
 
 # Evidence artifacts — corpora, traces, evaluators
 
-Fast locks run in the gate. **The nineteen `eval_*.py` scripts are ON-DEMAND and never gate steps**:
+Fast locks run in the gate. **The twenty `eval_*.py` scripts are ON-DEMAND and never gate steps**:
 twelve need gitignored weights, a corpus or the real translator plus minutes of compute, so run one
 when a decode change raises an accuracy question; `eval_playback_routing.py` needs sudo and the
-PipeWire tools instead. `eval_latency.py`, `eval_two_way_settled.py`,
+PipeWire tools instead, `eval_live_session.py` the host. `eval_latency.py`, `eval_two_way_settled.py`,
 `eval_term_census.py`, `eval_en_pairing.py` (default mode) and `eval_lag.py` need none of that,
 because they replay committed traces — a fresh clone runs them in under a second each.
 
@@ -357,6 +357,14 @@ because they replay committed traces — a fresh clone runs them in under a seco
   9-11 (the newly-caught one being the 9-character loop that escaped bound 8), 29 at 13-21, 30 at
   22+; session 1 inferring a 3-strike degrade at last TGT n=194, session 6 reading
   `codex app-server exited` off the log at 14:38:49.
+- `eval_live_session.py` — the shipped CLI on the HOST, as the user starts it (L-004): 13 sessions in a pty, their
+  microphone = the monitor of a null sink that carries the pinned clips over a −60 dBFS floor, `--playback` into null
+  sinks → no loudspeaker sounds. Each session prints its checks (a `TGT` per `SRC`, the exit, no `drop=`, its own rule);
+  exit 1 = one failed, its screen + files printed. It moves the user's default source + sink and puts them back, SIGTERM
+  included, and deletes the transcripts its own screens name, no other. ~6 min, NPU + GPU + ~35 codex turns → at a time
+  the user names. **Firing**: a stop that leaves the open sentence, a
+  `_respawn` that never starts, no SIGHUP handler → `respawn`, `respawn`, `hangup` red (the last one's orphan held the lock and
+  heard the real microphone → `stop` ends every process a session leaves).
 - `eval_playback_routing.py` — `--playback`'s routing on a private PipeWire + WirePlumber +
   pipewire-pulse graph (temp `XDG_RUNTIME_DIR`, WirePlumber's hardware monitors off, no D-Bus),
   every ALSA-opening process in a mount namespace with `/dev/snd` an empty tmpfs → no audio
@@ -574,6 +582,7 @@ uv run python tests/eval_translate_repeat.py [--json F] # what repetition stalls
 uv run python tests/eval_translator_ab.py [--arms M:E[:T] ..] [--json F]  # model × effort × thread latency (~20 min)
 uv run python tests/eval_thread_isolation.py            # does a translator thread hold a tool, ~1 min
 uv run python tests/eval_cohere_gpu.py [--arms A,B]     # what makes medium's GPU decode faster, 20 min
+python3 tests/eval_live_session.py [NAME ...]           # the CLI on the host (run it there), ~6 min
 uv run python tests/eval_power_cut.py [--hogs N]        # slow decodes = the laptop's power cut?, 5 min
 uv run --with pykakasi==2.3.0 python tests/eval_levels.py [--level best|medium] [--legs L] [--json F]  # ~20 min
 uv run --with soundfile python tests/eval_long_form.py [--sections 1,3] [--score]

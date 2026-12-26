@@ -265,6 +265,6 @@ an `<|en|>` turbo decode there, moves those blobs into `cache/NPU` over the stal
   container, host loader preloaded, variable unset → `GPU` unavailable; set in-process before the
   probe → `check_device` passes. Every GPU entry point probes first (CLI, `replay.py`, the trace and
   golden builders, `test_replay`'s readiness check), so a host pytest run no longer starts the
-  crashing loader through the GPU golden. The host session itself is unverified (L-004,
-  `live-smoke.md` item 10). An empty `/etc/OpenCL/vendors` avoids the crash in the container repro;
+  crashing loader through the GPU golden. On the host GPU mode starts, one-way + two-way, with
+  `OCL_ICD_VENDORS` unset (`tests/eval_live_session.py`). An empty `/etc/OpenCL/vendors` avoids the crash in the container repro;
   its effect on the host GPU platform is untested.

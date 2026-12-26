@@ -136,9 +136,9 @@ paths:
   `tests/test_playback.py`. **REFUSED: libpulse `@DEFAULT_MONITOR@`** — the host's pipewire-pulse
   resolves it to `target.object` = the default sink OF THE MOMENT (probed live: `stream.capture.sink
   = "true"` + the Speaker sink pinned), so the plug-in would silence it, and it is a second capture
-  backend. **Unverified (L-004):** the host's PipeWire 1.6.9 / WirePlumber 0.5.18 (its
-  `libpipewire-0.3.so.0.1609.0` / `libwireplumber-0.5.so.0.518.0`), a real call, Bluetooth outputs
-  (`live-smoke.md` item 11).
+  backend. On the host's PipeWire 1.6.9 / WirePlumber 0.5.18 the links
+  follow the moved default inside 0.7 s too (`eval_live_session.py`). **Unverified (L-004):** real headphones,
+  Bluetooth outputs (`live-smoke.md` item 11).
 - **Under `--playback` a silence restarts the detector (`make_vad(playback=True)` → `LeveledVad(restarts=True)`, user
   ruling 12-26); the microphone's rule never does.** A monitor carries EXACT zeros whenever nothing plays, a real call
   also a codec floor of −80..−90 dBFS (recorded calls: 0-48 s of exact zeros, 396-743 s at or below −70 dBFS each). TWO
@@ -753,8 +753,8 @@ Char | kana CER, GPU unless named:
   ~20 % with machine state, inside the 2× gap. `eval_backpressure.py`
   replays the NPU trace alone; the GPU's max decode (0.51 s) sits inside the NPU arm's envelope.
 - Regression lock: the `whisper@GPU` replay golden (`long`, device-tagged `GPU`), beside the NPU's.
-- **Not verified (L-004):** a live GPU session on the host (`live-smoke.md` item 10), power and
-  thermals (RAPL unreadable), the LID's CPU cost beside GPU decode.
+- **On the host** (`eval_live_session.py`): `q` peak 0.44 s one-way, 0.78 s two-way, no drop. **Not verified:** GPU mode
+  beside a video call (`live-smoke.md` item 10), power draw (RAPL unreadable), the LID's CPU cost beside GPU decode.
 
 ## Publication screen — `caption_defect()`
 

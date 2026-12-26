@@ -63,13 +63,16 @@ a property test covers. The fuzz half binds the first unit that writes its own p
 native code. The two untrusted-input sites' property tests: `tests/test_line_grammar.py` (the
 `_CONTROL_CHARS` sinks) + `tests/test_translator.py` (`_read_loop`).
 
-**L-004 — mic and real-terminal paths are agent-unverifiable.** No mic, no interactive TTY here. A
-change touching `sd.InputStream`, `audio_callback`, real-time latency, Ctrl+C or multi-hour behaviour
-closes with a "**Did not verify (L-004)**" list naming each path for the user; never claim "done"
-without it. The procedure those items point at is `live-smoke.md`. Template ruling: "Runnable change
+**L-004 — a person, a room and a plug are agent-unverifiable; the capture path and a real terminal are not.**
+`tests/eval_live_session.py` drives the shipped CLI on the host, through a virtual microphone and a pty. A change
+touching `sd.InputStream`, `audio_callback`, shutdown, the terminal or a level's startup → run the sessions it
+reaches, at a time the user names (they take his audio defaults + the NPU for ~30 s each), and close with a "**Did
+not verify (L-004)**" list naming what stays his: how the delay feels, voices in a real room, a mute key, a pulled
+plug, real headphones, a real call, multi-hour behaviour; never claim "done" without it. The procedure those items
+point at is `live-smoke.md`. Template ruling: "Runnable change
 → run the real app by its recorded command" → **ADAPTED** — a change reaching the live audio path is
-driven through `replay.py` (the real `worker` on a WAV, D-014) plus the CLI invocations that need no
-mic (`--list-devices`, parse-time errors); the mic and real-terminal paths go on that list.
+driven through `replay.py` (the real `worker` on a WAV, D-014), the CLI invocations that need no
+mic (`--list-devices`, parse-time errors) and those host sessions; the rest goes on that list.
 
 **L-031 — size work by the decisions it forces, not by its line count.** Measured over six closed
 M11 units: Spearman **-0.395** between insertions and context cost, and the extremes invert — the
