@@ -38,13 +38,3 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    `tests/eval_asr_screen.py --arms fleurs,retention --device NPU` (private `OPENVINO_CACHE_DIR`),
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
-
-4. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
-   timestamps on and off (the NPU still raises, and `repetition_penalty` is forbidden beside beams).
-   **4 beams ship in GPU mode** (`ASR_GPU_BEAMS`): a reading-level win on both continuous legs and on every other leg, no loop, update
-   p90 0.51 s (`asr-pipeline.md` `## GPU mode`). Left of the check: width 2 on `fleurs,cv,cvw` (whisper-ja-760M) and
-   `fleurs,envac` (turbo); on the continuous legs it won less than 4. Loads the GPU for ~25 min. Tier `data`.
-   **Accept:** `tests/eval_asr_screen.py --num-beams` 2 and 4 against greedy on the GPU, its Japanese legs + `envac`,
-   whisper-ja-760M and turbo, loops counted (`caption_defect`), since beams drop the
-   repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
-   loop more and update p90 inside the 1 s cadence, else refused with the numbers.

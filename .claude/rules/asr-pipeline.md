@@ -684,8 +684,10 @@ Char | kana CER, GPU unless named:
   pair, and its NPU pipeline has no beam search. Greedy → 4 beams in one evening, GPU, char / kana CER: retention
   0.0532 / 0.0143 → 0.0429 / 0.0065 (S23 D28 I11 → S22 D28 I0: the hallucinated `ありがとうございました。` gone) · long-form 0.2194 / 0.0520 → 0.2167 /
   0.0472 · FLEURS-ja 0.0470 / 0.0341 → 0.0462 / 0.0331 · CV8 whole 0.0828 / 0.0402 → 0.0784 / 0.0368, VAC 0.0933 / 0.0473 →
-  0.0867 / 0.0430. Turbo: FLEURS-en 0.0242 → 0.0224, `envac` 0.0892 → 0.0859. Two beams on the continuous legs: 0.0429 /
-  0.0065, 0.2181 / 0.0500 → 4.
+  0.0867 / 0.0430. Turbo: FLEURS-en 0.0242 → 0.0224, FLEURS-ja 0.0491 / 0.0345 →
+  0.0435 / 0.0307, `envac` 0.0892 → 0.0859. **Two beams lose the narration's gain, the one leg where the width shows**: 0.2181 /
+  0.0500; retention equal, the rest within 0.0008 at reading level (FLEURS-ja 0.0444 / 0.0328, CV8 whole 0.0787 / 0.0376, VAC
+  0.0872 / 0.0432; turbo 0.0224, 0.0435 / 0.0309, `envac` 0.0862), for updates 18 % shorter → 4.
   **No loop without the penalty**: 0 runaways in every arm, both models; 75 FLEURS-en clips + JFK under `<|ja|>` through VAC: 0, as greedy.
   **Cost**: update p50 | p90 | max 0.265 | 0.338 | 0.442 → 0.390 | 0.512 | 0.640 s flat out on retention. At the speed of speech (12 min
   of narration through the real worker, each from under 60 °C): 0.188 | 0.231 | 0.377 → 0.216 | 0.275 | 0.377 s, the GPU busy 19 → 22 % of the time, the board

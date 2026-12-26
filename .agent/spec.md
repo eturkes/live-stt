@@ -340,9 +340,6 @@ Detail → `.claude/rules/`, which each `D-###` names.
 - [ ] **3** Export recipe at the latest transformers
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
-- [ ] **4** Beam search on the GPU
-  - Shipped: 4 beams won every leg on the GPU; owed = the contract's width 2 on the other legs, for the record;
-    accept → `.agent/deferred.md` → *Beam search on the GPU*.
 
 Queue → `.agent/deferred.md`: rank = funding order, acceptance written at deferral time, the funded row = that unit's whole contract; a `steered/maintain.md` Queue body names the rows it funds, and the `auto/maintain.md` Queue body funds every row.
 
