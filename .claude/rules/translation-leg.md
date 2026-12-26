@@ -219,6 +219,23 @@ missing/changed-field and broken-framing twins keep the checks non-vacuous. Trac
   after an intentionally unanswered request is issued; real `wait_for(..., 0)` cancellation raises
   `TimeoutError` at that event. A 10 ms timer races scheduler load and can erase the very turn id
   the test checks. Lock: `test_the_turn_timeout_waits_for_its_named_reply` delays the fake reply.
+- **A caption the model refuses goes to `TRANSLATE_BACKUP_MODEL`=`gpt-6-luna`, on the same thread + inside the same
+  `TRANSLATE_TIMEOUT_S` (`_answer`; captions + warm-ups alike).** OpenAI caps the turns per minute of each model (HTTP 429),
+  whatever is left of the weekly share, and the cap moves: exactly 5 a minute of terra through one night, no refusal in the
+  7 days of live sessions before it. codex holds a refused turn and asks again by itself 9-54 s later. **A hung turn = a 429**: by codex's own log
+  139 of 139 terra turns without one took 5.6 s at most (p50 2.4), 190 with one were answered 32 times, p50 11.9 s; unread, they
+  left 70 of 101 captions of a real-time session untranslated (timeouts, strikes, stale skips). The refusal = an `error` note 0.2-0.6 s after `turn/start`:
+  `willRetry: true`, `codexErrorInfo` → `httpStatusCode: 429`; `rateLimitExceeded` | `serverOverloaded` on a last error or a failed turn read alike.
+  - Second try, on turns refused that night: terra again, same thread p50 12.2 s, none under 9.5 (n 21) · terra, fresh thread 0 of 24 inside 20 s ·
+    **luna, same thread 21 of 21, p50 1.7 | max 2.1 s** · `gpt-6.2-sol` as fast, but capped itself (8 of 65 turns), luna never (117).
+  - Shipped, real server, the same cap, a caption each 4 s: 40 of 40 translated, 13 by luna, p50 2.07 | p90 4.55 | max 5.99 s.
+  - Every caption asks terra first: a refusal costs ~0.5 s, so no state guesses when the cap lifts. Both models refusing = one strike; the account's
+    cap (`usageLimitExceeded`) + every other error stay what they were.
+  - `turn/start` names the model every time, since codex keeps an override for the thread's later turns. `_abort_turn` waits for the end of the
+    interrupted turn (~10 ms), a second at most. One log line at a session's first refusal, the count at its close.
+  - `CodexHearer.backup`=None: its second ask + the local text stand behind it (`levels.md`).
+  - Locks: `tests/test_turn_correlation.py` from `test_a_caption_the_model_refuses_goes_to_the_backup` on (three shapes, both directions, both models
+    refusing, a handshake, the hearer, 200 seeded errors).
 - **L-033 — validate liveness at the COMMIT point, not only at spawn.** `start()` re-checks
   `_reader_task.done()` / `returncode` immediately before `enabled=True`, so a warm-up health check
   that completes just before the child dies cannot strand later turns over a dead reader.

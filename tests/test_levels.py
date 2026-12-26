@@ -1061,7 +1061,7 @@ def test_a_late_reply_stays_with_its_own_piece(monkeypatch, tmp_path: Path) -> N
         _stall_on(monkeypatch, turn_started)
 
         async def wait_abort(delay, result=None):
-            if delay == 1.0 and not abort_draining.is_set():
+            if delay and not abort_draining.is_set():
                 abort_draining.set()
                 await late_fed.wait()
                 return result

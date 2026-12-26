@@ -100,7 +100,9 @@ def test_absent_weights_are_named_before_a_device_is_touched(monkeypatch) -> Non
 @pytest.mark.parametrize(
     ("watts", "drop", "code"), [(20.0, 0, 0), (20.0, 3, 1), (6.0, 0, 2), (6.0, 3, 2)]
 )
-def test_a_power_cut_voids_the_run_whatever_its_bars_say(monkeypatch, watts, drop, code) -> None:
+def test_a_power_cut_voids_the_run_whatever_its_bars_say(
+    monkeypatch, tmp_path, watts, drop, code
+) -> None:
     async def run_leg(_pcm, _two_way, _device, path, _level) -> dict:
         path.write_text(LINES, "utf-8")
         return {**RUN, "drop": drop}
@@ -113,6 +115,8 @@ def test_a_power_cut_voids_the_run_whatever_its_bars_say(monkeypatch, watts, dro
     monkeypatch.setattr(eval_levels, "run_leg", run_leg)
     monkeypatch.setattr(eval_levels, "_long_form", lambda: (None, {"ja": "こんにちは"}))
     monkeypatch.setattr(eval_levels.screen, "_kana", lambda: str)
+    # The machine's own lock would hold this test for as long as a real run holds the NPU.
+    monkeypatch.setattr(eval_levels.screen, "NPU_LOCK", tmp_path / "npu.lock")
     monkeypatch.setattr(eval_levels.power, "watch", watch)
     monkeypatch.setattr(eval_levels.sys, "argv", ["eval_levels.py", "--legs", "long_form"])
     with pytest.raises(SystemExit) as exit_:

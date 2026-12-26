@@ -116,6 +116,7 @@ def _assert_rpc_policy(captured, instructions, source):
         "turn/start": {
             "threadId": "thread-" + source,
             "input": [{"type": "text", "text": "spoken text"}],
+            "model": live_stt.TRANSLATE_MODEL,
             "effort": live_stt.TRANSLATE_EFFORT,
             "summary": "none",
         },
@@ -154,7 +155,7 @@ def test_each_direction_sends_the_configured_model_effort_and_thread_policy(monk
             "baseInstructions",
         )
     ]
-    + [("turn/start", key) for key in ("threadId", "input", "effort", "summary")],
+    + [("turn/start", key) for key in ("threadId", "input", "model", "effort", "summary")],
 )
 @pytest.mark.parametrize("plant", ["missing", "changed"])
 def test_the_rpc_policy_lock_rejects_missing_or_changed_fields(method, key, plant):

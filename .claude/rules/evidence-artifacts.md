@@ -200,7 +200,7 @@ because they replay committed traces — a fresh clone runs them in under a seco
   in `finally`, including thread-setup failures; `test_translate_repeat.py` reddens with that
   cleanup neutralized (L-022).
   `eval_translator_ab.py` — the translation leg's model × effort LATENCY screen through real
-  `CodexTranslator`s, one app-server per `MODEL:EFFORT` arm, control first; committed inputs
+  `CodexTranslator`s, one app-server per `MODEL:EFFORT` arm, no backup model behind it, control first; committed inputs
   (`caption_trace.json` [40:100] JA→EN primary, `en_pairing_trace.json` [40:80] EN→JA guardrail).
   Design = scientist-1's appraisal: Williams-balanced arm order per block (seeded), both legs
   warmed by `_handshake`, a wiretap on `_request` proving each arm's model/effort/tier reached the

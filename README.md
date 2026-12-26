@@ -234,6 +234,7 @@ Degradation, in order:
 - codex CLI missing or older than 0.179 → the whole session runs source-only.
 - The app-server does not start for another reason, for example a missing network → the session starts source-only. live-stt tries again on the next captions.
 - A caption that repeats one short unit for 40 characters or more → not translated, and no failure is counted.
+- OpenAI limits how many turns per minute each model accepts. If `gpt-6.1-terra` refuses a caption, `gpt-6-luna` translates that caption at once. The log names the first refusal and, at the end, their number.
 - A turn exceeds 15 s → it is aborted and skipped. After 3 consecutive failures, translation stops. The next caption probes a fresh thread on the same app-server.
 - The app-server exits or its output pipe fails → the next caption closes it and starts a new one.
 - A successful probe or new-server handshake costs that caption about 2 to 6 s. Closing an unresponsive server can add 5 s before it is killed. A failed attempt doubles the wait before the next one, up to 60 s. live-stt keeps trying for the whole session, so the translation returns by itself after a network outage of any length. If the `codex` program is no longer there, recovery ends at once and the session stays source-only.
@@ -515,8 +516,9 @@ Defined at the top of `live_stt.py` (the config surface, no config files by desi
 | `DECODE_SPLIT_TRIGGER_S` / `_CHUNK_S` | 10 s / 2 s | Protect long offline decodes with overlapped low-energy splits (sherpa engines) |
 | `RING_SECONDS` | 60 | Ring buffer capacity |
 | `TRANSLATE_MODEL` / `_EFFORT` | `gpt-6.1-terra` / `low` | Codex model+effort |
+| `TRANSLATE_BACKUP_MODEL` | `gpt-6-luna` | Translates a caption that `TRANSLATE_MODEL` refuses |
 | `TRANSLATE_SERVICE_TIER` | `priority` | Codex "Fast" tier, requested per thread (`"default"` for the standard tier) |
-| `TRANSLATE_TIMEOUT_S` | 15 s | Per-turn cap before abort |
+| `TRANSLATE_TIMEOUT_S` | 15 s | Per-caption cap before abort |
 | `TRANSLATE_MAX_FAILURES` | 3 | Consecutive failures → source-only |
 | `TRANSLATE_RECOVERY_WAIT_S` | 5 s | Wait after a failed recovery of the translation; doubles each time |
 | `TRANSLATE_RECOVERY_WAIT_MAX_S` | 60 s | Longest wait between two recovery attempts |

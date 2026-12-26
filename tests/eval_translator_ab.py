@@ -264,6 +264,7 @@ async def run(arms: list[Arm], work: list[tuple[str, str]], seed: int = SEED) ->
         random.Random(seed).shuffle(startup)  # noqa: S311 — fixed design seed
         for arm in startup:
             arm.translator = live_stt.CodexTranslator(sources=("ja", "en"))
+            arm.translator.backup = None  # an arm answers for itself
             arm.translator._notes = _Usage()
             _wiretap(arm)
             with pinned(arm, handler):

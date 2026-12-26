@@ -582,3 +582,228 @@ def test_only_a_completed_turn_publishes(status, monkeypatch: pytest.MonkeyPatch
             assert (emitted, t._failures) == ([], 1)
 
     asyncio.run(scenario())
+
+
+# OpenAI caps the turns per minute of one model; codex reports the refusal at once and asks
+# again on its own, 9-54 s later. Shapes = codex 0.180.0's: a note while codex holds the
+# turn, a last note, or a turn that ends failed.
+RATE_LIMIT = {"responseStreamDisconnected": {"httpStatusCode": 429}}
+
+
+def _refusal(shape: str, thread: str, turn: str, info: Any) -> bytes:
+    error = {"message": "Reconnecting... 1/5", "codexErrorInfo": info}
+    if shape == "failed":
+        ended = {"id": turn, "status": "failed", "error": error}
+        return _rpc_note("turn/completed", {"threadId": thread, "turn": ended})
+    named = {"threadId": thread, "turnId": turn}
+    return _rpc_note("error", {**named, "error": error, "willRetry": shape == "retried"})
+
+
+def _ended(thread: str, turn: str) -> bytes:
+    interrupted = {"id": turn, "status": "interrupted"}
+    return _rpc_note("turn/completed", {"threadId": thread, "turn": interrupted})
+
+
+def _no_delay(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    sleep, slept = asyncio.sleep, []
+
+    async def no_delay(delay, result=None):
+        slept.append(delay)
+        await sleep(0)
+        return result
+
+    monkeypatch.setattr(live_stt.asyncio, "sleep", no_delay)
+    return slept
+
+
+def _models(proc: _FakeProc) -> list[tuple[str, str]]:
+    requests = [json.loads(w) for w in proc.stdin.writes]
+    starts = [r["params"] for r in requests if r.get("method") == "turn/start"]
+    return [(p["threadId"], p["model"]) for p in starts]
+
+
+@pytest.mark.parametrize("source", ["ja", "en"])
+@pytest.mark.parametrize(
+    ("shape", "info"),
+    [("retried", RATE_LIMIT), ("last", "serverOverloaded"), ("failed", "rateLimitExceeded")],
+)
+def test_a_caption_the_model_refuses_goes_to_the_backup(
+    source, shape, info, monkeypatch: pytest.MonkeyPatch, caplog
+):
+    slept = _no_delay(monkeypatch)
+    monkeypatch.setattr(live_stt.logger, "propagate", True)
+    emitted = []
+    monkeypatch.setattr(live_stt, "emit_line", lambda *args, **_: emitted.append(args[:3]))
+
+    async def scenario():
+        t, proc, reader_task = _open()
+        for seq in (1, 2, 3):
+            t.queue.put_nowait((seq, f"発話{seq}。", source, time.monotonic()))
+        t.queue.put_nowait(None)
+        run = asyncio.create_task(t.run())
+        try:
+            after = 0
+            for seq in (1, 2):
+                after, thread = await _answer_turn(t, proc, f"refused-{seq}", after)
+                proc.stdout.feed_data(_refusal(shape, thread, f"refused-{seq}", info))
+                if (
+                    shape != "failed"
+                ):  # the refused turn ends before the caption's second one starts
+                    proc.stdout.feed_data(_note("item/completed", thread, f"refused-{seq}", "late"))
+                    proc.stdout.feed_data(_ended(thread, f"refused-{seq}"))
+                after, thread = await _answer_turn(t, proc, f"backup-{seq}", after)
+                assert t._active_leg.unfinished in (None, (thread, f"backup-{seq}"))
+                proc.stdout.feed_data(
+                    _note("item/completed", thread, f"backup-{seq}", f"line {seq}")
+                )
+                proc.stdout.feed_data(_note("turn/completed", thread, f"backup-{seq}", ""))
+            after, thread = await _answer_turn(t, proc, "own", after)
+            proc.stdout.feed_data(_note("item/completed", thread, "own", "line 3"))
+            proc.stdout.feed_data(_note("turn/completed", thread, "own", ""))
+            await asyncio.wait_for(run, timeout=30)
+            await t.close()
+        finally:
+            await _stop_reader(reader_task)
+        first, backup = live_stt.TRANSLATE_MODEL, live_stt.TRANSLATE_BACKUP_MODEL
+        assert _models(proc) == [
+            (f"thread-{source}", model) for model in (first, backup, first, backup, first)
+        ]
+        interrupts = [json.loads(w) for w in proc.stdin.writes if b"turn/interrupt" in w]
+        named = [{"threadId": thread, "turnId": f"refused-{seq}"} for seq in (1, 2)]
+        assert [r["params"] for r in interrupts] == ([] if shape == "failed" else named)
+        assert (t._failures, t.enabled, t.refused_turns) == (0, False, 2)  # closed, never struck
+
+    asyncio.run(scenario())
+    assert emitted == [("TGT", seq, f"line {seq}") for seq in (1, 2, 3)]
+    assert sum(slept) < 1  # an interrupted turn's end is waited for, never a fixed second
+    said = {id(r): r.getMessage() for r in caplog.records}  # one handler may be attached twice
+    warnings = [text for text in said.values() if "refused" in text]
+    assert len(warnings) == 2  # the first refusal, the session's count at its close
+    assert live_stt.TRANSLATE_BACKUP_MODEL in warnings[0] and warnings[1].endswith("refused: 2")
+
+
+def test_a_caption_both_models_refuse_costs_one_strike(monkeypatch: pytest.MonkeyPatch):
+    _no_delay(monkeypatch)
+
+    async def scenario():
+        t, proc, reader_task = _open()
+        task = asyncio.create_task(t._translate("発話。", "ja"))
+        try:
+            after = 0
+            for turn in ("first", "second"):
+                after, thread = await _answer_turn(t, proc, turn, after)
+                proc.stdout.feed_data(_refusal("retried", thread, turn, RATE_LIMIT))
+                proc.stdout.feed_data(_ended(thread, turn))
+            assert await _result(task) == ""
+        finally:
+            await _stop_reader(reader_task)
+        assert (t._failures, t.enabled, len(_models(proc))) == (1, True, 2)
+        assert t._legs["ja"].unfinished is None  # both ends were read
+
+    asyncio.run(scenario())
+
+
+def test_a_leg_opens_and_recovers_while_the_model_refuses(monkeypatch: pytest.MonkeyPatch):
+    _no_delay(monkeypatch)
+
+    async def scenario():
+        t, proc, reader_task = _open()
+        shake = asyncio.create_task(t._handshake("ja"))
+        try:
+            opened = {
+                "thread": {"id": "fresh"},
+                "serviceTier": live_stt.TRANSLATE_SERVICE_TIER,
+                "isolatedDynamicTools": True,
+            }
+            after = await _answer(t, proc, opened, 0)
+            after, thread = await _answer_turn(t, proc, "refused", after)
+            proc.stdout.feed_data(_refusal("retried", thread, "refused", RATE_LIMIT))
+            proc.stdout.feed_data(_ended(thread, "refused"))
+            _, thread = await _answer_turn(t, proc, "backup", after)
+            proc.stdout.feed_data(_note("turn/completed", thread, "backup", ""))
+            assert await _result(shake) is None
+        finally:
+            await _stop_reader(reader_task)
+        assert _models(proc) == [
+            ("fresh", live_stt.TRANSLATE_MODEL),
+            ("fresh", live_stt.TRANSLATE_BACKUP_MODEL),
+        ]
+
+    asyncio.run(scenario())
+
+
+def test_a_hearer_waits_for_codex_to_ask_again():
+    """No second model stands behind it: its own second ask + the local text do."""
+
+    async def scenario():
+        t = live_stt.CodexHearer()
+        proc = _FakeProc()
+        t._proc = proc  # type: ignore[assignment]
+        t._active_leg.thread_id = "thread"
+        reader_task = asyncio.create_task(t._read_loop())
+        turn = asyncio.create_task(t._turn([{"type": "audio", "url": "data:"}]))
+        try:
+            _, thread = await _answer_turn(t, proc, "own")
+            proc.stdout.feed_data(_refusal("retried", thread, "own", RATE_LIMIT))
+            proc.stdout.feed_data(_note("item/completed", thread, "own", "heard"))
+            proc.stdout.feed_data(_note("turn/completed", thread, "own", ""))
+            assert await _result(turn) == "heard"
+        finally:
+            await _stop_reader(reader_task)
+        assert _models(proc) == [("thread", live_stt.HEAR_MODEL)]
+
+    asyncio.run(scenario())
+
+
+def test_only_a_cap_of_the_model_asks_the_backup(monkeypatch: pytest.MonkeyPatch):
+    """Seeded errors over codex's shapes + malformed ones, against a table of the caps alone.
+
+    Every other error keeps its meaning: codex's own retry goes on, a last error is a strike.
+    """
+    _no_delay(monkeypatch)
+    rng = random.Random(20261227)  # noqa: S311
+    names = ["rateLimitExceeded", "serverOverloaded", "usageLimitExceeded", "unauthorized", "other"]
+    kinds = ["responseStreamDisconnected", "httpConnectionFailed", "responseTooManyFailedAttempts"]
+
+    def draw() -> tuple[Any, bool]:
+        """One codexErrorInfo, and whether it names a cap of the one model."""
+        pick = rng.randrange(4)
+        if pick == 0:
+            name = rng.choice(names)
+            return name, name in names[:2]
+        if pick == 1:
+            status = rng.choice([429, 429, 503, 500, 401, None])
+            return {rng.choice(kinds): {"httpStatusCode": status}}, status == 429
+        if pick == 2:
+            return {"activeTurnNotSteerable": {"turnKind": "review"}}, False
+        return rng.choice([None, 429, [], ["rateLimitExceeded"], {"other": 429}, {}]), False
+
+    async def scenario():
+        t, proc, reader_task = _open()
+        after, seen = 0, {True: 0, False: 0}
+        try:
+            for i in range(200):
+                info, cap = draw()
+                retried = rng.random() < 0.5
+                t._failures = 0
+                asked = len(_models(proc))
+                task = asyncio.create_task(t._translate("発話。", "ja"))
+                after, thread = await _answer_turn(t, proc, f"turn-{i}", after)
+                shape = "retried" if retried else "last"
+                proc.stdout.feed_data(_refusal(shape, thread, f"turn-{i}", info))
+                if cap:
+                    proc.stdout.feed_data(_ended(thread, f"turn-{i}"))
+                    after, thread = await _answer_turn(t, proc, f"backup-{i}", after)
+                if cap or retried:
+                    turn = f"backup-{i}" if cap else f"turn-{i}"
+                    proc.stdout.feed_data(_note("item/completed", thread, turn, "line"))
+                    proc.stdout.feed_data(_note("turn/completed", thread, turn, ""))
+                assert await _result(task) == ("line" if cap or retried else ""), info
+                assert len(_models(proc)) - asked == 1 + cap, info
+                assert t._failures == (0 if cap or retried else 1), info
+                seen[cap] += 1
+        finally:
+            await _stop_reader(reader_task)
+        assert min(seen.values()) > 30
+
+    asyncio.run(scenario())

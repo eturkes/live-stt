@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import fcntl
 import json
 import sys
@@ -157,7 +158,10 @@ async def run_leg(
         hearer.submit_sentinel()
         await hear
         translator.submit_sentinel()
-        await asyncio.wait_for(translate, live_stt.TRANSLATE_TIMEOUT_S + 5)
+        with contextlib.suppress(
+            TimeoutError
+        ):  # as the CLI's drain; the report counts what is left
+            await asyncio.wait_for(translate, live_stt.TRANSLATE_TIMEOUT_S + 5)
         if state.stopping:
             raise RuntimeError("the session stopped itself")
     finally:
@@ -181,7 +185,7 @@ def grade(level: str, leg: str, run: dict, transcript: str, refs: dict[str, str]
     texts = {tag: t for tag, t in ((e[0].replace(" <!>", ""), e[1]) for e in events)}
     sources = {tag.split()[1]: t for tag, t in texts.items() if tag.startswith("SRC")}
     targets = {tag.split()[1]: t for tag, t in texts.items() if tag.startswith("TGT")}
-    waits = [row["tgt"] for row in rows if row["tgt"] is not None]
+    waits = [row["tgt"] for row in rows if row["tgt"] is not None] or [float("inf")]
     held = max((row["src"] for row in rows), default=0.0)
     report: dict = {
         **{key: run[key] for key in ("drop", "q_s", "decode_s")},

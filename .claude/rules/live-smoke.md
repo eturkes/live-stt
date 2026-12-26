@@ -199,7 +199,8 @@ unscored by the duration gate; longer ones can abstain too.
   logs nothing), which is what makes `--save-log` a usable soak record while the status line keeps
   drawing. A peak never clears → read the LAST such line as the session's worst backlog and its
   timestamp as when that worst arrived.
-- **Stale skips** (met live: 25 in one call that lost 22 turns to timeouts) — after any degrade, read the transcript for
+- **Stale skips** (met live: 25 in one call that lost 22 turns to timeouts; a model over its cap of turns no longer causes them,
+  `translation-leg.md`) — after any degrade, read the transcript for
   `-- translation skipped (stale): <n>` lines and the session log for their
   `caption <n> not translated: queued <N> s, over TRANSLATE_MAX_STALENESS_S` twins. They are the
   bound working, not a fault: the leg came back, and captions that waited over

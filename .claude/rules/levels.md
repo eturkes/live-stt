@@ -161,7 +161,8 @@ over 66 min of Japanese speech from 9 of the user's `--save-audio` recordings (n
   2.0 → astra 2 · astra from the audio, both lines in one turn 0. 23 public sentences: 1 · — · — · 0. One
   judge, who saw astra's + Cohere's transcripts.
 - **astra's turn**, 645 of them over the narration's settled pieces (1-9 s), 2 at a time, one night: 3.06 s +
-  0.13 s per second of speech, sd 0.9; **6 % hang for 10-30 s, 1 of 42 hangs followed by another**. A thread's age
+  0.13 s per second of speech, sd 0.9; **6 % hang for 10-30 s, 1 of 42 hangs followed by another** (a hang = most likely
+  a 429, unlogged that night: 42 later turns with one took p50 35 s; `translation-leg.md`). A thread's age
   costs: base latency 2.5 s in its first 20 turns, 3.9 s past its 60th, a fresh thread's first turns nothing
   extra. Input grows by exactly 20 tokens + 20 per second of audio. Standard tier (half the usage): 5.55 / 6.56 /
   6.99 s on 14 s clips against 4.29 / 5.0 / 5.65 at `priority`. The reply arrives whole → no partials. ~2 h of

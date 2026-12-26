@@ -1521,7 +1521,7 @@ def test_a_failed_probe_backs_off_before_the_next(monkeypatch):
         # un-interrupted one converts every later turn into a timeout (L-026) --
         # which would make the next probe fail for the previous probe's reason.
         assert len(_sent(proc, "turn/interrupt")) == 1
-        assert slept == [1.0]
+        assert sum(slept) == pytest.approx(1.0)
 
         assert t._recover_at > 1000.0  # a deadline, not a free retry
         assert t._recover_wait == live_stt.TRANSLATE_RECOVERY_WAIT_S * 2

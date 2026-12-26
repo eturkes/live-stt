@@ -105,7 +105,7 @@ Detail → `.claude/rules/`, which each `D-###` names.
   the cloud, and above it the local text stands behind every piece within 12 s. Shape + evidence →
   `levels.md`. **D-011** translation at Local +
   Medium = persistent `codex app-server`, `gpt-6.1-terra` at `low` (user ruling 11-05: JA→EN quality
-  edge, speed unresolved; `translation-leg.md`).
+  edge, speed unresolved), `gpt-6-luna` for each caption terra refuses over its cap of turns per minute (`translation-leg.md`).
 - **D-016** Whisper int8 on OpenVINO **NPU** is the shipped recogniser — whisper-ja-760M for
   Japanese, large-v3-turbo for English (user ruling after the checkpoint re-open). The recogniser
   takes no term list and the channel is deleted: the NPU rejects `hotwords`, and on the GPU term

@@ -285,7 +285,12 @@ TRANSLATE_EFFORT = "low"
 # unknown tier string is silently dropped (no tier at all, no error), so
 # _new_thread checks the echoed value instead of assuming it landed.
 TRANSLATE_SERVICE_TIER = "priority"
-TRANSLATE_TIMEOUT_S = 15.0
+# Who translates a caption TRANSLATE_MODEL refuses. OpenAI caps the turns per minute of each
+# model (HTTP 429), at times to 5, and codex then sits on the turn for 9-54 s before it asks
+# again: 70 of 101 captions of one session stayed untranslated. codex names the refusal
+# 0.2-0.6 s into the turn, and luna answered 21 of 21 such captions within 2.1 s.
+TRANSLATE_BACKUP_MODEL = "gpt-6-luna"
+TRANSLATE_TIMEOUT_S = 15.0  # per caption, the backup's turn included
 CODEX_CONTROL_TIMEOUT_S = 10  # initialize + thread/start; turns use TRANSLATE_TIMEOUT_S
 TRANSLATE_MAX_FAILURES = 3  # consecutive failures -> disable, then bounded recovery
 TRANSLATE_RECOVERY_WAIT_S = 5.0  # cooldown after a failed recovery; doubles each time
@@ -472,6 +477,19 @@ _ISOLATED_THREAD = {
 # thread: a turn that starts any other item is speech steering the model into a tool,
 # and it fails before its text can publish.
 _TURN_ITEMS = frozenset({"userMessage", "agentMessage", "reasoning"})
+
+
+class ModelRefused(RuntimeError):
+    """The model turned the turn away while the login stands, so another model may take it."""
+
+
+def _model_refused(error) -> bool:
+    """Does codex's error name a cap of the one model: its turns per minute, or its capacity?"""
+    info = error.get("codexErrorInfo") if isinstance(error, dict) else None
+    if isinstance(info, dict):
+        return any(isinstance(v, dict) and v.get("httpStatusCode") == 429 for v in info.values())
+    return info in ("rateLimitExceeded", "serverOverloaded")
+
 
 # ANSI: carriage-return + erase-line. Lets block output overwrite the status line.
 _LINE_CLEAR = "\r\x1b[2K"
@@ -1635,6 +1653,7 @@ class CodexTranslator:
     # longest server line it reads (asyncio's own default here).
     role = "translation"
     model: str | None = None  # None = TRANSLATE_MODEL
+    backup: str | None = TRANSLATE_BACKUP_MODEL  # None = codex's own retry is all there is
     line_limit = 1 << 16
 
     def __init__(
@@ -1661,6 +1680,7 @@ class CodexTranslator:
         self.dropped_translations = 0  # captions evicted under backlog (T8.5 tdrop=)
         self.stale_translations = 0  # captions past TRANSLATE_MAX_STALENESS_S (meter tstale=)
         self.degenerate_captions = 0  # captions declined as repetition (M13.1 tskip=)
+        self.refused_turns = 0  # turns TRANSLATE_MODEL refused and the backup was asked for
         self.enabled = False
         self._recoveries = 0  # attempts this session; numbers the restore markers (M14.2)
         self._marked = False  # an outage is on record; a failed startup has no line to follow
@@ -1764,7 +1784,7 @@ class CodexTranslator:
         leg = self._select_leg(source)
         await asyncio.wait_for(self._new_thread(), CODEX_CONTROL_TIMEOUT_S)
         warmup = "こんにちは。" if leg.source == "ja" else "Hello."
-        await asyncio.wait_for(self._turn(warmup), TRANSLATE_TIMEOUT_S)
+        await asyncio.wait_for(self._answer(warmup), TRANSLATE_TIMEOUT_S)
 
     def _alive(self) -> bool:
         """Is the process alive WITH a working reader, so a probe can talk to it?
@@ -2149,12 +2169,28 @@ class CodexTranslator:
             if stale or (leg.turns and leg.turns % TRANSLATE_ROTATE_TURNS == 0):
                 await asyncio.wait_for(self._new_thread(), CODEX_CONTROL_TIMEOUT_S)
             leg.turns += 1
-            translated = await asyncio.wait_for(self._turn(text), TRANSLATE_TIMEOUT_S)
+            translated = await asyncio.wait_for(self._answer(text), TRANSLATE_TIMEOUT_S)
             self._failures = 0
             return translated
         except Exception as e:
             await self._strike(e, leg)
             return ""
+
+    async def _answer(self, text: str) -> str:
+        """One caption's turn, asked of the backup model as well where the first refuses it.
+
+        Every caption asks the better model first: its refusal costs half a second, so nothing
+        has to guess when the cap lifts.
+        """
+        try:
+            return await self._turn(text)
+        except ModelRefused as e:
+            self.refused_turns += 1
+            if self.refused_turns == 1:
+                logger.warning("%s; %s translates what it refuses", e, self.backup)
+        if self._active_leg.unfinished:  # codex still holds the refused turn, to retry it
+            await self._abort_turn()
+        return await self._turn(text, model=self.backup)
 
     async def _strike(self, e: Exception, leg: "_Leg | None" = None) -> None:
         """One failed turn: end it, then count it toward the strikes that disable the leg."""
@@ -2167,9 +2203,12 @@ class CodexTranslator:
         else:
             self._say_failed(failure_cause(e))
 
-    async def _turn(self, text: str | list[dict], leg: "_Leg | None" = None) -> str:
+    async def _turn(
+        self, text: str | list[dict], leg: "_Leg | None" = None, model: str | None = None
+    ) -> str:
         """One turn over `text` (or ready-made input items) → the model's final message."""
         leg = leg or self._active_leg
+        model = model or self.model or TRANSLATE_MODEL
         # A snapshot: EOF cleanup clears leg.thread_id before this turn reads the notes the
         # server sent ahead of its exit, and a completed caption must still collect them.
         thread_id = leg.thread_id
@@ -2178,6 +2217,7 @@ class CodexTranslator:
             {
                 "threadId": thread_id,
                 "input": [{"type": "text", "text": text}] if isinstance(text, str) else text,
+                "model": model,  # named each time: codex keeps an override for later turns
                 "effort": TRANSLATE_EFFORT,
                 "summary": "none",
             },
@@ -2224,11 +2264,18 @@ class CodexTranslator:
                 # the protocol requires `status`, so anything but completed fails closed.
                 turn = params.get("turn") or {}
                 if turn.get("status") != "completed":
-                    error = json.dumps(turn.get("error"))[:300]
+                    error = turn.get("error")
+                    if self.backup and _model_refused(error):
+                        raise ModelRefused(f"{model} refused a turn")
+                    error = json.dumps(error)[:300]
                     raise RuntimeError(f"{self.role} turn {turn.get('status')}: {error}")
                 return (final or "".join(parts)).strip()
-            elif method == "error" and not params.get("willRetry"):
-                raise RuntimeError(json.dumps(params.get("error", {}))[:300])
+            elif method == "error":
+                error = params.get("error", {})
+                if self.backup and _model_refused(error):
+                    raise ModelRefused(f"{model} refused a turn")
+                if not params.get("willRetry"):
+                    raise RuntimeError(json.dumps(error)[:300])
 
     async def _abort_turn(self, leg: "_Leg | None" = None):
         """Best-effort cleanup after a failed/timed-out turn: interrupt and
@@ -2250,15 +2297,29 @@ class CodexTranslator:
                 self._write(
                     {"jsonrpc": "2.0", "id": 0, "method": "turn/interrupt", "params": params}
                 )
-            await asyncio.sleep(1.0)
-            while not self._notes.empty():
-                self._notes.get_nowait()
+            # A turn codex named ends ~10 ms after its interrupt; one it never named shows no end.
+            named = leg.unfinished
+            for _ in range(20):
+                await asyncio.sleep(0.05)
+                while not self._notes.empty():
+                    note = self._notes.get_nowait()
+                    ended = (note.get("params") or {}).get("turn") or {}
+                    if (
+                        named
+                        and note.get("method") == "turn/completed"
+                        and ended.get("id") == named[1]
+                    ):
+                        leg.unfinished = None
+                if named and leg.unfinished != named:
+                    break
         except Exception:  # noqa: S110 -- draining a dead leg; nothing to report
             pass
 
     async def close(self):
         self._closing = True  # nothing may revive the leg behind a shutdown
         self.enabled = False
+        if self.refused_turns:
+            logger.warning("turns %s refused: %d", TRANSLATE_MODEL, self.refused_turns)
         await self._end_proc()
 
     async def _end_proc(self):
@@ -2349,6 +2410,7 @@ class CodexHearer(CodexTranslator):
     role = "hearing"
     clip = None  # a turn that outlived its ask is interrupted, never waited on
     model = HEAR_MODEL
+    backup = None  # the piece's second ask + the local text stand behind a refused turn
     line_limit = 1 << 24  # codex 0.179.0 sends the inline clip back in two item notes
     banner = f"{HEAR_MODEL} via codex app-server"
 
