@@ -348,7 +348,7 @@ def test_run_session_passes_its_two_way_flag_to_the_loader(monkeypatch, tmp_path
         ),
     )
     monkeypatch.setattr(live_stt, "load_recognizer", load_recognizer)
-    monkeypatch.setattr(live_stt, "make_vad", lambda: (None, 512))
+    monkeypatch.setattr(live_stt, "make_vad", lambda **_: (None, 512))
     monkeypatch.setattr(live_stt, "LanguageDetector", lambda *_a, **_k: object())
     # --no-translate builds no leg; a regression that built one must fail here, not reach codex.
     monkeypatch.setattr(live_stt, "CodexTranslator", _no_translator)

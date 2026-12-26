@@ -174,7 +174,9 @@ def _run_session(
     monkeypatch.setattr(live_stt, "AudioQueue", CountingQueue)
     monkeypatch.setattr(live_stt, "TRANSCRIPT_DIR", tmp_path)
     monkeypatch.setattr(live_stt, "load_recognizer", load_recognizer)
-    monkeypatch.setattr(live_stt, "make_vad", lambda: (vad, 512))
+    monkeypatch.setattr(
+        live_stt, "make_vad", lambda **mode: seen.__setitem__("vad_mode", mode) or (vad, 512)
+    )
     monkeypatch.setattr(live_stt, "worker", worker)
     monkeypatch.setattr(
         live_stt, "_install_signal_handlers", lambda state: seen.__setitem__("signal_state", state)
@@ -268,6 +270,12 @@ def test_the_mic_prompt_names_the_languages_the_session_accepts(
     assert [
         line for line in capsys.readouterr().out.splitlines() if line.startswith("Listening")
     ] == [banner]
+
+
+@pytest.mark.parametrize("playback", [False, True], ids=["mic", "playback"])
+def test_only_a_playback_session_restarts_its_detector(monkeypatch, tmp_path, playback):
+    seen = _run_session(monkeypatch, tmp_path, [HARDWARE, PIPEWIRE, DEFAULT], playback=playback)
+    assert seen["vad_mode"] == {"playback": playback}
 
 
 def test_a_mono_pipewire_input_is_the_playback_device(monkeypatch, tmp_path):

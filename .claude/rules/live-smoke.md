@@ -135,12 +135,9 @@ TGT checks N/A). One utterance = speech + a >=0.5 s pause (`VAD_MIN_SILENCE_S`).
    Pass: startup prints `Playback: the default output, through pipewire @ <rate> Hz …`; the other
    participants' Japanese publishes `SRC n:` lines and `TGT n:` follows; connect headphones (wired:
    Speaker → Headphones sink; Bluetooth: a bluez sink) mid-call and captions continue; the pauses
-   between talkers publish nothing. A quiet participant after a loud one losing a caption or its
-   head is the measured digital-silence limit (`asr-pipeline.md`), not a capture defect — keep the
-   recording: digital-silence runs between talkers (~−240 dBFS once Opus-decoded, below
-   `VAD_LEVEL_FLOOR_DBFS` like the zeros captured) say that regime is live and `replay.py`
-   re-derives it. That recording is also the re-open trigger for `.agent/deferred.md` →
-   *Playback leveling across digital silence*. Agent-covered by `tests/eval_playback_routing.py` on a private PipeWire 1.4.2
+   between talkers publish nothing. A quiet participant who starts less than 3 s
+   after a loud one can lose a caption or its head (`asr-pipeline.md`, the restart after a silence), not a capture defect; `replay.py --playback`
+   re-derives it from the recording. Agent-covered by `tests/eval_playback_routing.py` on a private PipeWire 1.4.2
    stack, no hardware: device listing, the monitor link, the default-output switch, and the real
    NPU session over both clip sets, 21 plays each, run twice. **The bilingual GPU form too**
    (`--e2e two-way --asr-device GPU`, run twice): the real `live-stt --playback --two-way

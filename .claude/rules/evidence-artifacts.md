@@ -384,10 +384,10 @@ because they replay committed traces — a fresh clone runs them in under a seco
 - `eval_playback_silence.py` — the same 14 clips (7 CV8 rows: the quiet five the old zero-pad
   probe hit + its two loud controls, then the 7 pinned replay clips) as one playback-shaped
   stream: 44.1 kHz by soxr VHQ, 3 s lead + 10 s of exact zeros between clips, the shipped
-  `Resampler` in 256-frame blocks, the real worker; arms Z (shipped) · N (−60 dBFS floor on the
-  stream, seed 7) · V / W (that floor on silero's copy before / after leveling, seed 8).
-  Report-only; inputs fail closed on `INPUT_SHA256`. CER uses normalized text on both sides;
-  `asr-pipeline.md`'s playback CER cells need re-measurement under that metric.
+  `Resampler` in 256-frame blocks, the real worker; arms Z (`--playback` as shipped) · H (the microphone's rule, which
+  reproduces what `--playback` did live without the restart) · N (H + a −60 dBFS floor on the
+  stream, seed 7) · V / W (H, that floor on silero's copy before / after leveling, seed 8).
+  Report-only; inputs fail closed on `INPUT_SHA256`. CER uses normalized text on both sides.
 - `test_gate.py` locks `gate.py`'s step inventory with one seeded defect per blocking step, in a
   throwaway tree, plus the secret scan's real-tree scope, which that throwaway tree cannot see
   shrink (`gate.md`).
@@ -564,7 +564,7 @@ uv run python tests/eval_retention.py [--device D]      # retention CER on the s
 uv run python tests/eval_playback_routing.py [--e2e pinned|probe|two-way] [--asr-device D] [--json]
                                                         # --playback routing, no hw (--e2e probe:
                                                         # + soundfile/pyarrow pins; two-way: soundfile)
-uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/eval_playback_silence.py [--arms ZNVW]
+uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/eval_playback_silence.py [--arms ZHNVW]
 uv run --with pykakasi==2.3.0 python tests/eval_asr_screen.py --model DIR --device D [--arms A] [--num-beams N]  # GPU screen
 uv run python tests/build_caption_trace.py              # raw utterances over all six sections, ~8 min
 uv run python tests/build_retention_probe.py            # rebuild the pause-free retention probe

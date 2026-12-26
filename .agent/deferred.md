@@ -17,24 +17,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    nothing, and a defect it finds becomes its own row with its own tier.
    **Accept:** the user runs `live-smoke.md` and reports; each item lands verified or defective.
 
-2. **Playback leveling across digital silence** — `--playback` hears EXACT zeros whenever nothing
-   plays, and `LeveledVad` admits no window <= `VAD_LEVEL_FLOOR_DBFS`, so its 10 s history never
-   ages and a quiet talker after a loud one is heard at the loud one's gain 1.0: live, 5 quiet CV
-   clips (speech p90 −37..−43 dBFS) between loud ones with 10 s zero gaps, 3 plays each — cv489 lost
-   whole, cv894 lost `先月`, cv904 gained `はい。`; loud clips kept every caption, none landing past a clip's 4 s tail. Every arm tried
-   trades quiet against loud (`asr-pipeline.md`); `LeveledVad` is a user ruling → the fix
-   needs the user's ruling first. Tier `kernel` (decode-quality mechanism, no downstream re-check).
-   **Re-open condition (user ruling):** a real call recorded with `--save-audio` (`live-smoke.md`
-   item 11) holds digital-silence runs between talkers (exact zeros at capture; ~−240 dBFS
-   decoded from the Opus recording) — the regime this row fixes; until then the row
-   waits, unfunded.
-   **Accept:** a playback-mode-only change (mic path byte-identical by construction: the replay
-   goldens and retention CER 0.0532 unmoved) recovers cv489, cv894 and cv904 in
-   `tests/eval_playback_silence.py`'s shipped arm with no loud clip losing a character against
-   today's shipped arm, confirmed by one `tests/eval_playback_routing.py --e2e probe` and one
-   `--e2e pinned` run; the user rules the shape before it ships.
-
-3. **Python 3.15 interpreter** — `.python-version` pins `3.14` while CPython 3.15 is the latest
+2. **Python 3.15 interpreter** — `.python-version` pins `3.14` while CPython 3.15 is the latest
    release: onnxruntime publishes no cp315 wheel at its latest release (1.32.0); sherpa-onnx only from 2.0, a major
    version past the lock's 1.13. Tier `data`: the full gate re-checks the
    interpreter at every commit, the whisper replay goldens and retention CER on demand.
@@ -43,7 +26,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    byte-identical rebuild, the full gate green under the accelerator prelude with zero skips,
    retention CER 0.0532 re-derived on the NPU.
 
-4. **Export recipe at the latest transformers** — `models/README.md`'s whisper-ja-760M export pins
+3. **Export recipe at the latest transformers** — `models/README.md`'s whisper-ja-760M export pins
    `transformers==4.57.6` under Python 3.15. optimum-intel 2.4.1 (the latest) caps
    `transformers<5.16` against transformers 5.27.1; under optimum-intel 2.2.0's cap (`<5.6`) the
    newest admitted, 5.5.4, exported a model whose retention hypothesis differs from the shipped
@@ -56,7 +39,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    decodes every hypothesis byte-identically to the shipped weights; any differing hypothesis → a
    re-export ruling for the user with the D-016 JA legs re-measured.
 
-5. **Cloud hearing beside the local recogniser** — `--level best` (gpt-6.3-astra in the cloud) and
+4. **Cloud hearing beside the local recogniser** — `--level best` (gpt-6.3-astra in the cloud) and
    `--level medium` (Cohere Transcribe 2.0 on this machine's GPU, user ruling 12-25) are built + locked
    (`levels.md`); each owes one run of the real thing. Best: two runs void so far, the audio lost to the
    laptop's power cut (`openvino-accel.md`). Medium: never ran on the GPU. The user names the time of both (12-25: "I
@@ -71,7 +54,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    inside its 1 s cadence beside it. A miss on latency → `FRAME_STEP` + a warm-up of each padded length first,
    then the fallback build `levels.md` names; a miss that stands → the level goes back to the user.
 
-6. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
+5. **Beam search on the GPU** — openvino-genai decodes `num_beams=2` on the GPU from 2026.5.0,
    timestamps on and off (invocation alone; the NPU still raises, and `repetition_penalty` is forbidden
    beside beams), so GPU mode's one refused lever can be measured (`asr-pipeline.md` `## GPU mode`).
    **Accuracy pre-screen passed** (whisper-ja-760M, public audio, OpenVINO CPU on Colab, reading | char CER, beams 4 against
@@ -83,7 +66,7 @@ anywhere else, since a rank retargets onto a different unit the moment an earlie
    repetition penalty: beams ship in GPU mode only on a reading-level win on both continuous legs with no
    loop more and update p90 inside the 1 s cadence, else refused with the numbers.
 
-7. **Speech the detector misses at the microphone** — a quiet talker right after a loud one is not heard: the gain follows
+6. **Speech the detector misses at the microphone** — a quiet talker right after a loud one is not heard: the gain follows
    the loudest tenth of the last 10 s, and silero's recurrent state holds a quiet voice under the threshold at the right gain
    too. **The loss** = gpt-6.3-astra's words in every stretch of 1 s or more the shipped detector leaves closed, four
    `--save-audio` microphone meetings, 253 min, 247 stretches: 18.9 | 0.4 | 6.2 | 1.7 % of the characters published → over the 1 % bar

@@ -120,7 +120,7 @@ paths:
   440 Hz tone at 8000/32768 read back at peak 0.2441; default → `sink_b` → the links moved to
   `sink_b:monitor_*`, the real `live-stt --playback` NPU session included (`--e2e`), its captions
   continuing on clips played into b.
-  Downstream of the callback = the mic path unchanged (`Resampler`, `AudioQueue`, `LeveledVad`,
+  Downstream of the callback = the mic path unchanged but for the restart below (`Resampler`, `AudioQueue`, `LeveledVad`,
   `--save-audio`, drain order, `_audio_operation` deadlines). No such device → `Error: --playback
   needs PipeWire…`, exit 1 before any model loads; `--device` → parse error. Locks:
   `tests/test_playback.py`. **REFUSED: libpulse `@DEFAULT_MONITOR@`** — the host's pipewire-pulse
@@ -129,26 +129,32 @@ paths:
   backend. **Unverified (L-004):** the host's PipeWire 1.6.9 / WirePlumber 0.5.18 (its
   `libpipewire-0.3.so.0.1609.0` / `libwireplumber-0.5.so.0.518.0`), a real call, Bluetooth outputs
   (`live-smoke.md` item 11).
-- **Digital silence in playback freezes `LeveledVad`'s history.** A monitor carries EXACT zeros
-  whenever nothing plays; a window <= `VAD_LEVEL_FLOOR_DBFS` is never admitted, so the 10 s history
-  holds the last loud talker indefinitely and the gain stays 1.0 for a quiet one. Measured,
-  14 CV clips (7 loud pinned −11..−24 dBFS speech p90, the 5 quiet −37..−43 the old zero-pad
-  probe hit + its 2 loud controls), 10 s of zeros between clips, real `live-stt --playback` on
-  the NPU (`eval_playback_routing.py --e2e pinned|probe`), 3 plays each, two runs of each set:
-  every loud clip kept its captions and gained none (ordinary ASR errors; cv_paused dropped `午後`
-  on 1 of 3 plays in each run); cv489 lost whole, cv894 lost `先月`, cv904 gained a `はい。` line —
-  3 of 3 plays in both runs; **no caption later than 4 s past any clip's end** (attribution at
-  whole-second stamps, so a caption inside a tail is charged to its clip) — the residue
-  hallucination the zero-pad probe recorded did not reproduce. Live text varies run to run
-  (`パック`/`バック`, the clip a split line lands in); the verdicts held. The offline replica
-  `tests/eval_playback_silence.py` reproduces those three verdicts exactly; arms, CER over 277
-  normalized reference chars (`cer.normalize` on BOTH reference + hypothesis): shipped 0.1588 ·
-  −60 dBFS floor on the stream 0.1661 · floor on silero's copy before leveling 0.1227 (all three quiet clips recovered — the floor ages the
-  history, gain → 16× — but heads cut on 4 loud clips: `cv_long` → `句文を読みました。`) · floor after
-  leveling 0.1877 (gain stays 1, cv489 + cv894 empty) → the GAIN decides, not the residue; every
-  candidate trades quiet talkers against loud ones. Shipped unchanged; the fix is queued
-  (`.agent/deferred.md` → *Playback leveling across digital silence*). Whether real call audio
-  carries exact zeros between talkers is unmeasured.
+- **Under `--playback` a silence restarts the detector (`make_vad(playback=True)` → `LeveledVad(restarts=True)`, user
+  ruling 12-26); the microphone's rule never does.** A monitor carries EXACT zeros whenever nothing plays, a real call
+  also a codec floor of −80..−90 dBFS (recorded calls: 0-48 s of exact zeros, 396-743 s at or below −70 dBFS each). TWO
+  memories of the last loud talker outlive it: the level history (no window <= `VAD_LEVEL_FLOOR_DBFS` is admitted → the
+  gain stays 1), and silero v4's recurrent state, which holds a quiet talker under the threshold AT THE RIGHT GAIN (cv489
+  at ×16: highest probability 0.65 behind loud speech + 10 s of zeros, 0.95 from a clean state). Restarting the history
+  alone leaves cv489 lost.
+  Rule: the first admitted window after `VAD_RESTART_S`=3 s without one, no segment open or unpopped → `reset()`,
+  `VAD_RESTART_LEAD`=10 windows of zeros into silero, history cleared, gain from the `VAD_RESTART_MIN_WINDOWS`=3rd window.
+  `reset()` restarts silero's sample count → `front` adds `_origin`, or the sherpa path re-slices the wrong audio.
+  - NPU, `tests/eval_playback_silence.py` (14 clips: 5 quiet at −37..−43 dBFS speech p90, 9 loud; 10 s of zeros
+    between; 277 reference chars), microphone's rule → restart: CER 0.1588 → 0.0722 (44 → 20 errors); cv489 lost whole → heard,
+    cv894 regains `先月`, cv904's extra `はい。` gone, no loud clip deletes a character more; 9 streams shifted against the
+    window grid 42-47 → 14-22 errors. cv_xlong alternates `バック`/`パック` under both rules.
+  - Held out, 30 unseen CV8 clips each loud (−20) and quiet (−40 dBFS), 5 s gaps, the real worker: quiet CER 0.3013 →
+    0.0817 (clips without a caption 7 → 0), loud 0.0635 → 0.0508, no loud clip worse.
+  - Live, `eval_playback_routing.py --e2e probe` + `pinned`: every play captioned, cv489, cv894 + cv904 3 of 3, none past a
+    tail, `q` peak 0.67 s.
+  - Three recorded calls, 3.4 h, against gpt-6.3-astra's hearing: no difference (192 → 200 edits of 850 where the two rules
+    differ, 11 places nearer the old rule, 8 the new, 2 even): people in a call leave few pauses past 3 s.
+  - REFUSED: 1-2 s instead of 3 (loses short interjections in those calls) · −90 dBFS as the floor (a codec's own floor
+    then hides the silence) · a restart inside the silence, not at its end (worse) · gain only after 2 s (false tails) · a −60 dBFS
+    noise floor on the stream (0.1661), on silero's copy before leveling (0.1227, cuts the heads of 4 loud clips) or after it
+    (0.1877) · no lead of zeros (cv909 opened a word late in 11 of 24 loud plays; 6-15 windows: none; 62: again).
+  - Left: a quiet talker less than 3 s behind a loud one is heard at the loud one's level, as at the microphone.
+  Locks: `tests/test_vad_leveling.py`, `tests/test_playback.py`.
 - `RING_SECONDS`=60 bounds the tested envelope: a VAD segment outliving the ring loses its unretained
   head.
 - silero's `max_speech_duration` (20 s) is a SOFT cap — it raises thresholds (0.5→0.9,

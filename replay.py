@@ -112,13 +112,16 @@ def load_audio_f32_16k(path: Path) -> np.ndarray:
     return np.ascontiguousarray(data, dtype=np.float32)
 
 
-async def _run_recognizer(samples: np.ndarray, rec, on_update=None, context=None) -> list[dict]:
+async def _run_recognizer(
+    samples: np.ndarray, rec, on_update=None, context=None, playback=False
+) -> list[dict]:
     """Drive the real worker() with an already-loaded offline recognizer.
 
     ``on_update`` and ``context`` are forwarded untouched to `worker`; the first
     fires per streaming update on the VAC engines and never on the sherpa path.
+    ``playback`` hears the audio as `live-stt --playback` does (`make_vad`).
     """
-    vad, window = make_vad()
+    vad, window = make_vad(playback=playback)
     audio_q: asyncio.Queue = asyncio.Queue()
     # Keep replay blocks well inside live AudioQueue's headroom. VAD framing is
     # unchanged, while bounded blocks let the feeder copy completed segments
@@ -180,7 +183,7 @@ def build_report(engine: str, wav: str, samples: np.ndarray, rows: list[dict]) -
     }
 
 
-def replay_recognizer(path, rec, engine: str, on_update=None) -> dict:
+def replay_recognizer(path, rec, engine: str, on_update=None, playback: bool = False) -> dict:
     """Replay a recording through the worker with an already-loaded recognizer.
 
     The real worker() prints its live `SRC n:` lines via emit_line; capture that
@@ -188,17 +191,19 @@ def replay_recognizer(path, rec, engine: str, on_update=None) -> dict:
     """
     samples = load_audio_f32_16k(Path(path))
     with contextlib.redirect_stdout(io.StringIO()):
-        rows = asyncio.run(_run_recognizer(samples, rec, on_update))
+        rows = asyncio.run(_run_recognizer(samples, rec, on_update, playback=playback))
     return build_report(engine, str(path), samples, rows)
 
 
-def replay_wav(path, engine: str = "k2v2", device: str = ASR_DEVICE) -> dict:
+def replay_wav(
+    path, engine: str = "k2v2", device: str = ASR_DEVICE, playback: bool = False
+) -> dict:
     """Load a recording and replay it through the engine-keyed production pipeline.
 
     Default matches the CLI's, not live-stt's: the goldens key on the
     deterministic CPU engines.
     """
-    return replay_recognizer(path, _recognizer(engine, device), engine)
+    return replay_recognizer(path, _recognizer(engine, device), engine, playback=playback)
 
 
 def render(report: dict) -> str:
@@ -240,6 +245,11 @@ def main():
         default=ASR_DEVICE,
         help=f"OpenVINO device for --engine whisper (default: {ASR_DEVICE}), as in live-stt.",
     )
+    ap.add_argument(
+        "--playback",
+        action="store_true",
+        help="The recording comes from a --playback session: detect speech as that mode does.",
+    )
     ap.add_argument("--json", action="store_true", help="Emit the report as JSON.")
     args = ap.parse_args()
 
@@ -257,7 +267,7 @@ def main():
         print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
 
-    report = replay_wav(path, args.engine, args.asr_device)
+    report = replay_wav(path, args.engine, args.asr_device, args.playback)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:

@@ -7,18 +7,19 @@ probe hit or controlled, then the 7 pinned replay clips), each resampled to 44.1
 VHQ (PipeWire's stand-in), `GAP_S` of zeros between them after a `LEAD_S` lead-in, cut into
 256-frame blocks through the shipped `Resampler` and decoded by the real `worker`. Arms:
 
-  Z  as shipped
-  N  a -60 dBFS seeded white floor on the whole 44.1 kHz stream (everyone hears it)
-  V  Z to whisper; the floor on silero's copy before leveling (enters the level history)
-  W  Z to whisper; the floor on silero's copy after leveling (gain unchanged)
+  Z  as shipped: a silence restarts the detector (`make_vad(playback=True)`)
+  H  the microphone's rule: history and detector state held across the silence
+  N  H + a -60 dBFS seeded white floor on the whole 44.1 kHz stream (everyone hears it)
+  V  H to whisper; the floor on silero's copy before leveling (enters the level history)
+  W  H to whisper; the floor on silero's copy after leveling (gain unchanged)
 
 Report-only: per-clip text with S/D/I against the reference, pooled CER, and the segments
-starting outside every clip's span. The shipped arm reproduces the live `--playback` verdicts
-(cv489 empty, cv894 without 先月, cv904 with an extra はい。). Inputs fail closed on
-`INPUT_SHA256`. Needs the accelerator prelude (`openvino-accel.md`) and:
+starting outside every clip's span. H is what `--playback` shipped with first and
+reproduces its live verdicts (cv489 empty, cv894 without 先月, cv904 with an extra はい。).
+Inputs fail closed on `INPUT_SHA256`. Needs the accelerator prelude (`openvino-accel.md`) and:
 
   uv run --with soundfile==0.14.0 --with pyarrow==26.0.0 python tests/eval_playback_silence.py \\
-    [--arms ZNVW] [--device NPU|GPU] [--json]
+    [--arms ZHNVW] [--device NPU|GPU] [--json]
 """
 
 from __future__ import annotations
@@ -146,7 +147,7 @@ def run_arm(arm: str, rec, x441: np.ndarray, spans, refs: dict[str, str]) -> dic
     blocks = (resampler(x441[i : i + BLOCK]) for i in range(0, len(x441), BLOCK))
     samples = np.concatenate([*blocks, resampler.flush()])
     with _vad_arm(arm), contextlib.redirect_stdout(io.StringIO()):
-        rows = asyncio.run(replay._run_recognizer(samples, rec))
+        rows = asyncio.run(replay._run_recognizer(samples, rec, playback=arm == "Z"))
     owned: dict[str, list[str]] = {name: [] for name, _, _ in spans}
     outside = []
     for row in rows:
@@ -169,11 +170,11 @@ def run_arm(arm: str, rec, x441: np.ndarray, spans, refs: dict[str, str]) -> dic
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--arms", default="ZNVW", help="any of Z N V W (default: all four)")
+    ap.add_argument("--arms", default="ZHNVW", help="any of Z H N V W (default: all five)")
     ap.add_argument("--device", default=live_stt.ASR_DEVICE, choices=live_stt.ASR_DEVICES)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    if bad := set(args.arms) - set("ZNVW"):
+    if bad := set(args.arms) - set("ZHNVW"):
         ap.error(f"unknown arms: {''.join(sorted(bad))}")
     inputs = clips()
     x441, spans = stream(inputs)

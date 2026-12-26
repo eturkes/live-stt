@@ -36,6 +36,7 @@ from contextlib import AsyncExitStack, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import SupportsFloat, cast
 
 import numpy as np
@@ -234,6 +235,16 @@ VAD_LEVEL_FLOOR_DBFS = -70.0
 # boosted the first speech windows of retention_probe and both stressors and
 # re-segmented them (stress_med 2 -> 1); at 1 s cv_long still moved.
 VAD_LEVEL_MIN_S = 2.0
+# --playback alone: what the computer plays falls silent between sounds, and two memories
+# of the last loud talker outlive that silence. The level history keeps the gain at 1, and
+# silero's recurrent state holds a quiet talker under the threshold even at the right gain.
+# So the first admitted window after VAD_RESTART_S without one restarts both, and the gain
+# counts from its third window. silero hears VAD_RESTART_LEAD windows of silence first: from
+# the bare zero state it opened 11 of 24 loud plays of one clip a word late, with 6 to 15
+# windows none. Over three real calls a restart after 2 s lost short interjections.
+VAD_RESTART_S = 3.0
+VAD_RESTART_MIN_WINDOWS = 3
+VAD_RESTART_LEAD = 10
 
 # Offline recognizers delete whole phrases on long continuous segments (M9.4).
 # Leave ordinary utterances on the exact single-decode path; split only >10 s
@@ -753,32 +764,62 @@ class LeveledVad(sherpa_onnx.VoiceActivityDetector):
 
     Both feeders hand accept_waveform one window per call, so the history counts
     windows. The boosted copy reaches silero alone: the ring, whisper, LID and the
-    recording all slice the caller's samples.
+    recording all slice the caller's samples. With `restarts` (--playback), a long
+    enough silence makes the next sound the first one of a new detector.
     """
 
-    def __init__(self, cfg: sherpa_onnx.VadModelConfig):
+    def __init__(self, cfg: sherpa_onnx.VadModelConfig, restarts: bool = False):
         super().__init__(cfg, buffer_size_in_seconds=60)
         windows_per_s = SAMPLE_RATE / cfg.silero_vad.window_size
         self._levels: deque[float] = deque(maxlen=round(VAD_LEVEL_WINDOW_S * windows_per_s))
         self._min_levels = round(VAD_LEVEL_MIN_S * windows_per_s)
         self.gain = 1.0
+        self._restarts = restarts
+        self._silent = 0  # samples since the last admitted window
+        self._fed = 0
+        self._origin = 0  # the sample silero counts from since its last reset()
+        self._lead = np.zeros(VAD_RESTART_LEAD * cfg.silero_vad.window_size, dtype=np.float32)
+
+    @property
+    def front(self):  # pyright: ignore[reportIncompatibleMethodOverride]
+        """The oldest closed segment, placed in the whole stream and not since the restart."""
+        segment = super().front
+        return SimpleNamespace(start=self._origin + segment.start, samples=segment.samples)
+
+    def _restart(self) -> None:
+        self.reset()
+        self._origin = self._fed - len(self._lead)
+        super().accept_waveform(self._lead)
+        self._levels.clear()
+        self._min_levels = VAD_RESTART_MIN_WINDOWS
+        self.gain = 1.0
 
     def accept_waveform(self, samples: np.ndarray) -> None:
         rms = float(np.sqrt(np.mean(samples * samples)))
-        if rms > 10 ** (VAD_LEVEL_FLOOR_DBFS / 20):
+        if rms <= 10 ** (VAD_LEVEL_FLOOR_DBFS / 20):
+            self._silent += len(samples)
+        else:
+            due = self._restarts and self._silent >= VAD_RESTART_S * SAMPLE_RATE
+            # reset() would drop a segment that is still open or that nobody has popped.
+            if due and self.empty() and not self.is_speech_detected():
+                self._restart()
+            self._silent = 0
             self._levels.append(rms)
             if len(self._levels) >= self._min_levels:
                 level = float(np.percentile(self._levels, VAD_LEVEL_PERCENTILE))
                 self.gain = min(VAD_MAX_GAIN, max(1.0, 10 ** (VAD_TARGET_DBFS / 20) / level))
         if self.gain != 1.0:
             samples = np.clip(samples * self.gain, -1.0, 1.0).astype(np.float32, copy=False)
+        self._fed += len(samples)
         super().accept_waveform(samples)
 
 
 def make_vad(
-    max_speech_s: float | None = VAD_MAX_SPEECH_S,
+    max_speech_s: float | None = VAD_MAX_SPEECH_S, playback: bool = False
 ) -> tuple[LeveledVad, int]:
     """Returns (vad, window_size_in_samples).
+
+    playback = what the computer plays, not a microphone: a silence restarts the detector.
 
     max_speech_s overrides silero's soft cap (past it the threshold rises and
     the utterance is cut at the next dip). Live + replay use the explicit
@@ -793,7 +834,7 @@ def make_vad(
         cfg.silero_vad.max_speech_duration = max_speech_s
     cfg.sample_rate = SAMPLE_RATE
     window = int(cfg.silero_vad.window_size)
-    return LeveledVad(cfg), window
+    return LeveledVad(cfg, restarts=playback), window
 
 
 def _decode(rec: sherpa_onnx.OfflineRecognizer | WhisperEngine, samples: np.ndarray) -> str:
@@ -2730,8 +2771,8 @@ async def _feed_segments(vad, window, audio_q, segment_q, state):
                 ring.append(buf)
             vad.flush()
         while not vad.empty():
-            start = int(vad.front.start)
-            n = len(vad.front.samples)
+            segment = vad.front
+            start, n = int(segment.start), len(segment.samples)
             vad.pop()
             # RingBuffer.slice returns a copy: later feeding cannot overwrite a
             # queued segment while the decoder is still consuming older work.
@@ -3554,7 +3595,7 @@ async def run_session(args):
     rec = load_recognizer(
         args.engine, getattr(args, "asr_device", ASR_DEVICE), getattr(args, "two_way", False)
     )
-    vad, window = make_vad()
+    vad, window = make_vad(playback=playback)
     language_detector = LanguageDetector() if getattr(args, "two_way", False) else None
     if language_detector is not None:
         print("Language detector: ECAPA VoxLingua107 (local ONNX Runtime CPU)")

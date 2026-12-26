@@ -1,10 +1,14 @@
-"""VAD-copy leveling: quiet speech opens; every downstream consumer keeps raw PCM."""
+"""VAD-copy leveling: quiet speech opens; every downstream consumer keeps raw PCM.
+
+`--playback` alone: a silence restarts the detector, so no loud talker outlives it.
+"""
 
 import asyncio
 import math
 import wave
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -20,6 +24,8 @@ TARGET = 10 ** (-25 / 20)
 FLOOR = 10 ** (-70 / 20)
 MIN_WINDOWS = round(2 * RATE / WINDOW)
 HISTORY_WINDOWS = round(10 * RATE / WINDOW)
+RESTART_WINDOWS = math.ceil(3 * RATE / WINDOW)  # the first whole count that lasts 3 s
+LEAD_WINDOWS = 10
 PINNED_CLIPS = (
     "greet",
     "short",
@@ -51,11 +57,11 @@ def _clip(name: str) -> np.ndarray:
         )
 
 
-def _quiet_clip() -> np.ndarray:
-    samples = _clip("cv_xlong")
+def _quiet_clip(name: str = "cv_xlong", level: float = -48) -> np.ndarray:
+    samples = _clip(name)
     complete = samples[: len(samples) // WINDOW * WINDOW].reshape(-1, WINDOW)
     rms = np.sqrt(np.mean(complete.astype(np.float64) ** 2, axis=1))
-    target = 10 ** (-48 / 20)
+    target = 10 ** (level / 20)
     scale = target / np.percentile(rms[rms > FLOOR], 90)
     # Attenuation moves near-silence below the floor; normalize the admitted set again.
     scale = target / np.percentile(rms[rms * scale > FLOOR], 90)
@@ -73,9 +79,12 @@ class _VadInput:
     samples: np.ndarray = field(default_factory=lambda: np.empty(0, dtype=np.float32))
     calls: int = 0
     initialized: list = field(default_factory=list)
+    log: list = field(default_factory=list)  # every native call in order: samples | None = reset
+    open: bool = False
+    queued: bool = False
 
 
-def _fake_vad(monkeypatch, window: int = WINDOW):
+def _fake_vad(monkeypatch, window: int = WINDOW, **mode):
     # Import here leaves the make_vad behavioural regression runnable on pre-fix HEAD.
     from live_stt import LeveledVad
 
@@ -87,18 +96,29 @@ def _fake_vad(monkeypatch, window: int = WINDOW):
     def accept(_self, samples):
         sink.samples = samples
         sink.calls += 1
+        sink.log.append(samples)
 
     monkeypatch.setattr(sherpa_onnx.VoiceActivityDetector, "__init__", initialize)
     monkeypatch.setattr(sherpa_onnx.VoiceActivityDetector, "accept_waveform", accept)
+    for name, native in (
+        ("reset", lambda _: sink.log.append(None)),
+        ("is_speech_detected", lambda _: sink.open),
+        ("empty", lambda _: not sink.queued),
+    ):
+        monkeypatch.setattr(sherpa_onnx.VoiceActivityDetector, name, native)
     cfg = sherpa_onnx.VadModelConfig()
     cfg.silero_vad.window_size = window
     # pybind's __call__ requires native initialization; explicit allocation tests
     # the Python constructor against a spy without loading weights or native state.
     vad = LeveledVad.__new__(LeveledVad)
-    LeveledVad.__init__(vad, cfg)
+    LeveledVad.__init__(vad, cfg, **mode)
     assert isinstance(vad, sherpa_onnx.VoiceActivityDetector)
     assert sink.initialized == [(cfg, 60)]
     return vad, sink
+
+
+def _resets(sink: _VadInput) -> int:
+    return sum(call is None for call in sink.log)
 
 
 def _prime(vad, amplitude: float = 0.01, count: int = MIN_WINDOWS):
@@ -318,3 +338,145 @@ def test_generated_stream_matches_independent_window_oracle(monkeypatch, seed):
         np.testing.assert_array_equal(samples, before)
         gains.append(vad.gain)
     assert min(gains) == 1 and max(gains) == 16
+
+
+def _heard(vad, samples: np.ndarray) -> list[tuple[int, int]]:
+    """Every segment (start, end) the real detector closes, in samples of the whole stream."""
+    spans = []
+    for start in range(0, len(samples) - WINDOW + 1, WINDOW):
+        vad.accept_waveform(samples[start : start + WINDOW])
+        while not vad.empty():
+            spans.append((vad.front.start, vad.front.start + len(vad.front.samples)))
+            vad.pop()
+    vad.flush()
+    while not vad.empty():
+        spans.append((vad.front.start, vad.front.start + len(vad.front.samples)))
+        vad.pop()
+    return spans
+
+
+def _loud_silence_quiet(quiet: str) -> tuple[np.ndarray, int]:
+    """A loud talker, 5 s in which nothing plays, a quiet one; and where the quiet one begins."""
+    silence = np.zeros(5 * RATE // WINDOW * WINDOW, dtype=np.float32)
+    loud = _clip("cv_xlong")
+    samples = np.concatenate([loud, silence, _quiet_clip(quiet, -42), silence])
+    return samples, len(loud) + len(silence)
+
+
+@pytest.mark.parametrize("quiet", ["cv_med", "cv_kana", "cv_xlong"])
+def test_a_quiet_talker_after_a_loud_one_and_a_silence_is_heard_in_playback(quiet):
+    if not (ROOT / "models/silero_vad.onnx").is_file():
+        pytest.skip("absent: models/silero_vad.onnx")
+    samples, begins = _loud_silence_quiet(quiet)
+    held = _heard(live_stt.make_vad()[0], samples)
+    assert not [span for span in held if span[1] > begins], "the fixture must show the loss"
+    heard = [
+        span for span in _heard(live_stt.make_vad(playback=True)[0], samples) if span[1] > begins
+    ]
+    alone = _heard(live_stt.make_vad()[0], _clip(quiet))  # the same words, loud
+    assert len(heard) == len(alone) == 1
+    first, last = (at - begins for at in heard[0])
+    # Half of VAD_PRE_PAD_S: the re-slice covers a head this much later.
+    assert first <= alone[0][0] + 0.2 * RATE and last >= alone[0][1] - 0.2 * RATE, (heard, alone)
+
+
+def test_the_sherpa_feeder_cuts_the_right_audio_after_a_restart():
+    """reset() makes silero count from 0 again; the ring is cut in samples of the stream."""
+    if not (ROOT / "models/silero_vad.onnx").is_file():
+        pytest.skip("absent: models/silero_vad.onnx")
+    samples, begins = _loud_silence_quiet("cv_kana")
+    vad, window = live_stt.make_vad(playback=True)
+
+    async def feed():
+        audio_q, segment_q = asyncio.Queue(), asyncio.Queue()
+        for start in range(0, len(samples), RATE):
+            audio_q.put_nowait(samples[start : start + RATE])
+        audio_q.put_nowait(None)
+        await live_stt._feed_segments(vad, window, audio_q, segment_q, live_stt.State())
+        return [segment_q.get_nowait() for _ in range(segment_q.qsize())]
+
+    *segments, end = asyncio.run(feed())
+    assert end is None and len(segments) == 2
+    pad = int(live_stt.VAD_PRE_PAD_S * RATE)
+    for start, n, audio in segments:
+        np.testing.assert_array_equal(audio, samples[max(0, start - pad) : start + n])
+    assert segments[0][0] < begins - 5 * RATE < begins < segments[1][0]
+
+
+def test_a_silence_restarts_the_playback_detector(monkeypatch):
+    vad, sink = _fake_vad(monkeypatch, restarts=True)
+    _prime(vad, amplitude=0.3, count=HISTORY_WINDOWS)
+    for _ in range(RESTART_WINDOWS):
+        vad.accept_waveform(_window(0))
+    assert not _resets(sink), "a silence restarts nothing until something plays again"
+    sink.log.clear()
+    first = _window(0.01)
+    vad.accept_waveform(first)
+    order, lead, sound = sink.log
+    assert order is None and sound is first, "the sound follows the lead, unboosted"
+    np.testing.assert_array_equal(lead, np.zeros(LEAD_WINDOWS * WINDOW, dtype=np.float32))
+    vad.accept_waveform(_window(0.01))
+    assert vad.gain == 1.0
+    vad.accept_waveform(_window(0.01))
+    assert vad.gain == pytest.approx(TARGET / 0.01)
+
+
+@dataclass
+class _PlaybackReference(_ReferenceLevel):
+    """_ReferenceLevel + the restart, over whole-window counts and an idle detector."""
+
+    quiet: int = 0
+    needed: int = MIN_WINDOWS
+    restarted: bool = False
+
+    def play(self, samples: np.ndarray, idle: bool) -> float:
+        rms = math.sqrt(math.fsum(float(value) ** 2 for value in samples) / len(samples))
+        self.restarted = rms > FLOOR and self.quiet >= RESTART_WINDOWS and idle
+        self.quiet = 0 if rms > FLOOR else self.quiet + 1
+        if self.restarted:
+            self.history, self.needed, self.gain = [], 3, 1.0
+        if rms > FLOOR:
+            self.history = [*self.history, rms][-HISTORY_WINDOWS:]
+            if len(self.history) >= self.needed:
+                level = float(np.quantile(self.history, 0.9))
+                self.gain = min(16.0, max(1.0, TARGET / level))
+        return self.gain
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_generated_playback_matches_an_independent_restart_oracle(monkeypatch, seed):
+    """Any run of sounds and silences: when silero restarts, the gain, a segment's place."""
+    rng = np.random.default_rng(20261226 + seed)
+    vad, sink = _fake_vad(monkeypatch, restarts=True)
+    native = SimpleNamespace(start=0, samples=[0.0])
+    monkeypatch.setattr(sherpa_onnx.VoiceActivityDetector, "front", property(lambda _: native))
+    oracle, fed, origin, restarts, blocked = _PlaybackReference(), 0, 0, 0, 0
+    for _ in range(60):
+        silent = rng.random() < 0.5
+        length = RESTART_WINDOWS + int(rng.integers(-2, 3)) if silent else int(rng.integers(1, 90))
+        level = rng.choice([0.0, FLOOR / 2]) if silent else 10 ** rng.uniform(-3, -0.3)
+        sink.open, sink.queued = (bool(rng.random() < 0.3) for _ in range(2))
+        for _ in range(length):
+            due = oracle.quiet >= RESTART_WINDOWS and level > FLOOR
+            sink.log.clear()
+            gain = oracle.play(_window(level), idle=not (sink.open or sink.queued))
+            vad.accept_waveform(_window(level))
+            assert _resets(sink) == oracle.restarted, (seed, fed)
+            assert vad.gain == pytest.approx(gain, rel=2e-6), (seed, fed)
+            if oracle.restarted:
+                origin, restarts = fed - LEAD_WINDOWS * WINDOW, restarts + 1
+            blocked += due and not oracle.restarted
+            fed += WINDOW
+            native.start = int(rng.integers(0, 10**6))
+            assert vad.front.start == origin + native.start
+            assert vad.front.samples is native.samples
+    assert restarts >= 3 and blocked, "the generator must reach a restart and a busy detector"
+
+
+def test_a_microphone_never_restarts_the_detector(monkeypatch):
+    vad, sink = _fake_vad(monkeypatch)
+    _prime(vad, amplitude=0.3, count=HISTORY_WINDOWS)
+    for _ in range(4 * RESTART_WINDOWS):
+        vad.accept_waveform(_window(0))
+    _prime(vad, amplitude=0.01, count=MIN_WINDOWS)
+    assert not _resets(sink) and vad.gain == 1.0

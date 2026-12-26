@@ -47,7 +47,7 @@ Container work carries `UV_PROJECT_ENVIRONMENT=.venv` (`toolchain.md`).
 - `.agent/spec-lint` — this file's shape check, a template copy that a refresh replaces whole; the
   gate's `spec-lint` step runs it.
 - `replay.py` — WAV/Opus → real `worker` replay, the "did the output change" harness (D-014).
-  `uv run python replay.py WAV [--engine E] [--asr-device D] [--json]`; goldens in
+  `uv run python replay.py WAV [--engine E] [--asr-device D] [--playback] [--json]`; goldens in
   `tests/replay_goldens.json`. Smoke = the two whisper replay goldens under the accel prelude (the
   gate's pytest step); a fresh clone holds no WAV to replay.
 - `cer.py` — shared `normalize`/`alignment`/`align` scoring primitive, pure stdlib.
@@ -241,7 +241,9 @@ Detail → `.claude/rules/`, which each `D-###` names.
   PortAudio's exact-name `pipewire` input (PipeWire's ALSA plugin) under
   `PIPEWIRE_ALSA='{ stream.capture.sink=true }'`, no target → WirePlumber links the default
   output's monitor and re-links it when the default changes (headphones plugged in mid-call);
-  everything downstream of the callback is the mic path's. libpulse `@DEFAULT_MONITOR@` is REFUSED:
+  downstream of the callback = the mic path plus one rule: **the first sound after 3 s of silence restarts the
+  speech detector** (user ruling 12-26: a quiet talker after a loud one was lost; quiet clips CER 0.3013 → 0.0817,
+  no loud clip worse); the microphone never restarts it. libpulse `@DEFAULT_MONITOR@` is REFUSED:
   it pins the output of the moment. `--device` with it is a parse error; a host without the device
   fails before any model loads. One session captures one input: mixing the mic into a call stays
   out of scope (user ruling). Mechanism + evidence → `asr-pipeline.md`.
@@ -320,10 +322,10 @@ Detail → `.claude/rules/`, which each `D-###` names.
 
 - [ ] RESUME: the auto/maintain Queue body, verbatim in `.scratch/body.md` = the finish line in force; every
   measurement, command, unasked question + the final-message list = `.scratch/q1226/STATE.md`
-  - Snapshot branch `wip/playback-restart` = *Playback leveling across digital silence* built, measured + documented; it
-    lands on the user's ruling alone. No teammate, no worktree.
-  - Agent-side work done; next = the answers to one `AskUserQuestion` (playback shape, microphone shape, a time for the
-    machine) → what they unblock → the close.
+  - The user's rulings of 12-26 night: playback restart after 3 s (landed); the microphone's level history 10 → 3 s; the
+    laptop free for the three acceptance runs that night, results in `.scratch/q1226/` (`best`, `cohere-gpu`, `medium`, `beam-*`);
+    a 10 min recording of the empty room through its microphone, deleted after; the live-smoke items an agent can
+    drive on the host = the agent's.
 - [ ] **1** Live-mic validation pass
   - User-only (L-004); accept → `.agent/deferred.md` → *Live-mic validation pass*: the user runs
     `live-smoke.md` and reports, each item landing verified or defective.
@@ -331,23 +333,19 @@ Detail → `.claude/rules/`, which each `D-###` names.
     switch under `--playback`. Live-validated: `_probe`, `live-smoke.md` items 2, 5 + 6, the quiet half of 9,
     11 but for that switch, the publication screen's latin arm, the VAD segment drain and the `--save-log`
     peak timeline; the open items stand in the row.
-- [ ] **2** Playback leveling across digital silence
-  - Waits on a real call (user ruling): `live-smoke.md` item 11 with `--save-audio` showing
-    exact-zero runs between talkers, then the user's ruling on the shape; accept →
-    `.agent/deferred.md` → *Playback leveling across digital silence*.
-- [ ] **3** Python 3.15 interpreter
+- [ ] **2** Python 3.15 interpreter
   - Blocked: onnxruntime has no cp315 wheel, sherpa-onnx only past its major version; accept → `.agent/deferred.md` → *Python 3.15 interpreter*.
-- [ ] **4** Export recipe at the latest transformers
+- [ ] **3** Export recipe at the latest transformers
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
-- [ ] **5** Cloud hearing beside the local recogniser
+- [ ] **4** Cloud hearing beside the local recogniser
   - Both levels are built; owed = one run each of `tests/eval_levels.py`, both at a time the user names: Best on a
     cool, quiet laptop, Medium (`--level medium`, loads the GPU) after `tests/eval_cohere_gpu.py`; accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
-- [ ] **6** Beam search on the GPU
+- [ ] **5** Beam search on the GPU
   - Beams 4 beat greedy on both continuous legs on the CPU; owed = the GPU run, at a time the user names;
     accept → `.agent/deferred.md` → *Beam search on the GPU*.
-- [ ] **7** Speech the detector misses at the microphone
+- [ ] **6** Speech the detector misses at the microphone
   - Measured; waits on the user's ruling of the shape (a 3 s level history recommended);
     accept → `.agent/deferred.md` → *Speech the detector misses at the microphone*.
 

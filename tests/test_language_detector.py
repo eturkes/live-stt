@@ -116,7 +116,7 @@ def detector_constructions_before_device_probe(monkeypatch, two_way: bool) -> in
 
     monkeypatch.setitem(sys.modules, "sounddevice", SimpleNamespace(query_devices=query_devices))
     monkeypatch.setattr(live_stt, "load_recognizer", lambda *_args: object())
-    monkeypatch.setattr(live_stt, "make_vad", lambda: (object(), 0))
+    monkeypatch.setattr(live_stt, "make_vad", lambda **_: (object(), 0))
     monkeypatch.setattr(live_stt, "LanguageDetector", FakeDetector)
     args = SimpleNamespace(engine="whisper", asr_device="CPU", device=None, two_way=two_way)
 

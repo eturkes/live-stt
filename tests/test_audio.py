@@ -549,7 +549,7 @@ def _run_session_with_fake_mic(
     monkeypatch.setattr(live_stt, "CodexTranslator", _no_translator)
     monkeypatch.setattr(live_stt, "TRANSCRIPT_DIR", session_dir or tmp_path)
     monkeypatch.setattr(live_stt, "load_recognizer", lambda *_a: object())
-    monkeypatch.setattr(live_stt, "make_vad", lambda: (None, 512))
+    monkeypatch.setattr(live_stt, "make_vad", lambda **_: (None, 512))
     monkeypatch.setattr(live_stt, "worker", worker)
     monkeypatch.setattr(live_stt, "_install_signal_handlers", lambda _state: None)
     args = types.SimpleNamespace(
@@ -651,7 +651,7 @@ def _session_failure_parts(monkeypatch, tmp_path, *, failure="", final_stale=Fal
     )
     monkeypatch.setattr(live_stt, "ASR_LANGUAGE", "ja")
     monkeypatch.setattr(live_stt, "load_recognizer", lambda *_a: object())
-    monkeypatch.setattr(live_stt, "make_vad", lambda: (None, 512))
+    monkeypatch.setattr(live_stt, "make_vad", lambda **_: (None, 512))
     monkeypatch.setattr(live_stt, "TRANSCRIPT_DIR", tmp_path)
     monkeypatch.setattr(live_stt, "CodexTranslator", Translator)
     monkeypatch.setattr(live_stt, "TranscriptFile", Transcript)

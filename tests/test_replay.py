@@ -128,6 +128,23 @@ def test_run_surfaces_worker_shutdown_as_evaluator_failure():
         asyncio.run(replay._run(np.ones(1, dtype=np.float32), "k2v2"))
 
 
+@pytest.mark.parametrize("playback", [False, True], ids=["mic", "playback"])
+def test_the_cli_replays_a_playback_recording_with_that_detector(monkeypatch, tmp_path, playback):
+    async def silent_worker(*_args):
+        pass
+
+    wav, modes = tmp_path / "clip.wav", []
+    _write_wav(wav, np.zeros(16000), 16000)
+    monkeypatch.setattr(replay, "check_models", lambda _engine: None)
+    monkeypatch.setattr(replay, "check_device", lambda *_args: None)
+    monkeypatch.setattr(replay, "_recognizer", lambda *_args: object())
+    monkeypatch.setattr(replay, "make_vad", lambda **mode: modes.append(mode) or (object(), 512))
+    monkeypatch.setattr(replay, "worker", silent_worker)
+    monkeypatch.setattr("sys.argv", ["replay.py", str(wav), *["--playback"] * playback])
+    replay.main()
+    assert modes == [{"playback": playback}]
+
+
 def test_the_cli_preflights_the_accelerator_before_loading_an_engine(monkeypatch, tmp_path, capsys):
     """Without this, `--engine whisper` on a farm-less box fails ten frames deep
     in openvino_genai on a missing NPU compiler loader. The engine stub proves

@@ -24,10 +24,15 @@ pytestmark = pytest.mark.usefixtures("hermetic_evaluator")
 
 
 def test_silence_cer_normalizes_both_operands(monkeypatch):
-    async def rows(_samples, _rec):
+    heard = []
+
+    async def rows(_samples, _rec, playback):
+        heard.append(playback)
         return [{"start": 0, "text": "aBこんにちは"}]
 
     monkeypatch.setattr(silence.replay, "_run_recognizer", rows)
+    for arm in "HNVW":  # the microphone's rule under every arm but the shipped one
+        silence.run_arm(arm, object(), np.zeros(441, np.float32), [("clip", 0, 1)], {"clip": "a"})
     result = silence.run_arm(
         "Z",
         object(),
@@ -35,6 +40,7 @@ def test_silence_cer_normalizes_both_operands(monkeypatch):
         [("clip", 0.0, 1.0)],
         {"clip": "Ａ、b こんにちは。"},
     )
+    assert heard == [False] * 4 + [True]
     row = result["clips"]["clip"]
     assert result["N"] == 7
     assert (row["S"], row["D"], row["I"]) == (0, 0, 0), result
