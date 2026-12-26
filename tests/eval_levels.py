@@ -44,9 +44,13 @@ from tests import eval_power_cut as power  # noqa: E402
 BLOCK = live_stt.SAMPLE_RATE // 10
 GAP_S = 1.5
 MARGIN = 0.005
+# Reading CER of the hearer itself over the same audio. FLEURS = the leg's own 30 clips, each heard
+# whole: they read harder than the 150 they come from (Cohere 0.0243 against 0.0188), and 22
+# characters are one reference's citation, which no hearer reads as it is written.
+CLIPS = 30
 BARS = {
-    "best": {"long_form": {"ja": 0.0412}, "bilingual": {"ja": 0.0167, "en": 0.0247 - MARGIN}},
-    "medium": {"long_form": {"ja": 0.0484}, "bilingual": {"ja": 0.0192, "en": 0.0247 - MARGIN}},
+    "best": {"long_form": {"ja": 0.0412}, "bilingual": {"ja": 0.0274, "en": 0.0247 - MARGIN}},
+    "medium": {"long_form": {"ja": 0.0484}, "bilingual": {"ja": 0.0243, "en": 0.0247 - MARGIN}},
 }
 LATENCY_BAR = (4.0, 6.0)
 CADENCE_S = live_stt.VAC_CHUNK_S  # whisper's updates beside the second hearer, p90
@@ -228,7 +232,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--level", choices=BARS, default="best")
     ap.add_argument("--legs", default="long_form,bilingual")
-    ap.add_argument("--clips", type=int, default=30, help="FLEURS clips per language (default: 30)")
+    ap.add_argument(
+        "--clips", type=int, default=CLIPS, help=f"FLEURS clips per language; the bar is {CLIPS}'s"
+    )
     ap.add_argument("--device", default=live_stt.ASR_DEVICE)
     ap.add_argument("--json", type=Path, help="Write the report here, with the transcripts.")
     args = ap.parse_args()
