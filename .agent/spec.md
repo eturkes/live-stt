@@ -340,8 +340,8 @@ Detail → `.claude/rules/`, which each `D-###` names.
   - Blocked upstream: optimum-intel caps transformers below the latest (2.4.1: below 5.16); accept →
     `.agent/deferred.md` → *Export recipe at the latest transformers*.
 - [ ] **4** Cloud hearing beside the local recogniser
-  - Both levels are built; owed = one run each of `tests/eval_levels.py`, both at a time the user names: Best on a
-    cool, quiet laptop, Medium (`--level medium`, loads the GPU) after `tests/eval_cohere_gpu.py`; accept →
+  - Both levels are built, Best's narration leg passed; owed = `tests/eval_levels.py` at a time the user names, on a
+    cool, quiet laptop: Best's bilingual leg, Medium whole (`--level medium`, loads the GPU); accept →
     `.agent/deferred.md` → *Cloud hearing beside the local recogniser*.
 - [ ] **5** Beam search on the GPU
   - Beams 4 beat greedy on both continuous legs on the CPU; owed = the GPU run, at a time the user names;

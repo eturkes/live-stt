@@ -103,8 +103,8 @@ Local, under the piece's own label + held mark; order, deadline, local floor, ma
   The `clean` transcript mode returned the `verbatim` text on all 129; no language token
   (`<|unklang|>`) reads 0.0468 → unused, the label being settled upstream.
 - **Input padded to whole steps of `FRAME_STEP`=4 s**, one masked frame at least as the reference has: the GPU builds
-  kernels per input length. Padded = unpadded text on 206 of 210 clips, narration 0.0484 | 0.0480. The step is
-  a guess until the GPU has run it.
+  kernels per input length. Padded = unpadded text on 206 of 210 clips, narration 0.0484 | 0.0480. Steps of 1.28 s are
+  REFUSED: more lengths = more builds, a first pass 23 % slower, the repeats no faster.
 - **A decode cannot be interrupted**, and one that outlives its ask (`HEAR_STALL_S`) runs on: the second ask of
   the same piece waits on for the same decode, however little time is left (`clip`; `HEAR_FLOOR_S` holds for a new answer alone), any other piece is refused at once (a strike), so nothing queues
   behind a hung GPU. Three strikes → off, pieces go local without a wait; one probe (load what is not loaded +
@@ -121,15 +121,16 @@ Local, under the piece's own label + held mark; order, deadline, local floor, ma
   a one-way session is not the hearer's failure. The latin rule therefore holds here as at Local.
 - Preflight: the weights dir + the GPU, at this level alone. Parse errors: a sherpa engine, `--asr-device GPU` (the
   chip is Cohere's). `--no-translate` + `--source-lang en` stand: this hearer only hears.
-- **Unmeasured until the user names a GPU time**: decode latency, the first decode of each padded length, whether it
-  keeps up beside whisper on the NPU, a video call or a power cut; GPU f16 against this record's CPU f32. Two
-  commands: `tests/eval_cohere_gpu.py`, then `tests/eval_levels.py --level medium`.
-- **What should slow it down, from the source of OpenVINO 2026.5.1** (researcher-1, unmeasured): the published graph has
-  boolean attention masks with `causal=false`, which the GPU plugin leaves out of its fused attention → plain matrix
-  products, which this GPU builds anew for each length, so **every new decoder length costs a build**; encoder → decoder
-  tensors are converted f32 → f16 at every token; prefill computes the head for six positions and reads one; 4 s steps
-  pad a 2 s piece by 100 %. Each = an arm of `eval_cohere_gpu.py`; none ships before its number. Text: every arm
-  keeps 16 of 16 on the real weights (Colab, OpenVINO CPU), where the shorter steps save 17 % of the time and the rest nothing.
+- **Unmeasured until the user names a GPU time**: whether it keeps up beside whisper on the NPU, a video call or a
+  power cut → `tests/eval_levels.py --level medium`.
+- **The graph is edited between read and compile** (`_for_gpu`), at equal text. The published one has boolean
+  attention masks with `causal=false`, which the GPU plugin of OpenVINO 2026.5.1 leaves out of its fused attention → plain matrix
+  products, built anew for **every new decoder length** → `_float_masks`. Encoder → decoder tensors were converted f32 → f16 at
+  every token, and prefill computed the head for six positions to read one → `_lean_io`. 16 settled pieces of 1-8 s on this
+  GPU (`eval_cohere_gpu.py`, 8 rounds, no kernel cache), published → edited, all of them: first pass 5.97 → 4.65 s (−22.1 ± 0.9 %),
+  repeats 4.55 → 3.46 s (−24.1 ± 2.7 %), one piece p50 0.19 | max 0.85 s; texts 16 of 16 = the CPU's in every run. Cost: a load without cached kernels (first start,
+  driver or wheel change) 12.6 → 18.7 s, a warm one 1.0 → 1.55 s, the first decode after it 0.95 → 0.43 s. The GPU queue at low
+  priority is REFUSED: 21-26 % slower with nothing beside it.
 
 Locks: `tests/test_medium_level.py`, `tests/test_cohere_asr.py` (features against rows of the reference extractor,
 `tests/cohere_features.json`).

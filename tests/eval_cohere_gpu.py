@@ -5,28 +5,24 @@
         uv run python tests/eval_cohere_gpu.py [--arms A,B] [--json F]
 
 16 settled pieces of the pinned narration + pause-free probe (`cohere_pieces.json`, 1-8 s) through
-the shipped decode loop of cohere_asr.py, one process per arm. An arm = changes joined by `+`, none
-in the shipped file yet:
+the shipped decode loop of cohere_asr.py, one process per run. An arm = `shipped`, or its departures
+from the shipped file joined by `+`:
 
-- mask   float attention masks. The published graph has boolean ones, which the GPU plugin takes
-         out of its fused attention: each new decoder length then builds its kernels again.
-- io     half-precision encoder-to-decoder tensors, logits of the last position alone, the two
-         encoder outputs that nobody reads gone.
-- steps  the input padded to whole steps of 1.28 s in place of 4 s.
-- low    the GPU queue at low priority, for the picture of a video call beside it.
+- published  the graphs as published, without cohere_asr.py's two edits.
+- steps      the input padded to whole steps of 1.28 s in place of 4 s.
+- low        the GPU queue at low priority, for the picture of a video call beside it.
 
 Per run: the first decode of each piece in a fresh process without the driver's kernel cache (the
 worst a session meets), two repeats, texts against the CPU's. The repeats come at one of two
 speeds, 30 % apart, even from a cool board, so the arms run in rounds, there and back, and
-`judge` reads the time each arm saves against the one before it, round by round. Exit 0 = every
+`judge` reads the time each arm saves against the first one, round by round. Exit 0 = every
 text of the first arm is the CPU's, 1 = one is not, 2 = void: a power cut (openvino-accel.md), or
 rounds that disagree by more than the margin can bear.
-On-demand, ~26 min at a time the user names, a third of them on the GPU. `--device CPU --arms
+On-demand, ~20 min at a time the user names, a third of them on the GPU. `--device CPU --arms
 shipped --rounds 1 --write` renews the texts.
 """
 
 import argparse
-import itertools
 import json
 import os
 import statistics
@@ -48,8 +44,8 @@ from tests import eval_asr_screen as screen  # noqa: E402
 from tests import eval_power_cut as power  # noqa: E402
 
 PIECES = ROOT / "tests" / "cohere_pieces.json"
-ARMS = ("shipped", "mask", "mask+io", "mask+io+steps", "mask+io+steps+low")
-CHANGES = ("mask", "io", "steps", "low")
+ARMS = ("shipped", "published", "steps", "low")
+CHANGES = ("published", "steps", "low")
 STEP = 128  # frames; 16 encoder positions, the block the GPU's matrix units take
 REPEATS = 2
 ROUNDS = 4
@@ -60,75 +56,14 @@ TIMES = ("first_s", "repeat_s")
 MARGIN = 0.05
 
 
-def float_masks(model) -> int:
-    """Boolean attention masks -> 0 | -inf, the same sum; returns how many attentions changed."""
-    import openvino  # noqa: PLC0415
-    from openvino import opset13 as ops  # noqa: PLC0415
+class LowPriorityCore:
+    """What cohere_asr.py takes for openvino.Core under `low`."""
 
-    done: dict[tuple[str, int], object] = {}
-    count = 0
-    for op in model.get_ordered_ops():
-        if op.get_type_name() != "ScaledDotProductAttention" or op.get_input_size() < 4:
-            continue
-        mask = op.input(3)
-        if mask.get_element_type() != openvino.Type.boolean:
-            continue
-        source = mask.get_source_output()
-        key = (source.get_node().get_friendly_name(), source.get_index())
-        if key not in done:
-            chosen = ops.select(source, np.float32(0), np.float32(-np.inf))
-            done[key] = chosen.output(0)
-        mask.replace_source_output(done[key])
-        count += 1
-    model.validate_nodes_and_infer_types()
-    return count
+    def __init__(self, core):
+        self.core, self.read_model = core, core.read_model
 
-
-def lean_io(model) -> None:
-    """Half-precision cross tensors, one row of logits, no output that nobody reads."""
-    import openvino  # noqa: PLC0415
-    from openvino import opset13 as ops  # noqa: PLC0415
-
-    for port in [p for p in model.outputs if p.get_any_name().endswith("_hidden")]:
-        model.remove_result(port.get_node())
-    for port in model.outputs:
-        if port.get_any_name() == "logits":
-            head = port.get_node().input_value(0).get_node().input(0)
-            last = ops.slice(head.get_source_output(), [-1], [np.iinfo(np.int64).max], [1], [1])
-            head.replace_source_output(last.output(0))
-        elif port.get_any_name().startswith("cross_"):
-            names, result = port.get_names(), port.get_node()
-            source = result.input_value(0)
-            source.set_names(set())
-            half = ops.convert(source, "f16")
-            half.output(0).set_names(names)
-            result.input(0).replace_source_output(half.output(0))
-    for port in model.inputs:
-        if port.get_any_name().startswith("cross_"):
-            parameter = port.get_node()
-            readers = list(parameter.output(0).get_target_inputs())
-            parameter.set_element_type(openvino.Type.f16)
-            full = ops.convert(parameter, "f32")
-            for reader in readers:
-                reader.replace_source_output(full.output(0))
-    model.validate_nodes_and_infer_types()
-
-
-class EditedCore:
-    """What cohere_asr.py takes for openvino.Core: it edits each graph before the compile."""
-
-    def __init__(self, core, changes: list[str]):
-        self.core, self.changes = core, changes
-
-    def compile_model(self, path: Path, device: str, config: dict):
-        model = self.core.read_model(path)
-        if "mask" in self.changes and not float_masks(model):
-            raise RuntimeError(f"{path.name} has no boolean attention mask")
-        if "io" in self.changes:
-            lean_io(model)
-        if "low" in self.changes and device != "CPU":
-            config = {**config, "GPU_QUEUE_PRIORITY": "LOW"}
-        return self.core.compile_model(model, device, config)
+    def compile_model(self, model, device: str, config: dict):
+        return self.core.compile_model(model, device, {**config, "GPU_QUEUE_PRIORITY": "LOW"})
 
 
 def pieces() -> list[tuple[str, int, np.ndarray, str]]:
@@ -154,7 +89,11 @@ def run_arm(arm: str, device: str) -> dict:
         raise SystemExit(f"unknown change: {', '.join(sorted(unknown))}")
     if "steps" in changes:
         cohere_asr.FRAME_STEP = STEP
-    core = EditedCore(openvino.Core(), changes)
+    if "published" in changes:
+        cohere_asr._for_gpu = lambda graph: graph
+    core = openvino.Core()
+    if "low" in changes and device != "CPU":
+        core = LowPriorityCore(core)
     with power.watch() as limits:
         begin = time.monotonic()
         with mock.patch.object(openvino, "Core", lambda: core):
@@ -196,7 +135,7 @@ def saved(before: list[dict], after: list[dict], key: str) -> tuple[float, float
 
 
 def judge(before: list[dict], after: list[dict]) -> str:
-    """Does the change between two arms belong in cohere_asr.py? `low` has to cost nothing alone."""
+    """Does a departure belong in cohere_asr.py? `low` has to cost nothing alone."""
     if any(run["cut"] for run in before + after):
         return "void: a power cut"
     if any(run["same"] < run["of"] for run in after):
@@ -247,16 +186,15 @@ def main() -> int:
             print(json.dumps({k: v for k, v in runs[arm][-1].items() if k != "rows"}), flush=True)
             if args.json:
                 args.json.write_text(json.dumps(runs, ensure_ascii=False, indent=1), "utf-8")
-    verdicts = []
-    for before, after in itertools.pairwise(arms):
-        verdicts.append(judge(runs[before], runs[after]))
-        shares = [saved(runs[before], runs[after], key) for key in TIMES]
+    first, verdicts = runs[arms[0]], []
+    for arm in arms[1:]:
+        verdicts.append(judge(first, runs[arm]))
+        shares = [saved(first, runs[arm], key) for key in TIMES]
         told = ", ".join(
             f"{key} saves {mean:+.1%} ± {error:.1%}"
             for key, (mean, error) in zip(TIMES, shares, strict=True)
         )
-        print(f"{after} against {before}: {told}: {verdicts[-1]}")
-    first = runs[arms[0]]
+        print(f"{arm} against {arms[0]}: {told}: {verdicts[-1]}")
     if args.write:
         texts = iter([row["text"] for row in first[0]["rows"]])
         spans = json.loads(PIECES.read_text(encoding="utf-8"))

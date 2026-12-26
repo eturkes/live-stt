@@ -1,4 +1,4 @@
-"""eval_cohere_gpu.py: its graph edits keep the numbers, and its rule for what ships."""
+"""eval_cohere_gpu.py: what an arm changes, and its rule for what ships."""
 
 from __future__ import annotations
 
@@ -8,107 +8,55 @@ import types
 import numpy as np
 import openvino
 import pytest
-from openvino import opset13 as ops
 
 import live_stt
 from tests import eval_cohere_gpu as bench
 
-RNG = np.random.default_rng(20261225)
-HEAD = RNG.normal(size=(8, 16)).astype(np.float32)
 
-
-def attention_model() -> openvino.Model:
-    """Two attentions over one boolean mask, then a head: the shape of the published graphs."""
-    shape = openvino.PartialShape([1, -1, 8])
-    x = ops.parameter(shape, np.float32, name="x")
-    cross = ops.parameter(shape, np.float32, name="cross_value.0")
-    keep = ops.parameter(openvino.PartialShape([1, -1]), np.int64, name="keep")
-    mask = ops.unsqueeze(ops.greater(keep, np.int64(0)), np.int64(1))
-    once = ops.scaled_dot_product_attention(x, x, x, mask)
-    twice = ops.scaled_dot_product_attention(once, once, cross, mask)
-    head = ops.matmul(twice, HEAD, False, False)
-    hidden = ops.add(once, np.float32(1))
-    results = []
-    for node, name in ((head, "logits"), (twice, "cross_key.0"), (hidden, "boundary_hidden")):
-        node.output(0).set_names({name})
-        results.append(ops.result(node))
-    return openvino.Model(results, [x, keep, cross], "attention")  # type: ignore[misc]
-
-
-def run(model: openvino.Model, x: np.ndarray, keep: np.ndarray) -> dict[str, np.ndarray]:
-    request = openvino.Core().compile_model(model, "CPU").create_infer_request()
-    half = request.get_tensor("cross_value.0").element_type == openvino.Type.f16
-    request.infer(
-        {"x": x, "keep": keep, "cross_value.0": x.astype(np.float16 if half else np.float32)}
-    )
-    names = [port.get_any_name() for port in model.outputs]
-    return {name: request.get_tensor(name).data.copy() for name in names}
-
-
-@pytest.fixture(scope="module")
-def before() -> tuple[np.ndarray, np.ndarray, dict[str, np.ndarray]]:
-    # Values a half-precision number holds exactly, so the edit itself may change nothing.
-    x = RNG.normal(size=(1, 7, 8)).astype(np.float16).astype(np.float32)
-    keep = np.array([[1, 1, 1, 1, 1, 0, 0]])
-    return x, keep, run(attention_model(), x, keep)
-
-
-def masks(model: openvino.Model) -> set[str]:
-    attentions = (op for op in model.get_ops() if op.get_type_name() == "ScaledDotProductAttention")
-    return {op.input(3).get_element_type().get_type_name() for op in attentions}
-
-
-def test_float_masks_change_every_attention_and_no_number(before) -> None:
-    x, keep, numbers = before
-    model = attention_model()
-    assert masks(model) == {"boolean"}
-    assert bench.float_masks(model) == 2
-    assert masks(model) == {"f32"}
-    for name, value in run(model, x, keep).items():
-        np.testing.assert_allclose(value, numbers[name], atol=1e-6, err_msg=name)
-
-
-def test_lean_io_keeps_the_last_row_and_halves_the_cross_tensors(before) -> None:
-    x, keep, numbers = before
-    model = attention_model()
-    bench.lean_io(model)
-    assert model.input("cross_value.0").get_element_type() == openvino.Type.f16
-    lean = run(model, x, keep)
-    assert set(lean) == {"logits", "cross_key.0"}
-    assert lean["logits"].shape == (1, 1, 16)
-    np.testing.assert_allclose(lean["logits"][0, -1], numbers["logits"][0, -1], atol=1e-6)
-    assert lean["cross_key.0"].dtype == np.float16
-    np.testing.assert_allclose(lean["cross_key.0"], numbers["cross_key.0"], atol=1e-3)
-
-
-def test_an_arm_times_a_first_pass_and_the_repeats_and_reads_every_text(monkeypatch) -> None:
+@pytest.mark.parametrize("changes", [["shipped"], ["published"], ["steps"], ["steps", "low"]])
+def test_an_arm_times_a_first_pass_and_the_repeats_and_reads_every_text(
+    monkeypatch, changes
+) -> None:
+    shipped_step = bench.cohere_asr.FRAME_STEP
     clips = [np.zeros(16000, np.float32), np.zeros(32000, np.float32)]
     answers = {16000: ["一。"] * 3, 32000: ["二。", "三。", "二。"]}
-    cores = []
+    compiled = []
+
+    class Core:
+        read_model = None
+
+        def compile_model(self, model, device, config) -> None:
+            compiled.append((model, device, config))
 
     class Transcriber:
         def __init__(self, model_dir, device) -> None:
-            assert (model_dir, device) == (live_stt.COHERE_DIR, "CPU")
-            cores.append(openvino.Core())  # what cohere_asr.py builds its graphs with
+            assert (model_dir, device) == (live_stt.COHERE_DIR, "GPU")
+            core = openvino.Core()  # what cohere_asr.py builds its graphs with
+            core.compile_model(bench.cohere_asr._for_gpu("graph"), "GPU", {"CACHE_DIR": "c"})
 
         def transcribe(self, samples, language) -> str:
-            assert (language, bench.cohere_asr.FRAME_STEP) == ("ja", bench.STEP)
+            step = bench.STEP if "steps" in changes else shipped_step
+            assert (language, bench.cohere_asr.FRAME_STEP) == ("ja", step)
             return answers[len(samples)].pop(0)
 
     rows = [("a", 0, clips[0], "一。"), ("a", 1, clips[1], "二。")]
     monkeypatch.setattr(bench, "pieces", lambda: rows)
-    monkeypatch.setattr(bench.cohere_asr, "FRAME_STEP", bench.cohere_asr.FRAME_STEP)
+    monkeypatch.setattr(bench.cohere_asr, "FRAME_STEP", shipped_step)
     monkeypatch.setattr(bench.cohere_asr, "CohereTranscriber", Transcriber)
+    monkeypatch.setattr(bench.cohere_asr, "_for_gpu", lambda graph: f"edited {graph}")
     monkeypatch.setattr(live_stt, "POWER_LIMIT_FILE", live_stt.COHERE_DIR / "absent")
-    report = bench.run_arm("mask+steps", "CPU")
-    assert [core.changes for core in cores] == [["mask", "steps"]]
+    monkeypatch.setattr(openvino, "Core", Core)
+    report = bench.run_arm("+".join(changes), "GPU")
+    graph = "graph" if "published" in changes else "edited graph"
+    low = {"GPU_QUEUE_PRIORITY": "LOW"} if "low" in changes else {}
+    assert compiled == [(graph, "GPU", {"CACHE_DIR": "c"} | low)]
     assert (report["same"], report["of"], report["cut"]) == (1, 2, False)  # a repeat counts too
     assert [len(row["decode_s"]) for row in report["rows"]] == [1 + bench.REPEATS] * 2
-    assert openvino.Core is type(openvino.Core())  # the patch ends with the arm
+    assert openvino.Core is Core  # the patch ends with the arm
 
 
 def runs(
-    name: str = "mask",
+    name: str = "steps",
     first: float | list[float] = 10.0,
     repeat: float | list[float] = 8.0,
     cut: tuple[int, ...] = (),
@@ -139,8 +87,8 @@ def runs(
         (runs(first=[10.0, 13.0, 10.1, 12.9], repeat=7.0), "void: the rounds disagree"),
         (runs(first=5.0, repeat=4.0, same=15), "refused: another text"),
         (runs(first=5.0, repeat=4.0, cut=(2,)), "void: a power cut"),
-        (runs("mask+io+steps+low", first=10.3), "ships: costs nothing"),
-        (runs("mask+io+steps+low", first=10.6), "refused: slower"),
+        (runs("low", first=10.3), "ships: costs nothing"),
+        (runs("low", first=10.6), "refused: slower"),
     ],
 )
 def test_a_change_ships_on_equal_text_and_a_gain_that_costs_nothing_elsewhere(
@@ -161,20 +109,9 @@ def test_a_machine_that_slows_down_over_the_rounds_moves_no_verdict() -> None:
     assert bench.judge(before, after) == "ships"
 
 
-@pytest.mark.parametrize(
-    ("shipped", "mask", "code"),
-    [
-        (runs("shipped"), runs(first=9.0), 0),
-        (runs("shipped", same=15), runs(first=9.0), 1),
-        (runs("shipped"), runs(first=9.0, cut=(1,)), 2),
-        (runs("shipped"), runs(first=[8.0, 10.6, 8.1, 10.7]), 2),
-    ],
-)
-def test_the_arms_run_there_and_back_and_the_exit_code_tells_a_void_run(
-    monkeypatch, tmp_path, shipped, mask, code
-) -> None:
-    """One rested process per run, each without the driver's kernel cache."""
-    asked, left = [], {"shipped": list(shipped), "mask": list(mask)}
+def drive(monkeypatch, tmp_path, arms: dict[str, list[dict]]) -> tuple[int, list]:
+    """main() over arms whose runs are given: its exit code, and what it did in order."""
+    asked, left = [], {name: list(reports) for name, reports in arms.items()}
 
     def run_worker(command, env, **_kwargs):
         name = command[command.index("--arms") + 1]
@@ -186,11 +123,39 @@ def test_the_arms_run_there_and_back_and_the_exit_code_tells_a_void_run(
     monkeypatch.setattr(live_stt, "COHERE_DIR", tmp_path)
     monkeypatch.setattr(bench, "rest", lambda: asked.append("rest"))
     monkeypatch.setattr(bench.subprocess, "run", run_worker)
-    monkeypatch.setattr(bench.sys, "argv", ["eval_cohere_gpu.py", "--arms", "shipped,mask"])
-    assert bench.main() == code
-    there, back = [("shipped", "0"), ("mask", "0")], [("mask", "0"), ("shipped", "0")]
+    monkeypatch.setattr(bench.sys, "argv", ["eval_cohere_gpu.py", "--arms", ",".join(arms)])
+    return bench.main(), asked
+
+
+@pytest.mark.parametrize(
+    ("shipped", "steps", "code"),
+    [
+        (runs("shipped"), runs(first=9.0), 0),
+        (runs("shipped", same=15), runs(first=9.0), 1),
+        (runs("shipped"), runs(first=9.0, cut=(1,)), 2),
+        (runs("shipped"), runs(first=[8.0, 10.6, 8.1, 10.7]), 2),
+    ],
+)
+def test_the_arms_run_there_and_back_and_the_exit_code_tells_a_void_run(
+    monkeypatch, tmp_path, shipped, steps, code
+) -> None:
+    """One rested process per run, each without the driver's kernel cache."""
+    got, asked = drive(monkeypatch, tmp_path, {"shipped": shipped, "steps": steps})
+    assert got == code
+    there, back = [("shipped", "0"), ("steps", "0")], [("steps", "0"), ("shipped", "0")]
     assert asked[1::2] == (there + back) * 2
     assert asked[::2] == ["rest"] * 8
+
+
+def test_every_arm_is_judged_against_the_first(monkeypatch, tmp_path, capsys) -> None:
+    arms = {"shipped": runs("shipped"), "steps": runs(first=5.0), "low": runs("low", first=9.0)}
+    assert drive(monkeypatch, tmp_path, arms)[0] == 0
+    verdicts = [line for line in capsys.readouterr().out.splitlines() if " against " in line]
+    assert [line.split(":")[0] for line in verdicts] == [
+        "steps against shipped",
+        "low against shipped",
+    ]
+    assert all(line.endswith(": ships") for line in verdicts)
 
 
 @pytest.mark.parametrize(

@@ -55,6 +55,74 @@ def log_mel(samples: np.ndarray) -> np.ndarray:
     return ((mel - mel.mean(axis=0)) / (mel.std(axis=0, ddof=1) + 1e-5)).astype(np.float32)
 
 
+def _float_masks(model) -> int:
+    """Boolean attention masks -> 0 | -inf, the same sum; returns how many attentions changed.
+
+    The GPU plugin leaves an attention with a boolean mask out of its fused kernel: plain matrix
+    products then build new kernels at each decoder length.
+    """
+    import openvino  # noqa: PLC0415
+    from openvino import opset13 as ops  # noqa: PLC0415
+
+    done: dict[tuple[str, int], object] = {}
+    count = 0
+    for op in model.get_ordered_ops():
+        if op.get_type_name() != "ScaledDotProductAttention" or op.get_input_size() < 4:
+            continue
+        mask = op.input(3)
+        if mask.get_element_type() != openvino.Type.boolean:
+            continue
+        source = mask.get_source_output()
+        key = (source.get_node().get_friendly_name(), source.get_index())
+        if key not in done:
+            done[key] = ops.select(source, np.float32(0), np.float32(-np.inf)).output(0)
+        mask.replace_source_output(done[key])
+        count += 1
+    model.validate_nodes_and_infer_types()
+    return count
+
+
+def _lean_io(model) -> None:
+    """Half-precision cross tensors, one row of logits, no output that nobody reads.
+
+    The GPU computes in half precision: a full-precision tensor between encoder and decoder is
+    converted again at every token, and the prompt's six rows of logits serve one argmax.
+    """
+    import openvino  # noqa: PLC0415
+    from openvino import opset13 as ops  # noqa: PLC0415
+
+    for port in [p for p in model.outputs if p.get_any_name().endswith("_hidden")]:
+        model.remove_result(port.get_node())
+    for port in model.outputs:
+        if port.get_any_name() == "logits":
+            head = port.get_node().input_value(0).get_node().input(0)
+            last = ops.slice(head.get_source_output(), [-1], [np.iinfo(np.int64).max], [1], [1])
+            head.replace_source_output(last.output(0))
+        elif port.get_any_name().startswith("cross_"):
+            names, result = port.get_names(), port.get_node()
+            source = result.input_value(0)
+            source.set_names(set())
+            half = ops.convert(source, "f16")
+            half.output(0).set_names(names)
+            result.input(0).replace_source_output(half.output(0))
+    for port in model.inputs:
+        if port.get_any_name().startswith("cross_"):
+            parameter = port.get_node()
+            readers = list(parameter.output(0).get_target_inputs())
+            parameter.set_element_type(openvino.Type.f16)
+            full = ops.convert(parameter, "f32")
+            for reader in readers:
+                reader.replace_source_output(full.output(0))
+    model.validate_nodes_and_infer_types()
+
+
+def _for_gpu(model):
+    """The published graph as this GPU runs it fastest, at the same text (eval_cohere_gpu.py)."""
+    _float_masks(model)
+    _lean_io(model)
+    return model
+
+
 class CohereTranscriber:
     """The int8 encoder + the stateful decoder, one clip at a time; not thread-safe."""
 
@@ -90,7 +158,7 @@ class CohereTranscriber:
         config = {} if cache_dir is None else {"CACHE_DIR": str(cache_dir)}
         self._encoder, self._decoder = (
             core.compile_model(
-                model_dir / f"openvino_{part}_model.xml", device, config
+                _for_gpu(core.read_model(model_dir / f"openvino_{part}_model.xml")), device, config
             ).create_infer_request()
             for part in ("encoder", "decoder")
         )

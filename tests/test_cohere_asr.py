@@ -2,7 +2,8 @@
 
 `cohere_features.json` = four rows of transformers' own extractor (5.27.1,
 `CohereAsrFeatureExtractor(dither=0.0)`) over the signal `_signal` draws. The graphs are fakes:
-the real ones are 2.3 GB of gitignored weights, and what they hear is measured, never gated.
+the real ones are 2.3 GB of gitignored weights, and what they hear is measured, never gated. The
+graph edits run on a small model of their shape, on the CPU: equal numbers before + after.
 """
 
 from __future__ import annotations
@@ -13,7 +14,9 @@ import types
 from pathlib import Path
 
 import numpy as np
+import openvino
 import pytest
+from openvino import opset13 as ops
 
 import cohere_asr
 
@@ -83,6 +86,74 @@ class _Request:
         return types.SimpleNamespace(data=logits)
 
 
+RNG = np.random.default_rng(20261225)
+HEAD = RNG.normal(size=(8, 16)).astype(np.float32)
+
+
+def _attention_model() -> openvino.Model:
+    """Two attentions over one boolean mask, then a head: the shape of the published graphs."""
+    shape = openvino.PartialShape([1, -1, 8])
+    x = ops.parameter(shape, np.float32, name="x")
+    cross = ops.parameter(shape, np.float32, name="cross_value.0")
+    keep = ops.parameter(openvino.PartialShape([1, -1]), np.int64, name="keep")
+    mask = ops.unsqueeze(ops.greater(keep, np.int64(0)), np.int64(1))
+    once = ops.scaled_dot_product_attention(x, x, x, mask)
+    twice = ops.scaled_dot_product_attention(once, once, cross, mask)
+    head = ops.matmul(twice, HEAD, False, False)
+    hidden = ops.add(once, np.float32(1))
+    results = []
+    for node, name in ((head, "logits"), (twice, "cross_key.0"), (hidden, "boundary_hidden")):
+        node.output(0).set_names({name})
+        results.append(ops.result(node))
+    return openvino.Model(results, [x, keep, cross], "attention")  # type: ignore[misc]
+
+
+def _run(model: openvino.Model, x: np.ndarray, keep: np.ndarray) -> dict[str, np.ndarray]:
+    request = openvino.Core().compile_model(model, "CPU").create_infer_request()
+    half = request.get_tensor("cross_value.0").element_type == openvino.Type.f16
+    request.infer(
+        {"x": x, "keep": keep, "cross_value.0": x.astype(np.float16 if half else np.float32)}
+    )
+    names = [port.get_any_name() for port in model.outputs]
+    return {name: request.get_tensor(name).data.copy() for name in names}
+
+
+@pytest.fixture(scope="module")
+def published() -> tuple[np.ndarray, np.ndarray, dict[str, np.ndarray]]:
+    # Values a half-precision number holds exactly, so the edit itself may change nothing.
+    x = RNG.normal(size=(1, 7, 8)).astype(np.float16).astype(np.float32)
+    keep = np.array([[1, 1, 1, 1, 1, 0, 0]])
+    return x, keep, _run(_attention_model(), x, keep)
+
+
+def _masks(model: openvino.Model) -> set[str]:
+    attentions = (op for op in model.get_ops() if op.get_type_name() == "ScaledDotProductAttention")
+    return {op.input(3).get_element_type().get_type_name() for op in attentions}
+
+
+def test_float_masks_change_every_attention_and_no_number(published) -> None:
+    x, keep, numbers = published
+    model = _attention_model()
+    assert _masks(model) == {"boolean"}
+    assert cohere_asr._float_masks(model) == 2
+    assert _masks(model) == {"f32"}
+    for name, value in _run(model, x, keep).items():
+        np.testing.assert_allclose(value, numbers[name], atol=1e-6, err_msg=name)
+
+
+def test_lean_io_keeps_the_last_row_and_halves_the_cross_tensors(published) -> None:
+    x, keep, numbers = published
+    model = _attention_model()
+    cohere_asr._lean_io(model)
+    assert model.input("cross_value.0").get_element_type() == openvino.Type.f16
+    lean = _run(model, x, keep)
+    assert set(lean) == {"logits", "cross_key.0"}
+    assert lean["logits"].shape == (1, 1, 16)
+    np.testing.assert_allclose(lean["logits"][0, -1], numbers["logits"][0, -1], atol=1e-6)
+    assert lean["cross_key.0"].dtype == np.float16
+    np.testing.assert_allclose(lean["cross_key.0"], numbers["cross_key.0"], atol=1e-3)
+
+
 def _transcriber(monkeypatch, tmp_path: Path, script: list[int]):
     added = [{"id": i, "content": p, "special": True} for p, i in SPECIAL.items()]
     spec = {"model": {"vocab": VOCAB}, "added_tokens": added}
@@ -91,15 +162,22 @@ def _transcriber(monkeypatch, tmp_path: Path, script: list[int]):
     asked: list[tuple] = []
 
     class Core:
-        def compile_model(self, path: Path, device: str, config: dict) -> _Request:
+        def read_model(self, path: Path) -> list:
+            return [path]
+
+        def compile_model(self, model: list, device: str, config: dict) -> _Request:
+            path, *edits = model
             part = path.name.split("_")[1]
-            asked.append((path.parent, device, config))
+            asked.append((path.parent, edits, device, config))
             graphs[part] = _Request(part, script)
             return graphs[part]
 
     monkeypatch.setitem(sys.modules, "openvino", types.SimpleNamespace(Core=Core))
+    for edit in ("_float_masks", "_lean_io"):
+        monkeypatch.setattr(cohere_asr, edit, lambda model, name=edit: model.append(name))
     made = cohere_asr.CohereTranscriber(tmp_path, "GPU", tmp_path / "cache")
-    assert asked == [(tmp_path, "GPU", {"CACHE_DIR": str(tmp_path / "cache")})] * 2
+    cache = {"CACHE_DIR": str(tmp_path / "cache")}
+    assert asked == [(tmp_path, ["_float_masks", "_lean_io"], "GPU", cache)] * 2
     return made, graphs["encoder"], graphs["decoder"]
 
 
